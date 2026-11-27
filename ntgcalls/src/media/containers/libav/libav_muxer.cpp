@@ -71,8 +71,13 @@ namespace ntgcalls::media::containers {
     }
 
     template<BaseMediaDescription::Format Format>
+    bool LibAvMuxer<Format>::is_video(const wrtc::models::Codec codec) {
+        return codec == wrtc::models::Codec::H264 || codec == wrtc::models::Codec::VP8 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
+    }
+
+    template<BaseMediaDescription::Format Format>
     MuxedChunk LibAvMuxer<Format>::add(const EncodedPacket packet) {
-        const bool video = track_.width > 0 && track_.height > 0;
+        const bool video = is_video(track_.codec);
         if (!header_written_) {
             if (video && !packet.keyframe) {
                 return {};
@@ -116,7 +121,7 @@ namespace ntgcalls::media::containers {
             throw FFmpegError("Unable to create the output stream");
         }
         auto* parameters = stream_->codecpar;
-        if (track_.width > 0 && track_.height > 0) {
+        if (is_video(track_.codec)) {
             parameters->codec_type = AVMEDIA_TYPE_VIDEO;
             parameters->codec_id = codec_id(track_.codec);
             parameters->width = track_.width;

@@ -5,6 +5,7 @@
 #include <api/video/encoded_image.h>
 #include <media/base/media_constants.h>
 #include <modules/video_coding/include/video_error_codes.h>
+#include <wrtc/video_factory/passthrough/av1_sequence_header.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_video_decoder.hpp>
 
 namespace wrtc::video_factory {
@@ -30,11 +31,15 @@ namespace wrtc::video_factory {
         if (!callback_) {
             return WEBRTC_VIDEO_CODEC_UNINITIALIZED;
         }
+        const bool keyframe = input_image._frameType == webrtc::VideoFrameType::kVideoFrameKey;
         if (input_image._encodedWidth > 0 && input_image._encodedHeight > 0) {
             width_ = static_cast<uint16_t>(input_image._encodedWidth);
             height_ = static_cast<uint16_t>(input_image._encodedHeight);
+        } else if (codec_ == models::Codec::AV1 && keyframe) {
+            if (const auto size = Av1SequenceHeader::frame_size(input_image.data(), input_image.size())) {
+                std::tie(width_, height_) = *size;
+            }
         }
-        const bool keyframe = input_image._frameType == webrtc::VideoFrameType::kVideoFrameKey;
         queue_->push({{input_image.data(), input_image.data() + input_image.size()}, {render_time_ms, input_image.rotation_, width_, height_, codec_, keyframe}});
         auto frame = webrtc::VideoFrame::Builder()
                          .set_video_frame_buffer(placeholder_)

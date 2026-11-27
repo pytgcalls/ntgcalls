@@ -59,6 +59,8 @@ namespace ntgcalls::media::containers {
 
         static AVCodecID codec_id(wrtc::models::Codec codec);
 
+        static bool is_video(wrtc::models::Codec codec);
+
         static constexpr AVCodecID pcm_encoder() {
             return LibAvFormat::pcm_encoder(Format);
         }
