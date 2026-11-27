@@ -191,7 +191,8 @@ namespace ntgcalls::instances {
                         strong->process_signaling_data(packet);
                     }
                 });
-            }
+            },
+            custom_parameters_json
         );
         connection_->on_ice_candidate([weak](const wrtc::models::IceCandidate& candidate) {
             const auto strong = std::static_pointer_cast<P2PCall>(weak.lock());

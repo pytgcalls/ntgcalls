@@ -8,11 +8,13 @@
 #include <ntgcalls/signaling/signaling_sctp_connection.hpp>
 
 namespace ntgcalls::signaling {
+    SignalingSctpConnection::SocketFactory::SocketFactory(const SctpTimers& timers): timers_(timers) {}
+
     std::unique_ptr<dcsctp::DcSctpSocketInterface> SignalingSctpConnection::SocketFactory::Create(absl::string_view log_prefix, dcsctp::DcSctpSocketCallbacks& callbacks, std::unique_ptr<dcsctp::PacketObserver> packet_observer, const dcsctp::DcSctpOptions& options) {
         dcsctp::DcSctpOptions custom_options = options;
-        custom_options.t1_init_timeout = dcsctp::DurationMs(400);
-        custom_options.t1_cookie_timeout = dcsctp::DurationMs(400);
-        custom_options.max_timer_backoff_duration = dcsctp::DurationMs(750);
+        custom_options.t1_init_timeout = dcsctp::DurationMs(timers_.t1_init.count());
+        custom_options.t1_cookie_timeout = dcsctp::DurationMs(timers_.t1_cookie.count());
+        custom_options.max_timer_backoff_duration = dcsctp::DurationMs(timers_.max_backoff.count());
         return std::make_unique<dcsctp::DcSctpSocket>(log_prefix, callbacks, std::move(packet_observer), custom_options);
     }
 
@@ -23,11 +25,13 @@ namespace ntgcalls::signaling {
         const crypto::EncryptionKey& key,
         const DataEmitter& on_emit_data,
         const DataReceiver& on_signal_data,
-        const bool allow_compression
+        const bool allow_compression,
+        const SctpTimers& timers
     ): SignalingInterface(network_thread, signaling_thread, key, on_emit_data, on_signal_data), allow_compression_(allow_compression) {
+        RTC_LOG(LS_INFO) << "SignalingSctpConnection: " << (key.is_outgoing ? "initiator" : "responder") << ", t1_init " << timers.t1_init.count() << " ms, t1_cookie " << timers.t1_cookie.count() << " ms, max backoff " << timers.max_backoff.count() << " ms";
         network_thread.BlockingCall([&] {
             packet_transport_ = std::make_unique<SignalingPacketTransport>(on_emit_data, key.is_outgoing);
-            sctp_transport_ = std::make_unique<webrtc::DcSctpTransport>(env, network_thread, packet_transport_.get(), std::make_unique<SocketFactory>());
+            sctp_transport_ = std::make_unique<webrtc::DcSctpTransport>(env, network_thread, packet_transport_.get(), std::make_unique<SocketFactory>(timers));
             sctp_transport_->OpenStream(0, webrtc::PriorityValue(webrtc::Priority::kVeryLow));
             sctp_transport_->SetDataChannelSink(this);
             sctp_transport_->Start({

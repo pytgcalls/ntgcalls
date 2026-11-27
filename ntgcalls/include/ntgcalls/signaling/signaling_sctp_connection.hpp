@@ -7,12 +7,17 @@
 #include <net/dcsctp/public/dcsctp_socket_factory.h>
 #include <ntgcalls/signaling/signaling_interface.hpp>
 #include <ntgcalls/signaling/signaling_packet_transport.hpp>
+#include <ntgcalls/signaling/sctp_timers.hpp>
 
 namespace ntgcalls::signaling {
 
     class SignalingSctpConnection final: public SignalingInterface, public webrtc::DataChannelSink {
         class SocketFactory final: public dcsctp::DcSctpSocketFactory {
+            SctpTimers timers_;
+
         public:
+            explicit SocketFactory(const SctpTimers& timers);
+
             std::unique_ptr<dcsctp::DcSctpSocketInterface> Create(absl::string_view log_prefix, dcsctp::DcSctpSocketCallbacks& callbacks, std::unique_ptr<dcsctp::PacketObserver> packet_observer, const dcsctp::DcSctpOptions& options) override;
         };
 
@@ -33,7 +38,8 @@ namespace ntgcalls::signaling {
             const crypto::EncryptionKey& key,
             const DataEmitter& on_emit_data,
             const DataReceiver& on_signal_data,
-            bool allow_compression
+            bool allow_compression,
+            const SctpTimers& timers
         );
 
         void close() override;

@@ -7,6 +7,7 @@
 #include <api/environment/environment.h>
 #include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/signaling/signaling_interface.hpp>
+#include <wrtc/utils/json.hpp>
 
 namespace ntgcalls::signaling {
 
@@ -29,7 +30,8 @@ namespace ntgcalls::signaling {
             const webrtc::Environment&,
             const crypto::EncryptionKey& key,
             const DataEmitter& on_emit_data,
-            const DataReceiver& on_signal_data
+            const DataReceiver& on_signal_data,
+            const wrtc::utils::json& custom_parameters
         );
 
         static std::vector<std::string> supported_versions();
