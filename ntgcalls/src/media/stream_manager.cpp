@@ -4,6 +4,7 @@
 
 #include <ranges>
 #include <ntgcalls/exceptions.hpp>
+#include <ntgcalls/media/containers/libav/libav_probe.hpp>
 #include <ntgcalls/io/threaded_reader.hpp>
 #include <ntgcalls/media/audio_receiver.hpp>
 #include <ntgcalls/media/audio_sink.hpp>
@@ -218,10 +219,14 @@ namespace ntgcalls::media {
 
     wrtc::models::VideoEncoding StreamManager::video_encoding(const StreamId& id, const VideoDescription& description) {
         std::shared_ptr<wrtc::utils::encoded::EncodedQueue> passthrough;
+        std::optional<wrtc::models::Codec> codec;
         if (description.is_encoded()) {
             passthrough = dynamic_cast<VideoStreamer*>(streams_[id].get())->encoded_queue();
+            if (description.media_source == BaseMediaDescription::MediaSource::File) {
+                codec = containers::LibAvProbe::video_codec(description.input);
+            }
         }
-        return {passthrough};
+        return {passthrough, codec};
     }
 
     void StreamManager::update_encoding(const StreamId& id) {

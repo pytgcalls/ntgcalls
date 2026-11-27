@@ -463,7 +463,8 @@ namespace wrtc::interfaces {
                 &video_sink_,
                 payload_type_mapping_,
                 encryptor_,
-                video_encoding_
+                video_encoding_,
+                false
             );
         }
     }

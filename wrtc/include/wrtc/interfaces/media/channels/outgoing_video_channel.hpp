@@ -22,6 +22,8 @@ namespace wrtc::interfaces::media::channels {
         video_factory::PassthroughEncoderFactory* encoder_factory_;
         std::optional<uint64_t> queue_id_;
 
+        static std::vector<std::string> preferred_codecs(const models::VideoEncoding& encoding, const std::vector<webrtc::Codec>& codecs, const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping, bool encrypted, bool negotiated);
+
     public:
         OutgoingVideoChannel(
             webrtc::Call* call,
@@ -33,7 +35,8 @@ namespace wrtc::interfaces::media::channels {
             LocalVideoAdapter* sink,
             const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping,
             E2EEncryptor* encryptor,
-            const models::VideoEncoding& encoding
+            const models::VideoEncoding& encoding,
+            bool negotiated
         );
 
         ~OutgoingVideoChannel();

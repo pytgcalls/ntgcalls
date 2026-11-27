@@ -84,11 +84,11 @@ namespace wrtc::video_factory {
 
         static webrtc::VideoCodecType codec_type(models::Codec codec);
 
-        static std::string codec_name(models::Codec codec);
-
         static webrtc::CodecSpecificInfo codec_specific_info(models::Codec codec, bool keyframe, uint16_t width, uint16_t height);
 
     public:
+        static std::string codec_name(models::Codec codec);
+
         PassthroughVideoEncoder(webrtc::Environment  env, std::shared_ptr<utils::encoded::EncodedQueue> queue, std::unique_ptr<VideoEncoder> encoder, webrtc::VideoDecoderFactory* decoder_factory, webrtc::SdpVideoFormat format);
 
         ~PassthroughVideoEncoder() override;

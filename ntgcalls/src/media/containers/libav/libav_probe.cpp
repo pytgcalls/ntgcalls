@@ -48,6 +48,19 @@ namespace ntgcalls::media::containers {
         return info;
     }
 
+    std::optional<wrtc::models::Codec> LibAvProbe::video_codec(const std::string& path) {
+        try {
+            const auto info = input(path);
+            if (!info.video) {
+                return std::nullopt;
+            }
+            const auto* descriptor = avcodec_descriptor_get_by_name(info.video->codec.c_str());
+            return descriptor ? LibAvDemuxer::video_codec(descriptor->id) : std::nullopt;
+        } catch (const std::exception&) {
+            return std::nullopt;
+        }
+    }
+
     MediaInfo LibAvProbe::output(const std::string& path) {
         MediaInfo info;
         const auto format = LibAvFormat::from_path(path);

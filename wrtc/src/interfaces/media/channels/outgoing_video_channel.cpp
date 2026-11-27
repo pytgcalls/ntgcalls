@@ -3,11 +3,28 @@
 //
 
 #include <set>
+#include <absl/strings/match.h>
 #include <api/video/builtin_video_bitrate_allocator_factory.h>
 #include <wrtc/interfaces/native_connection.hpp>
 #include <wrtc/interfaces/media/channels/outgoing_video_channel.hpp>
+#include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
 
 namespace wrtc::interfaces::media::channels {
+    std::vector<std::string> OutgoingVideoChannel::preferred_codecs(const models::VideoEncoding& encoding, const std::vector<webrtc::Codec>& codecs, const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping, const bool encrypted, const bool negotiated) {
+        std::vector<std::string> preferences;
+        if (encoding.codec && (negotiated || *encoding.codec == models::Codec::VP8)) {
+            const auto source = video_factory::PassthroughVideoEncoder::codec_name(*encoding.codec);
+            for (const auto& codec : codecs) {
+                if (absl::EqualsIgnoreCase(codec.name, source) && (!encrypted || payload_type_mapping.contains(codec.id))) {
+                    preferences.push_back(codec.name);
+                    break;
+                }
+            }
+        }
+        preferences.emplace_back(webrtc::kH264CodecName);
+        return preferences;
+    }
+
     OutgoingVideoChannel::OutgoingVideoChannel(
         webrtc::Call* call,
         ChannelManager* channel_manager,
@@ -18,7 +35,8 @@ namespace wrtc::interfaces::media::channels {
         LocalVideoAdapter* sink,
         const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping,
         E2EEncryptor* encryptor,
-        const models::VideoEncoding& encoding
+        const models::VideoEncoding& encoding,
+        const bool negotiated
     ): ssrc_(media_content.ssrc), network_thread_(network_thread), sink_(sink), encoding_(encoding), encoder_factory_(encoder_factory) {
         webrtc::VideoOptions video_options;
         video_options.is_screencast = media_content.is_screen_cast();
@@ -52,9 +70,7 @@ namespace wrtc::interfaces::media::channels {
             }
             unsorted_codecs.push_back(std::move(codec));
         }
-        const std::vector<std::string> codec_preferences = {
-            webrtc::kH264CodecName
-        };
+        const auto codec_preferences = preferred_codecs(encoding, unsorted_codecs, payload_type_mapping, encryptor != nullptr, negotiated);
         std::vector<webrtc::Codec> codecs;
         for (const auto& name : codec_preferences) {
             for (const auto& codec : unsorted_codecs) {

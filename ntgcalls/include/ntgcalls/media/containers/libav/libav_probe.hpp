@@ -4,7 +4,9 @@
 
 #pragma once
 
+#include <optional>
 #include <ntgcalls/media/probe/media_info.hpp>
+#include <wrtc/models/codec.hpp>
 
 struct AVStream;
 
@@ -19,6 +21,8 @@ namespace ntgcalls::media::containers {
         static MediaInfo input(const std::string& path);
 
         static MediaInfo output(const std::string& path);
+
+        static std::optional<wrtc::models::Codec> video_codec(const std::string& path);
     };
 
 } // ntgcalls::media::containers
