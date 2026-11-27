@@ -396,10 +396,12 @@ namespace wrtc::interfaces {
         }
 
         webrtc::Candidate updated_remote_candidate = remote_candidate;
-        if (server_address_.proto == webrtc::PROTO_TCP) {
-            webrtc::SocketAddress updated_address = updated_remote_candidate.address();
-            updated_address.SetResolvedIP(server_address_.address.ipaddr());
-            updated_remote_candidate.set_address(updated_address);
+        webrtc::SocketAddress updated_address = updated_remote_candidate.address();
+        updated_address.SetResolvedIP(server_address_.address.ipaddr());
+        updated_remote_candidate.set_address(updated_address);
+
+        if (GetConnection(updated_remote_candidate.address()) != nullptr) {
+            return nullptr;
         }
 
         auto* conn = new webrtc::ProxyConnection(env(), NewWeakPtr(), 0, updated_remote_candidate);
