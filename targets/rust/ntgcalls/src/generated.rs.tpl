@@ -678,7 +678,11 @@ unsafe extern "C" fn @{cb.name|snake}_trampoline(
     @{a.name|snake|reserve}: *const c_char,
 @else
 @if a.vector
+@if a.elscalar
+    @{a.name|snake|reserve}: *const @{a.type|type}, @{a.name|snake|reserve}_len: usize,
+@else
     @{a.name|snake|reserve}: *const sys::ntg_@{a.type|type|snake}, @{a.name|snake|reserve}_len: usize,
+@end
 @else
 @if a.scalar
     @{a.name|snake|reserve}: @{a.type|type},
