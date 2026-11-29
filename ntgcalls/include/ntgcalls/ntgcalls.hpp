@@ -150,7 +150,7 @@ namespace ntgcalls {
 
         static media::devices::MediaDevices get_media_devices();
 
-        static media::MediaInfo get_media_info(const std::string& path, media::StreamManager::Mode mode);
+        [[ntg::async]] static media::MediaInfo get_media_info(const std::string& path, media::StreamManager::Mode mode);
 
         static p2p::Protocol get_protocol();
 

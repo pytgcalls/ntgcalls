@@ -167,14 +167,22 @@ app.@{m.name|snake}(@{m.name|snake})
 @if m.static
 @ifany p in m.params : name
 @@mark@@
+@if m.async
+await NTgCalls.@{m.name|snake}(
+@else
 NTgCalls.@{m.name|snake}(
+@end
 @for p in m.params
     @{p.name|snake}@{p.sep}
 @end
 )
 @else
 @@mark@@
+@if m.async
+await NTgCalls.@{m.name|snake}()
+@else
 NTgCalls.@{m.name|snake}()
+@end
 @end
 @else
 app = NTgCalls()

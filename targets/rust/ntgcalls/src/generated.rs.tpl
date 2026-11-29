@@ -336,10 +336,14 @@ impl NTgCalls {
 @end
 @end
 @end
+@if m.static
+        tokio::task::spawn_blocking(move || {
+@else
         let _sh = SendHandle(self.handle);
         tokio::task::spawn_blocking(move || {
             let _sh = _sh;
             let _handle = _sh.0;
+@end
 @else
 @if m.static
 @else

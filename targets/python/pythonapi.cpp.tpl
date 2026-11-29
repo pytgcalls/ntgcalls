@@ -21,12 +21,44 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
         w.def(py::init<>());
 @for m in c.methods
 @if m.static
+@if m.async
+        w.def_static("@{m.name|snake}", [](
+@for a in m.args
+@if a.byval
+            @{a.cpptype} @{a.name}@{a.sep}
+@else
+            const @{a.cpptype}& @{a.name}@{a.sep}
+@end
+@end
+        ) {
+            return async_run([
+@for a in m.args
+                @{a.name}@{a.sep}
+@end
+            ] {
+@if m.isvoid
+                @{c.cpp}::@{m.name|snake}(
+@else
+                return @{c.cpp}::@{m.name|snake}(
+@end
+@for a in m.args
+                    @{a.name}@{a.sep}
+@end
+                );
+            });
+        }@{m.argsep}
+@for p in m.params
+            py::arg("@{p.name|snake}")@{p.sep}
+@end
+        );
+@else
         w.def_static("@{m.name|snake}", &@{c.cpp}::@{m.name|snake},
 @for p in m.params
             py::arg("@{p.name|snake}"),
 @end
             py::call_guard<py::gil_scoped_release>()
         );
+@end
 @else
 @if m.async
         w.def("@{m.name|snake}", [](@{c.cpp}& self@{m.argsep}

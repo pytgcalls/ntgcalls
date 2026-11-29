@@ -172,10 +172,18 @@ NTgCalls::@{m.name|snake|reserve}(
 @for p in m.params
     @{p.name|snake|reserve}@{p.sep}
 @end
+@if m.async
+).await?;
+@else
 )?;
+@end
 @else
 @@mark@@
+@if m.async
+NTgCalls::@{m.name|snake|reserve}().await?;
+@else
 NTgCalls::@{m.name|snake|reserve}()?;
+@end
 @end
 @else
 let app = NTgCalls::new();

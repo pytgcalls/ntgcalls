@@ -25,6 +25,29 @@
 @file @{config.frag_dir}/@{m.docid}.node.xml
     <lang-block language="node">
         <category-title noref="true">
+@if m.static
+@if m.async
+@if m.isvoid
+            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Promise&lt;void&gt;</shi>
+@else
+@if m.retmap
+            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Promise&lt;Map&lt;@{m.retmapkey|type}, @{m.retmapval|type}&gt;&gt;</shi>
+@else
+            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Promise&lt;@{m.ret|type}&gt;</shi>
+@end
+@end
+@else
+@if m.isvoid
+            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>()
+@else
+@if m.retmap
+            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Map&lt;@{m.retmapkey|type}, @{m.retmapval|type}&gt;</shi>
+@else
+            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: @{m.ret|type}</shi>
+@end
+@end
+@end
+@else
 @if m.async
 @if m.isvoid
             <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Promise&lt;void&gt;</shi>
@@ -37,12 +60,13 @@
 @end
 @else
 @if m.isvoid
-            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>()
+            <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>()
 @else
 @if m.retmap
-            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Promise&lt;Map&lt;@{m.retmapkey|type}, @{m.retmapval|type}&gt;&gt;</shi>
+            <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Map&lt;@{m.retmapkey|type}, @{m.retmapval|type}&gt;</shi>
 @else
-            <shi>static</shi> <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: Promise&lt;@{m.ret|type}&gt;</shi>
+            <ref src="method">NTgCalls.<sb>@{m.name|camel}</sb></ref>() <shi>: @{m.ret|type}</shi>
+@end
 @end
 @end
 @end
@@ -165,14 +189,22 @@ app.@{m.name|camel}((
 @if m.static
 @ifany p in m.params : name
 @@mark@@
+@if m.async
+await NTgCalls.@{m.name|camel}(
+@else
 NTgCalls.@{m.name|camel}(
+@end
 @for p in m.params
     @{p.name|camel}@{p.sep}
 @end
 );
 @else
 @@mark@@
+@if m.async
+await NTgCalls.@{m.name|camel}();
+@else
 NTgCalls.@{m.name|camel}();
+@end
 @end
 @else
 const app = new NTgCalls();

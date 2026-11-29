@@ -203,26 +203,45 @@ private:
 @end
 @end
 @if m.async
+@if m.static
+@else
         auto* impl = impl_.get();
+@end
 @if m.isvoid
-        return run_async_void(info.Env(), [impl@{m.argsep}
+        return run_async_void(info.Env(), [
+@if m.static
+@else
+            impl@{m.argsep}
+@end
 @for a in m.args
             @{a.name|snake}@{a.sep}
 @end
         ] {
+@if m.static
+            @{c.cpp}::@{m.name|snake}(
+@else
             impl->@{m.name|snake}(
+@end
 @for a in m.args
                 @{a.name|snake}@{a.sep}
 @end
             );
         });
 @else
-        return run_async(info.Env(), [impl@{m.argsep}
+        return run_async(info.Env(), [
+@if m.static
+@else
+            impl@{m.argsep}
+@end
 @for a in m.args
             @{a.name|snake}@{a.sep}
 @end
         ] {
+@if m.static
+            return @{c.cpp}::@{m.name|snake}(
+@else
             return impl->@{m.name|snake}(
+@end
 @for a in m.args
                 @{a.name|snake}@{a.sep}
 @end
