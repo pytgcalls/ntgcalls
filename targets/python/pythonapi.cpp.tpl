@@ -14,6 +14,53 @@
 namespace py = pybind11;
 using namespace ntgcalls::support;
 
+namespace pybind11::detail {
+@for u in unions
+    template<>
+    class type_caster<@{u.cpp}> {
+        std::optional<@{u.cpp}> value;
+
+    public:
+        static constexpr auto name = const_name("@{u.name}");
+
+        template<typename T>
+        using cast_op_type = movable_cast_op_type<T>;
+
+        bool load(const handle src, bool) {
+@for a in u.alts
+            if (isinstance<@{a.cpp}>(src)) {
+                value.emplace(src.cast<@{a.cpp}>());
+                return true;
+            }
+@end
+            return false;
+        }
+
+        static handle cast(const @{u.cpp}& src, const return_value_policy policy, const handle parent) {
+@for a in u.alts
+            if (const auto* alternative = std::get_if<@{a.cpp}>(&src)) {
+                return make_caster<@{a.cpp}>::cast(*alternative, policy, parent);
+            }
+@end
+            return none().release();
+        }
+
+        explicit operator @{u.cpp}&() {
+            return *value;
+        }
+
+        explicit operator @{u.cpp}*() {
+            return &*value;
+        }
+
+        explicit operator @{u.cpp}&&() && {
+            return std::move(*value);
+        }
+    };
+
+@end
+} // pybind11::detail
+
 PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
 @for c in classes
     {
@@ -48,13 +95,21 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
             });
         }@{m.argsep}
 @for p in m.params
+@if p.trailing
+            py::arg("@{p.name|snake}") = py::none()@{p.sep}
+@else
             py::arg("@{p.name|snake}")@{p.sep}
+@end
 @end
         );
 @else
         w.def_static("@{m.name|snake}", &@{c.cpp}::@{m.name|snake},
 @for p in m.params
+@if p.trailing
+            py::arg("@{p.name|snake}") = py::none(),
+@else
             py::arg("@{p.name|snake}"),
+@end
 @end
             py::call_guard<py::gil_scoped_release>()
         );
@@ -87,7 +142,11 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
             });
         }@{m.argsep}
 @for p in m.params
+@if p.trailing
+            py::arg("@{p.name|snake}") = py::none()@{p.sep}
+@else
             py::arg("@{p.name|snake}")@{p.sep}
+@end
 @end
         );
 @else
@@ -97,7 +156,11 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
         w.def("@{m.name|snake}", &@{c.cpp}::@{m.name|snake},
 @end
 @for p in m.params
+@if p.trailing
+            py::arg("@{p.name|snake}") = py::none(),
+@else
             py::arg("@{p.name|snake}"),
+@end
 @end
             py::call_guard<py::gil_scoped_release>()
         );

@@ -57,6 +57,14 @@ export interface @{s.name} {
 }
 
 @end
+@for u in unions
+export type @{u.name} =
+@for a in u.alts
+    | ({ type: '@{a.tag|snake|camel}' } & @{a.name})
+@end
+    ;
+
+@end
 @for c in classes
 export class @{c.name} {
     constructor();
@@ -69,10 +77,14 @@ export class @{c.name} {
     @{m.name|camel}(
 @end
 @for p in m.params
+@if p.trailing
+        @{p.name|camel}?: @{p.type|type} | null@{p.sep}
+@else
 @if p.optional
         @{p.name|camel}: @{p.type|type} | null@{p.sep}
 @else
         @{p.name|camel}: @{p.type|type}@{p.sep}
+@end
 @end
 @end
 @if m.async

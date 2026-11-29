@@ -148,6 +148,23 @@
     </lang-block>
 @endfile
 @end
+@for u in unions
+@file @{config.frag_dir}/union-@{u.docid}.node.xml
+    <lang-block language="node">
+        <category-title noref="true">
+            <shi>type</shi> <ref src="class"><sb>@{u.name}</sb></ref>
+        </category-title>
+        <subtext>
+            <pg-title>ONE OF</pg-title>
+            <subtext>
+@for a in u.alts
+                <category-title><shi>{ type: '@{a.tag|snake|camel}' }</shi> &amp; <ref><sb>@{a.name}</sb></ref></category-title>
+@end
+            </subtext>
+        </subtext>
+    </lang-block>
+@endfile
+@end
 @for e in enums
 @if e.emit
 @file @{config.frag_dir}/enum-@{e.docid}.node.xml

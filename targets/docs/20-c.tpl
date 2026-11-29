@@ -182,6 +182,23 @@
     </lang-block>
 @endfile
 @end
+@for u in unions
+@file @{config.frag_dir}/union-@{u.docid}.c.xml
+    <lang-block language="c">
+        <category-title noref="true">
+            <ref><shi language="c">struct</shi> <sb src="class">ntg_@{u.name|snake}</sb></ref>
+        </category-title>
+        <subtext>
+            <pg-title>ONE OF</pg-title>
+            <subtext>
+@for a in u.alts
+                <category-title><ref><sb>@{a.tag|snake}</sb></ref>: <shi language="c">ntg_@{a.name|snake}</shi> when <shi language="c">kind</shi> is <shi language="c">NTG_@{u.name|snake|upper}_@{a.tag|snake|upper}</shi></category-title>
+@end
+            </subtext>
+        </subtext>
+    </lang-block>
+@endfile
+@end
 @for e in enums
 @if e.emit
 @file @{config.frag_dir}/enum-@{e.docid}.c.xml

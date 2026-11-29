@@ -62,7 +62,11 @@ package @{config.java_pkg}.@{s.ns};
 package @{config.java_pkg};
 @end
 
+@if s.unionof
+public class @{s.name} implements @{s.unionof} {
+@else
 public class @{s.name} {
+@end
 @for f in s.fields
 @if f.optscalar
     public final @{f.type|box} @{f.cpp};
@@ -109,6 +113,19 @@ public class @{s.name} {
         );
     }
 @end
+}
+@endfile
+@end
+@for u in unions
+@if u.ns
+@file @{config.java_dir}/@{u.ns}/@{u.name}.java
+package @{config.java_pkg}.@{u.ns};
+@else
+@file @{config.java_dir}/@{u.name}.java
+package @{config.java_pkg};
+@end
+
+public interface @{u.name} {
 }
 @endfile
 @end

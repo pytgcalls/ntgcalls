@@ -128,7 +128,11 @@ pub struct @{s.name} {
     pub @{f.name|snake|reserve}: String,
 @else
 @if f.vector
+@if f.optional
+    pub @{f.name|snake|reserve}: Option<Vec<@{f.type|type}>>,
+@else
     pub @{f.name|snake|reserve}: Vec<@{f.type|type}>,
+@end
 @else
 @if f.optional
     pub @{f.name|snake|reserve}: Option<@{f.type|type}>,
@@ -153,7 +157,11 @@ impl FromC for @{s.name} {
             @{f.name|snake|reserve}: util::cstr(c.@{f.name|snake|reserve}),
 @else
 @if f.vector
+@if f.optional
+            @{f.name|snake|reserve}: if c.@{f.name|snake|reserve}.is_null() { None } else { Some(util::vec_from_c(c.@{f.name|snake|reserve}, c.@{f.name|snake|reserve}_len)) },
+@else
             @{f.name|snake|reserve}: util::vec_from_c(c.@{f.name|snake|reserve}, c.@{f.name|snake|reserve}_len),
+@end
 @else
 @if f.optional
             @{f.name|snake|reserve}: util::opt_from_c(c.@{f.name|snake|reserve}),
@@ -181,11 +189,20 @@ impl ToC for @{s.name} {
         out.@{f.name|snake|reserve} = conv.cstr(&self.@{f.name|snake|reserve});
 @else
 @if f.vector
+@if f.optional
+        if let Some(values) = &self.@{f.name|snake|reserve} {
+            let @{f.name|snake|reserve}_tmp: Vec<_> = values.iter().map(|e| e.to_c(conv)).collect();
+            let (@{f.name|snake|reserve}_ptr, @{f.name|snake|reserve}_len) = conv.vec(@{f.name|snake|reserve}_tmp);
+            out.@{f.name|snake|reserve} = @{f.name|snake|reserve}_ptr;
+            out.@{f.name|snake|reserve}_len = @{f.name|snake|reserve}_len;
+        }
+@else
         let @{f.name|snake|reserve}_tmp: Vec<_> =
             self.@{f.name|snake|reserve}.iter().map(|e| e.to_c(conv)).collect();
         let (@{f.name|snake|reserve}_ptr, @{f.name|snake|reserve}_len) = conv.vec(@{f.name|snake|reserve}_tmp);
         out.@{f.name|snake|reserve} = @{f.name|snake|reserve}_ptr;
         out.@{f.name|snake|reserve}_len = @{f.name|snake|reserve}_len;
+@end
 @else
 @if f.optional
         out.@{f.name|snake|reserve} = match &self.@{f.name|snake|reserve} {
@@ -203,6 +220,48 @@ impl ToC for @{s.name} {
 @end
 @end
         out
+    }
+}
+
+@end
+@for u in unions
+#[derive(Debug, Clone)]
+pub enum @{u.name} {
+@for a in u.alts
+    @{a.tag|pascal}(@{a.name}),
+@end
+}
+
+@for a in u.alts
+impl From<@{a.name}> for @{u.name} {
+    fn from(value: @{a.name}) -> Self {
+        Self::@{a.tag|pascal}(value)
+    }
+}
+
+@end
+impl FromC for @{u.name} {
+    type C = sys::ntg_@{u.name|snake};
+    unsafe fn from_c(c: &Self::C) -> Self {
+        match c.kind {
+@for a in u.alts
+            sys::ntg_@{u.name|snake}_kind::NTG_@{u.name|snake|upper}_@{a.tag|snake|upper} => Self::@{a.tag|pascal}(@{a.name}::from_c(&c.data.@{a.tag|snake|reserve})),
+@end
+        }
+    }
+}
+
+impl ToC for @{u.name} {
+    type C = sys::ntg_@{u.name|snake};
+    fn to_c(&self, conv: &mut Conv) -> Self::C {
+        match self {
+@for a in u.alts
+            Self::@{a.tag|pascal}(value) => sys::ntg_@{u.name|snake} {
+                kind: sys::ntg_@{u.name|snake}_kind::NTG_@{u.name|snake|upper}_@{a.tag|snake|upper},
+                data: sys::ntg_@{u.name|snake}_data { @{a.tag|snake|reserve}: std::mem::ManuallyDrop::new(value.to_c(conv)) },
+            },
+@end
+        }
     }
 }
 
@@ -285,7 +344,11 @@ impl NTgCalls {
         @{p.name|snake|reserve}: &[@{p.type|type}],
 @else
 @if p.isstruct
+@if p.optional
+        @{p.name|snake|reserve}: Option<&@{p.type|type}>,
+@else
         @{p.name|snake|reserve}: &@{p.type|type},
+@end
 @else
         @{p.name|snake|reserve}: @{p.type|type},
 @end
@@ -330,7 +393,11 @@ impl NTgCalls {
         let @{p.name|snake|reserve} = @{p.name|snake|reserve}.to_vec();
 @else
 @if p.isstruct
+@if p.optional
+        let @{p.name|snake|reserve} = @{p.name|snake|reserve}.cloned();
+@else
         let @{p.name|snake|reserve} = @{p.name|snake|reserve}.clone();
+@end
 @end
 @end
 @end
@@ -377,7 +444,11 @@ impl NTgCalls {
 @end
 @for p in m.params
 @if p.isstruct
+@if p.optional
+        let @{p.name|snake|reserve}_c = @{p.name|snake|reserve}.as_ref().map(|v| v.to_c(&mut conv));
+@else
         let @{p.name|snake|reserve}_c = @{p.name|snake|reserve}.to_c(&mut conv);
+@end
 @end
 @end
 @for p in m.params
@@ -403,7 +474,11 @@ impl NTgCalls {
                 @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
 @else
 @if p.isstruct
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c as *const _),
+@else
                 @{p.name|snake|reserve}_c,
+@end
 @else
 @if p.scalar
                 @{p.name|snake|reserve},
@@ -438,7 +513,11 @@ impl NTgCalls {
                 @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
 @else
 @if p.isstruct
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c as *const _),
+@else
                 @{p.name|snake|reserve}_c,
+@end
 @else
 @if p.scalar
                 @{p.name|snake|reserve},
@@ -475,7 +554,11 @@ impl NTgCalls {
                 @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
 @else
 @if p.isstruct
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c as *const _),
+@else
                 @{p.name|snake|reserve}_c,
+@end
 @else
 @if p.scalar
                 @{p.name|snake|reserve},
@@ -514,7 +597,11 @@ impl NTgCalls {
                 @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
 @else
 @if p.isstruct
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c as *const _),
+@else
                 @{p.name|snake|reserve}_c,
+@end
 @else
 @if p.scalar
                 @{p.name|snake|reserve},
@@ -562,7 +649,11 @@ impl NTgCalls {
                 @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
 @else
 @if p.isstruct
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c as *const _),
+@else
                 @{p.name|snake|reserve}_c,
+@end
 @else
 @if p.scalar
                 @{p.name|snake|reserve},
@@ -597,7 +688,11 @@ impl NTgCalls {
                 @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
 @else
 @if p.isstruct
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c as *const _),
+@else
                 @{p.name|snake|reserve}_c,
+@end
 @else
 @if p.scalar
                 @{p.name|snake|reserve},

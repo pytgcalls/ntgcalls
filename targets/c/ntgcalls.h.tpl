@@ -97,7 +97,24 @@ typedef enum {
 
 @end
 @end
-@for s in structs
+@for s in typeorder
+@if s.isunion
+typedef enum ntg_@{s.name|snake}_kind {
+@for a in s.alts
+    NTG_@{s.name|snake|upper}_@{a.tag|snake|upper}@{a.sep}
+@end
+} ntg_@{s.name|snake}_kind;
+
+typedef struct ntg_@{s.name|snake} {
+    ntg_@{s.name|snake}_kind kind;
+    union {
+@for a in s.alts
+        ntg_@{a.name|snake} @{a.tag|snake};
+@end
+    };
+} ntg_@{s.name|snake};
+
+@else
 typedef struct ntg_@{s.name|snake} {
 @for f in s.fields
 @if f.bytes
@@ -123,6 +140,7 @@ typedef struct ntg_@{s.name|snake} {
 } ntg_@{s.name|snake};
 
 @end
+@end
 @for me in mapentries
 typedef struct @{me.valtl|type|snake}_entry {
     @{me.keytl|type|snake} key;
@@ -137,6 +155,9 @@ NTG_C_EXPORT void ntg_instance_destroy(ntg_instance* handle);
 
 @for s in structs
 NTG_C_EXPORT void ntg_@{s.name|snake}_free(ntg_@{s.name|snake}* value);
+@end
+@for u in unions
+NTG_C_EXPORT void ntg_@{u.name|snake}_free(ntg_@{u.name|snake}* value);
 @end
 @for me in mapentries
 NTG_C_EXPORT void @{me.valtl|type|snake}_entry_free(@{me.valtl|type|snake}_entry* entries, size_t len);

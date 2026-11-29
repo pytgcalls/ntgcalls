@@ -127,6 +127,23 @@
     </lang-block>
 @endfile
 @end
+@for u in unions
+@file @{config.frag_dir}/union-@{u.docid}.rust.xml
+    <lang-block language="rust">
+        <category-title noref="true">
+            <shi>pub enum</shi> <ref src="class"><sb>@{u.name}</sb></ref>
+        </category-title>
+        <subtext>
+            <pg-title>ONE OF</pg-title>
+            <subtext>
+@for a in u.alts
+                <category-title><ref>@{u.name}::<sb>@{a.tag|pascal}</sb></ref>(<shi>@{a.name}</shi>)</category-title>
+@end
+            </subtext>
+        </subtext>
+    </lang-block>
+@endfile
+@end
 @for e in enums
 @if e.emit
 @file @{config.frag_dir}/enum-@{e.docid}.rust.xml

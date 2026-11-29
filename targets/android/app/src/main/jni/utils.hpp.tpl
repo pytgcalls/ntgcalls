@@ -135,6 +135,10 @@ inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{e.name}(JNIEnv* env, @{e.cpp}
 inline @{s.cpp} parse@{s.name}(JNIEnv* env, jobject value);
 inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{s.name}(JNIEnv* env, const @{s.cpp}& value);
 @end
+@for u in unions
+inline @{u.cpp} parse@{u.name}(JNIEnv* env, jobject value);
+inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{u.name}(JNIEnv* env, const @{u.cpp}& value);
+@end
 
 inline std::string convElem(JNIEnv* env, jobject value, std::string*) { return parseString(env, static_cast<jstring>(value)); }
 inline bytes::binary convElem(JNIEnv* env, jobject value, bytes::binary*) { return parseByteArray(env, static_cast<jbyteArray>(value)); }
@@ -361,5 +365,29 @@ inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{s.name}(JNIEnv* env, const @{
 @end
 @end
     ));
+}
+@end
+@for u in unions
+
+inline @{u.cpp} parse@{u.name}(JNIEnv* env, jobject value) {
+@for a in u.alts
+@if a.ns
+    if (env->IsInstanceOf(value, findClass(env, "@{config.java_pkg|slash}/@{a.ns}/@{a.name}").obj())) {
+@else
+    if (env->IsInstanceOf(value, findClass(env, "@{config.java_pkg|slash}/@{a.name}").obj())) {
+@end
+        return parse@{a.name}(env, value);
+    }
+@end
+    throw ntgcalls::InvalidParams("Unknown @{u.name} implementation");
+}
+
+inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{u.name}(JNIEnv* env, const @{u.cpp}& value) {
+@for a in u.alts
+    if (const auto* alternative = std::get_if<@{a.cpp}>(&value)) {
+        return parseJ@{a.name}(env, *alternative);
+    }
+@end
+    return {};
 }
 @end

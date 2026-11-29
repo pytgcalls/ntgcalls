@@ -84,6 +84,10 @@ static @{e.cpp} from_c_@{e.name}(ntg_@{e.name|snake} value) {
 static ntg_@{s.name|snake} to_c_@{s.name}(const @{s.cpp}& value);
 static @{s.cpp} from_c_@{s.name}(const ntg_@{s.name|snake}& value);
 @end
+@for u in unions
+static ntg_@{u.name|snake} to_c_@{u.name}(const @{u.cpp}& value);
+static @{u.cpp} from_c_@{u.name}(const ntg_@{u.name|snake}& value);
+@end
 
 @for s in structs
 static ntg_@{s.name|snake} ntg_elem_to_c(const @{s.cpp}& value) { return to_c_@{s.name}(value); }
@@ -158,7 +162,11 @@ static ntg_@{s.name|snake} to_c_@{s.name}(const @{s.cpp}& value) {
 @end
 @else
 @if f.vector
+@if f.optional
+    if (value.@{f.cpp}.has_value()) { ntg_to_c_vector(*value.@{f.cpp}, &out.@{f.name|snake}, &out.@{f.name|snake}_len); } else { out.@{f.name|snake} = nullptr; out.@{f.name|snake}_len = 0; }
+@else
     ntg_to_c_vector(value.@{f.cpp}, &out.@{f.name|snake}, &out.@{f.name|snake}_len);
+@end
 @else
 @if f.optional
     if (value.@{f.cpp}.has_value()) { out.@{f.name|snake} = static_cast<@{f.type|type|snake}*>(malloc(sizeof(@{f.type|type|snake}))); *out.@{f.name|snake} = to_c_@{f.type|base}(*value.@{f.cpp}); } else { out.@{f.name|snake} = nullptr; }
@@ -198,7 +206,11 @@ static @{s.cpp} from_c_@{s.name}(const ntg_@{s.name|snake}& value) {
 @end
 @else
 @if f.vector
+@if f.optional
+        value.@{f.name|snake} ? std::optional<std::vector<@{f.elcpp}>>(ntg_from_c_vector<@{f.elcpp}>(value.@{f.name|snake}, value.@{f.name|snake}_len)) : std::nullopt@{f.sep}
+@else
         ntg_from_c_vector<@{f.elcpp}>(value.@{f.name|snake}, value.@{f.name|snake}_len)@{f.sep}
+@end
 @else
 @if f.optional
         value.@{f.name|snake} ? std::optional<@{f.cpptype}>(from_c_@{f.type|base}(*value.@{f.name|snake})) : std::nullopt@{f.sep}
@@ -211,6 +223,39 @@ static @{s.cpp} from_c_@{s.name}(const ntg_@{s.name|snake}& value) {
 @end
 @end
     );
+}
+
+@end
+@for u in unions
+static ntg_@{u.name|snake} to_c_@{u.name}(const @{u.cpp}& value) {
+    ntg_@{u.name|snake} out{};
+@for a in u.alts
+    if (const auto* alternative = std::get_if<@{a.cpp}>(&value)) {
+        out.kind = NTG_@{u.name|snake|upper}_@{a.tag|snake|upper};
+        out.@{a.tag|snake} = to_c_@{a.name}(*alternative);
+    }
+@end
+    return out;
+}
+
+static @{u.cpp} from_c_@{u.name}(const ntg_@{u.name|snake}& value) {
+    switch (value.kind) {
+@for a in u.alts
+        case NTG_@{u.name|snake|upper}_@{a.tag|snake|upper}: return from_c_@{a.name}(value.@{a.tag|snake});
+@end
+    }
+    throw ntgcalls::InvalidParams("Unknown @{u.name} kind");
+}
+
+extern "C" NTG_C_EXPORT void ntg_@{u.name|snake}_free(ntg_@{u.name|snake}* value) {
+    if (!value) {
+        return;
+    }
+    switch (value->kind) {
+@for a in u.alts
+        case NTG_@{u.name|snake|upper}_@{a.tag|snake|upper}: ntg_@{a.name|snake}_free(&value->@{a.tag|snake}); break;
+@end
+    }
 }
 
 @end
@@ -385,7 +430,11 @@ extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
 @if p.vector
     const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len@{p.sep}
 @else
+@if p.optional
+    const @{p.type|type|snake}* @{p.name|snake}@{p.sep}
+@else
     @{p.type|type|snake} @{p.name|snake}@{p.sep}
+@end
 @end
 @end
 @end
@@ -401,7 +450,11 @@ extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
 @if p.vector
     const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len,
 @else
+@if p.optional
+    const @{p.type|type|snake}* @{p.name|snake},
+@else
     @{p.type|type|snake} @{p.name|snake},
+@end
 @end
 @end
 @end
