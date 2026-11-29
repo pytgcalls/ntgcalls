@@ -509,6 +509,8 @@ namespace ntgcalls::media {
             return;
         }
 
+        warn_ignored_fields(mode, device, d);
+
         switch (mode) {
         case Capture:
             handle_capture_config(id, d, reason, stream_type, is_external);
@@ -517,6 +519,35 @@ namespace ntgcalls::media {
         case Playback:
             handle_playback_config(id, d, reason, stream_type, is_external);
             break;
+        }
+    }
+
+    std::string StreamManager::device_name(const Device device) {
+        switch (device) {
+        case Microphone:
+            return "microphone";
+        case Speaker:
+            return "speaker";
+        case Camera:
+            return "camera";
+        case Screen:
+            return "screen";
+        }
+        return "unknown device";
+    }
+
+    void StreamManager::warn_ignored_fields(const Mode mode, const Device device, const AudioDescription& desc) {
+        if (desc.max_delay_ms && mode == Capture) {
+            RTC_LOG(LS_WARNING) << "max_delay_ms is ignored for the " << device_name(device) << ", it only applies when receiving audio";
+        }
+        if (desc.format && desc.media_source == BaseMediaDescription::MediaSource::Device) {
+            RTC_LOG(LS_WARNING) << "format is ignored for the " << device_name(device) << ", audio devices always exchange PCM";
+        }
+    }
+
+    void StreamManager::warn_ignored_fields(const Mode, const Device device, const VideoDescription& desc) {
+        if (desc.format && (desc.media_source == BaseMediaDescription::MediaSource::Device || desc.media_source == BaseMediaDescription::MediaSource::Desktop)) {
+            RTC_LOG(LS_WARNING) << "format is ignored for the " << device_name(device) << ", cameras and desktop capture always produce raw frames";
         }
     }
 

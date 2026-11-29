@@ -196,6 +196,12 @@ namespace ntgcalls::media {
 
         static Type get_stream_type(Device device);
 
+        static std::string device_name(Device device);
+
+        static void warn_ignored_fields(Mode mode, Device device, const AudioDescription& desc);
+
+        static void warn_ignored_fields(Mode mode, Device device, const VideoDescription& desc);
+
         void remove_reader(Device device);
 
         void destroy_removed_readers();
