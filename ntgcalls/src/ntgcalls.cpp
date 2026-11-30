@@ -36,6 +36,12 @@ namespace ntgcalls {
             remote_source_callback_ = nullptr;
             broadcast_timestamp_callback_ = nullptr;
             request_broadcast_part_callback_ = nullptr;
+            request_participants_callback_ = nullptr;
+            outbound_block_callback_ = nullptr;
+            subchain_request_callback_ = nullptr;
+            update_emojis_callback_ = nullptr;
+            e2e_failure_callback_ = nullptr;
+            e2e_participants_callback_ = nullptr;
             frames_callback_ = nullptr;
             hardware_info_ = nullptr;
         }
