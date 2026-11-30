@@ -23,10 +23,14 @@ namespace ntgcalls::io {
 
     void ThreadedReader::open() {
         if (running_) return;
-        running_ = true;
-        synchronized_ = false;
-        active_buffer_ = 0;
-        next_read_ = 0;
+        {
+            const std::lock_guard lock(mtx_);
+            running_ = true;
+            synchronized_ = false;
+            active_buffer_ = 0;
+            next_read_ = 0;
+            active_buffer_count_ = buffer_count_;
+        }
         for (size_t i = 0; i < buffer_count_; ++i) {
             spawn(
                 [this, i] {
@@ -38,10 +42,6 @@ namespace ntgcalls::io {
     }
 
     void ThreadedReader::run_buffer(const size_t index, const std::chrono::nanoseconds max_buffer_size) {
-        {
-            const std::lock_guard lock(mtx_);
-            ++active_buffer_count_;
-        }
         std::vector<Chunk> frames;
         while (running_) {
             try {
@@ -86,9 +86,12 @@ namespace ntgcalls::io {
                 cv_.notify_all();
             }
         }
-        const std::lock_guard lock(mtx_);
-        --active_buffer_count_;
-        if (active_buffer_count_ == 0) {
+        bool last;
+        {
+            const std::lock_guard lock(mtx_);
+            last = --active_buffer_count_ == 0;
+        }
+        if (last) {
             (void) eof_callback_();
         }
     }
