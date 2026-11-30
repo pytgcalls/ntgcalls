@@ -12,6 +12,15 @@
 
 namespace ntgcalls::utils {
     PulseConnection::PulseConnection() {
+        try {
+            connect();
+        } catch (...) {
+            disconnect();
+            throw;
+        }
+    }
+
+    void PulseConnection::connect() {
         pa_main_loop_ = LATE(pa_threaded_mainloop_new)();
         if (!pa_main_loop_) {
             throw MediaDeviceError("Cannot create mainloop");
@@ -226,9 +235,11 @@ namespace ntgcalls::utils {
             LATE(pa_stream_unref)(stream_);
             stream_ = nullptr;
         }
-        LATE(pa_context_disconnect)(pa_context_);
-        LATE(pa_context_unref)(pa_context_);
-        pa_context_ = nullptr;
+        if (pa_context_) {
+            LATE(pa_context_disconnect)(pa_context_);
+            LATE(pa_context_unref)(pa_context_);
+            pa_context_ = nullptr;
+        }
         pa_unlock();
         LATE(pa_threaded_mainloop_stop)(pa_main_loop_);
         LATE(pa_threaded_mainloop_free)(pa_main_loop_);
