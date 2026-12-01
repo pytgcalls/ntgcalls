@@ -1,10 +1,9 @@
 //
 // Python binding support -- generated bindings only, not part of the core lib.
 //
-// Callbacks are invoked from C++ threads. During interpreter finalization
-// acquiring the GIL from such a thread deletes its transient thread state
-// and crashes in tstate_delete_common, so a callback fired while Python is
-// shutting down is dropped, and an exception it raised is never released.
+// Callbacks are invoked from C++ threads. A callback fired once PythonBridge
+// is closed or while Python is shutting down is dropped, and an exception it
+// raised is never released.
 // The pybind function is shared, not copied: copying or destroying it takes
 // the GIL, which C++ threads do whenever they copy the callback to invoke it.
 //
@@ -15,7 +14,7 @@
 #include <memory>
 #include <utility>
 
-#include <py_log.hpp>
+#include <py_bridge.hpp>
 #include <pybind11/pybind11.h>
 
 namespace py = pybind11;
@@ -28,9 +27,11 @@ namespace ntgcalls::support {
         explicit FinalizeSafeCallback(std::function<void(Args...)> func): callback(new std::function(std::move(func)), release) {}
 
         void operator()(Args... args) const {
-            if (Py_IsFinalizing()) {
+            auto& bridge = PythonBridge::instance();
+            if (Py_IsFinalizing() || !bridge.enter()) {
                 return;
             }
+            const PythonBridge::Guard guard(bridge);
             try {
                 (*callback)(std::forward<Args>(args)...);
             } catch (py::error_already_set& e) {

@@ -1,79 +1,18 @@
 //
 // Python binding support -- generated bindings only, not part of the core lib.
 //
-// The log bridge takes the GIL from the LogSink thread. A thread that asks for
-// the GIL once the interpreter is finalizing hangs forever, and the LogSink
-// static destructor then waits for it at exit, so an atexit hook closes the
-// bridge and drains the messages in flight while the interpreter is still up.
+// The log bridge takes the GIL from the LogSink thread through PythonBridge,
+// which an atexit hook closes while the interpreter is still up.
 //
 #pragma once
-#include <condition_variable>
-#include <mutex>
 #include <string>
+#include <py_bridge.hpp>
 #include <ntgcalls/utils/log_sink_impl.hpp>
 #include <pybind11/pybind11.h>
-
-#if PY_VERSION_HEX < 0x030D0000
-#define Py_IsFinalizing _Py_IsFinalizing
-#endif
 
 namespace py = pybind11;
 
 namespace ntgcalls::support {
-    class LogBridge {
-        bool closed_ = false;
-        int in_flight_ = 0;
-        std::mutex mutex_;
-        std::condition_variable idle_;
-
-    public:
-        class Guard {
-            LogBridge& bridge_;
-
-        public:
-            explicit Guard(LogBridge& bridge): bridge_(bridge) {}
-
-            ~Guard() {
-                bridge_.leave();
-            }
-        };
-
-        static LogBridge& instance() {
-            static auto* bridge = new LogBridge();
-            return *bridge;
-        }
-
-        bool enter() {
-            const std::lock_guard lock(mutex_);
-            if (closed_) {
-                return false;
-            }
-            ++in_flight_;
-            return true;
-        }
-
-        void leave() {
-            {
-                const std::lock_guard lock(mutex_);
-                --in_flight_;
-            }
-            idle_.notify_all();
-        }
-
-        static void close() {
-            auto& bridge = instance();
-            {
-                const std::lock_guard lock(bridge.mutex_);
-                bridge.closed_ = true;
-            }
-            const py::gil_scoped_release release;
-            std::unique_lock lock(bridge.mutex_);
-            bridge.idle_.wait(lock, [&bridge] {
-                return bridge.in_flight_ == 0;
-            });
-        }
-    };
-
     inline py::object py_log_level(const py::module_& logging, const utils::LogSink::Level level) {
         switch (level) {
         case utils::LogSink::Level::Debug:
@@ -90,11 +29,11 @@ namespace ntgcalls::support {
     }
 
     inline void forward_log_message(const utils::LogSink::LogMessage& m) {
-        auto& bridge = LogBridge::instance();
+        auto& bridge = PythonBridge::instance();
         if (Py_IsFinalizing() || !bridge.enter()) {
             return;
         }
-        const LogBridge::Guard guard(bridge);
+        const PythonBridge::Guard guard(bridge);
         const py::gil_scoped_acquire gil;
         try {
             const auto logging = py::module_::import("logging");
@@ -115,7 +54,7 @@ namespace ntgcalls::support {
                     logger.attr("setLevel")(logging.attr("CRITICAL"));
                 }
             }
-            py::module_::import("atexit").attr("register")(py::cpp_function(&LogBridge::close));
+            py::module_::import("atexit").attr("register")(py::cpp_function(&PythonBridge::close));
         }
         utils::LogSink::register_logger(forward_log_message);
     }
