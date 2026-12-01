@@ -12,12 +12,18 @@ namespace ffmpeg {
         if (codec_type == webrtc::kVideoCodecH265) {
             return AV_CODEC_ID_HEVC;
         }
+        if (codec_type == webrtc::kVideoCodecAV1) {
+            return AV_CODEC_ID_AV1;
+        }
         return AV_CODEC_ID_H264;
     }
 
     std::unique_ptr<webrtc::BitstreamParser> create_bitstream_parser(const webrtc::VideoCodecType codec_type) {
         if (codec_type == webrtc::kVideoCodecH265) {
             return std::make_unique<webrtc::H265BitstreamParser>();
+        }
+        if (codec_type == webrtc::kVideoCodecAV1) {
+            return nullptr;
         }
         return std::make_unique<webrtc::H264BitstreamParser>();
     }

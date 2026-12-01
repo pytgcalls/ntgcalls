@@ -11,6 +11,7 @@
 #include <api/video/video_frame.h>
 #include <api/video_codecs/bitstream_parser.h>
 #include <api/video_codecs/video_encoder.h>
+#include <modules/video_coding/svc/scalable_video_controller.h>
 #include <wrtc/video_factory/ffmpeg/av_buffer_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
@@ -38,6 +39,8 @@ namespace ffmpeg {
         std::unique_ptr<AVFrame, AVFrameDeleter> frame_;
         std::unique_ptr<AVPacket, AVPacketDeleter> packet_;
         std::map<int64_t, webrtc::VideoFrame> pending_frames_;
+        std::unique_ptr<webrtc::ScalableVideoController> svc_controller_;
+        std::map<int64_t, webrtc::ScalableVideoController::LayerFrameConfig> layer_configs_;
         webrtc::EncodedImageCallback* callback_ = nullptr;
         webrtc::EncodedImage encoded_image_;
         int framerate_ = 0;
