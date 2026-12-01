@@ -632,9 +632,11 @@ namespace wrtc::interfaces {
                     if (!strong) {
                         return;
                     }
-                    if (strong->audio_channel_ != nullptr) {
-                        strong->audio_channel_->set_enabled(enable);
-                    }
+                    strong->network_thread().BlockingCall([&] {
+                        if (strong->audio_channel_ != nullptr) {
+                            strong->audio_channel_->set_enabled(enable);
+                        }
+                    });
                 },
                 [weak](const models::AudioEncoding& encoding) {
                     const auto strong = weak.lock();
@@ -666,9 +668,11 @@ namespace wrtc::interfaces {
                     if (!strong) {
                         return;
                     }
-                    if (strong->video_channel_ != nullptr) {
-                        strong->video_channel_->set_enabled(enable);
-                    }
+                    strong->network_thread().BlockingCall([&] {
+                        if (strong->video_channel_ != nullptr) {
+                            strong->video_channel_->set_enabled(enable);
+                        }
+                    });
                 },
                 [weak](const models::VideoEncoding& encoding) {
                     const auto strong = weak.lock();
