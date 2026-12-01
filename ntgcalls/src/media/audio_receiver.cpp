@@ -83,7 +83,11 @@ namespace ntgcalls::media {
     }
 
     void AudioReceiver::open() {
-        sink_ = std::make_shared<wrtc::interfaces::media::RemoteAudioSink>([this](const std::vector<std::unique_ptr<wrtc::models::AudioFrame>>& samples) {
+        sink_ = std::make_shared<wrtc::interfaces::media::RemoteAudioSink>([this, weak = weak_from_this()](const std::vector<std::unique_ptr<wrtc::models::AudioFrame>>& samples) {
+            const auto strong = weak.lock();
+            if (!strong) {
+                return;
+            }
             const auto description = this->description();
             if (!description) {
                 return;

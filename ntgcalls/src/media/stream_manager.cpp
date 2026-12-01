@@ -23,7 +23,7 @@ namespace ntgcalls::media {
     void StreamManager::close() {
         std::vector<std::unique_ptr<io::BaseReader>> readers_to_close;
         std::map<Device, std::unique_ptr<io::BaseWriter>> writers_to_close;
-        std::map<StreamId, std::unique_ptr<BaseSink>> streams_to_close;
+        std::map<StreamId, std::shared_ptr<BaseSink>> streams_to_close;
         std::map<StreamId, std::unique_ptr<wrtc::interfaces::media::tracks::MediaTrackInterface>> tracks_to_close;
         {
             const std::lock_guard lock(mutex_);
@@ -479,15 +479,15 @@ namespace ntgcalls::media {
         if (!streams_.contains(id)) {
             if (mode == Capture) {
                 if (stream_type == Audio) {
-                    streams_[id] = std::make_unique<AudioStreamer>();
+                    streams_[id] = std::make_shared<AudioStreamer>();
                 } else {
-                    streams_[id] = std::make_unique<VideoStreamer>();
+                    streams_[id] = std::make_shared<VideoStreamer>();
                 }
             } else {
                 if (stream_type == Audio) {
-                    streams_[id] = std::make_unique<AudioReceiver>();
+                    streams_[id] = std::make_shared<AudioReceiver>();
                 } else {
-                    streams_[id] = std::make_unique<VideoReceiver>();
+                    streams_[id] = std::make_shared<VideoReceiver>();
                 }
                 dynamic_cast<BaseReceiver*>(streams_[id].get())->open();
             }

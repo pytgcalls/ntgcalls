@@ -98,7 +98,7 @@ namespace ntgcalls::media {
         bool initialized_ = false, resume_on_reconnect_ = false, detached_ = false;
         std::atomic_bool video_simulcast_ = true;
         std::atomic_bool closed_ = false;
-        std::map<StreamId, std::unique_ptr<BaseSink>> streams_;
+        std::map<StreamId, std::shared_ptr<BaseSink>> streams_;
         std::map<StreamId, std::unique_ptr<wrtc::interfaces::media::tracks::MediaTrackInterface>> tracks_;
         std::map<Device, std::unique_ptr<io::BaseReader>> readers_;
         std::vector<std::pair<Device, std::unique_ptr<io::BaseReader>>> removed_readers_;

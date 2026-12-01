@@ -31,7 +31,11 @@ namespace ntgcalls::media {
 
     void VideoReceiver::open() {
         sink_ = std::make_shared<wrtc::interfaces::media::RemoteVideoSink>(
-            [this](const uint32_t ssrc, const std::unique_ptr<webrtc::VideoFrame>& frame) {
+            [this, weak = weak_from_this()](const uint32_t ssrc, const std::unique_ptr<webrtc::VideoFrame>& frame) {
+                const auto strong = weak.lock();
+                if (!strong) {
+                    return;
+                }
                 const auto description = this->description();
                 if (!description) {
                     return;
@@ -84,7 +88,11 @@ namespace ntgcalls::media {
                     }
                 );
             },
-            [this](const uint32_t ssrc, const wrtc::utils::encoded::EncodedFrame& frame) {
+            [this, weak = weak_from_this()](const uint32_t ssrc, const wrtc::utils::encoded::EncodedFrame& frame) {
+                const auto strong = weak.lock();
+                if (!strong) {
+                    return;
+                }
                 if (!description()) {
                     return;
                 }
@@ -94,8 +102,10 @@ namespace ntgcalls::media {
                 const std::lock_guard lock(mutex_);
                 (void) frame_callback_(ssrc, frame.payload, frame.frame_data);
             },
-            [this](const uint32_t ssrc) {
-                (void) removed_callback_(ssrc);
+            [this, weak = weak_from_this()](const uint32_t ssrc) {
+                if (const auto strong = weak.lock()) {
+                    (void) removed_callback_(ssrc);
+                }
             }
         );
         weak_sink_ = sink_;
