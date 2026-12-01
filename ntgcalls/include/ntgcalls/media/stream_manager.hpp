@@ -18,6 +18,7 @@
 #include <wrtc/models/audio_encoding.hpp>
 #include <wrtc/models/frame.hpp>
 #include <wrtc/models/video_encoding.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::media {
     class StreamManager: public std::enable_shared_from_this<StreamManager> {

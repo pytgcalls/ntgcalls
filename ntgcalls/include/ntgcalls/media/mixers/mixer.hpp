@@ -9,7 +9,6 @@
 #include <vector>
 #include <ntgcalls/media/base_sink.hpp>
 #include <ntgcalls/media/containers/encoded_packet.hpp>
-#include <ntgcalls/media/containers/media_kind.hpp>
 #include <ntgcalls/media/containers/track_info.hpp>
 #include <wrtc/models/frame.hpp>
 

@@ -4,6 +4,7 @@
 
 #ifndef IS_ANDROID
 #include <array>
+#include <cmath>
 #include <mutex>
 #include <common_video/h264/h264_common.h>
 #include <common_video/h265/h265_common.h>
@@ -121,7 +122,7 @@ namespace ffmpeg {
         return false;
     }
 
-    void HardwareEncoder::set_low_latency_options(AVCodecContext* context) {
+    void HardwareEncoder::set_low_latency_options(const AVCodecContext* context) {
         for (const auto& [key, value] : kLowLatencyOptions) {
             av_opt_set(context->priv_data, key, value, 0);
         }
@@ -140,8 +141,8 @@ namespace ffmpeg {
     bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
         context->width = width;
         context->height = height;
-        context->time_base = {1, framerate};
-        context->framerate = {framerate, 1};
+        context->time_base = {.num = 1, .den = framerate};
+        context->framerate = {.num = framerate, .den = 1};
         context->gop_size = kKeyFrameInterval;
         context->max_b_frames = 0;
         context->bit_rate = bitrate;
@@ -215,7 +216,7 @@ namespace ffmpeg {
         return size / kResolutionAlignment * kResolutionAlignment;
     }
 
-    bool HardwareEncoder::fill_frame(const webrtc::VideoFrame& frame) {
+    bool HardwareEncoder::fill_frame(const webrtc::VideoFrame& frame) const {
         const webrtc::scoped_refptr<webrtc::I420BufferInterface> buffer = frame.video_frame_buffer()->ToI420();
         if (!buffer || av_frame_make_writable(frame_.get()) < 0) {
             return false;
@@ -263,7 +264,7 @@ namespace ffmpeg {
         } else {
             frame_->flags &= ~AV_FRAME_FLAG_KEY;
         }
-        AVFrame* input = frame_.get();
+        const AVFrame* input = frame_.get();
         const std::unique_ptr<AVFrame, AVFrameDeleter> hardware_frame(context_->hw_frames_ctx ? av_frame_alloc() : nullptr);
         if (hardware_frame) {
             if (av_hwframe_get_buffer(context_->hw_frames_ctx, hardware_frame.get(), 0) < 0 || av_hwframe_transfer_data(hardware_frame.get(), frame_.get(), 0) < 0 || av_frame_copy_props(hardware_frame.get(), frame_.get()) < 0) {
@@ -293,12 +294,12 @@ namespace ffmpeg {
         }
         std::vector<uint8_t> output;
         output.reserve(data.size());
-        for (const auto& nalu : webrtc::H264::FindNaluIndices(data)) {
-            if (nalu.payload_size == 0 || is_filler(data[nalu.payload_start_offset])) {
+        for (const auto& [start_offset, payload_start_offset, payload_size] : webrtc::H264::FindNaluIndices(data)) {
+            if (payload_size == 0 || is_filler(data[payload_start_offset])) {
                 continue;
             }
-            const auto begin = data.begin() + static_cast<std::ptrdiff_t>(nalu.start_offset);
-            const auto end = data.begin() + static_cast<std::ptrdiff_t>(nalu.payload_start_offset + nalu.payload_size);
+            const auto begin = data.begin() + static_cast<std::ptrdiff_t>(start_offset);
+            const auto end = data.begin() + static_cast<std::ptrdiff_t>(payload_start_offset + payload_size);
             output.insert(output.end(), begin, end);
         }
         return webrtc::EncodedImageBuffer::Create(output.data(), output.size());
@@ -384,7 +385,7 @@ namespace ffmpeg {
     void HardwareEncoder::SetRates(const RateControlParameters& parameters) {
         bitrate_ = parameters.bitrate.get_sum_bps();
         if (parameters.framerate_fps > 0) {
-            framerate_ = static_cast<int>(parameters.framerate_fps + 0.5);
+            framerate_ = static_cast<int>(std::lround(parameters.framerate_fps));
         }
         if (!context_ || bitrate_ == 0) {
             return;

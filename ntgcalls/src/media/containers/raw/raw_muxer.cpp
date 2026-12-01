@@ -12,7 +12,7 @@ namespace ntgcalls::media::containers {
     }
 
     MuxedChunk RawMuxer::add(EncodedPacket packet) {
-        return {std::move(packet.data), packet.size};
+        return {.data = std::move(packet.data), .size = packet.size};
     }
 
     MuxedChunk RawMuxer::finish() {

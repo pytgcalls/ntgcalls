@@ -4,6 +4,7 @@
 
 #pragma once
 #include <wrtc/models/media_content.hpp>
+#include <wrtc/models/peer_ice_parameters.hpp>
 #include <wrtc/utils/json.hpp>
 
 namespace wrtc::interfaces {

@@ -2,9 +2,9 @@
 // Created by Lauren on 13/10/24.
 //
 
-#include <ntgcalls/utils/version_parser.hpp>
 #include <sstream>
 #include <vector>
+#include <ntgcalls/utils/version_parser.hpp>
 
 namespace ntgcalls::utils {
     VersionParser VersionParser::parse(const std::string& version) {
@@ -18,7 +18,7 @@ namespace ntgcalls::utils {
             if (parts.size() != 3) {
                 return {};
             }
-            return {std::stoi(parts[0]), std::stoi(parts[1]), std::stoi(parts[2])};
+            return {.major = std::stoi(parts[0]), .minor = std::stoi(parts[1]), .micro = std::stoi(parts[2])};
         } catch (const std::invalid_argument&) {
             return {};
         }

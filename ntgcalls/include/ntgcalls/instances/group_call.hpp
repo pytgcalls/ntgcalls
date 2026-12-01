@@ -8,6 +8,7 @@
 #include <wrtc/interfaces/group_connection.hpp>
 #include <wrtc/models/media_content.hpp>
 #include <wrtc/utils/json.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::instances {
     using wrtc::utils::json;

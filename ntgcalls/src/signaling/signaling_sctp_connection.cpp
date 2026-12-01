@@ -35,9 +35,9 @@ namespace ntgcalls::signaling {
             sctp_transport_->OpenStream(0, webrtc::PriorityValue(webrtc::Priority::kVeryLow));
             sctp_transport_->SetDataChannelSink(this);
             sctp_transport_->Start({
-                5000,
-                5000,
-                262144,
+                .local_port = 5000,
+                .remote_port = 5000,
+                .max_message_size = 262144,
             });
         });
     }
@@ -98,7 +98,7 @@ namespace ntgcalls::signaling {
         }
     }
 
-    void SignalingSctpConnection::OnDataReceived(int channel_id, webrtc::DataMessageType type, const webrtc::CopyOnWriteBuffer& buffer) {
+    void SignalingSctpConnection::OnDataReceived(int, webrtc::DataMessageType, const webrtc::CopyOnWriteBuffer& buffer) {
         assert(networkThread.IsCurrent());
         const auto signal_data_callback = on_signal_data_;
         const auto decrypted_data = pre_read_data({buffer.data(), buffer.data() + buffer.size()});
@@ -109,7 +109,7 @@ namespace ntgcalls::signaling {
         });
     }
 
-    void SignalingSctpConnection::OnTransportClosed(webrtc::RTCError error) {
+    void SignalingSctpConnection::OnTransportClosed(webrtc::RTCError) {
         assert(networkThread.IsCurrent());
     }
 

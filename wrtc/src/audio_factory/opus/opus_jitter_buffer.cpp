@@ -18,7 +18,7 @@ namespace wrtc::audio_factory {
         }
     }
 
-    void OpusJitterBuffer::push(utils::encoded::EncodedFrame frame) {
+    void OpusJitterBuffer::push(utils::encoded::EncodedFrame&& frame) {
         const int64_t capture = frame.frame_data.absolute_capture_timestamp_ms;
         if (next_ms_ && capture < *next_ms_ - kResetMs) {
             reset();
@@ -60,7 +60,7 @@ namespace wrtc::audio_factory {
     void OpusJitterBuffer::release(std::vector<utils::encoded::EncodedFrame>& output, const std::map<int64_t, bytes::binary>::iterator it) {
         if (it->first >= *next_ms_ - kPacketMs / 2) {
             const int samples = OpusPacket::samples(it->second.data(), it->second.size());
-            output.push_back({it->second, {it->first, webrtc::kVideoRotation_0, 0, 0, models::Codec::Opus, true}});
+            output.push_back({.payload = it->second, .frame_data = {it->first, webrtc::kVideoRotation_0, 0, 0, models::Codec::Opus, true}});
             next_ms_ = it->first + samples * 1000 / OpusPacket::kSampleRate;
             history_.push_back(std::move(it->second));
             if (history_.size() > kHistoryPackets) {
@@ -164,12 +164,12 @@ namespace wrtc::audio_factory {
                 break;
             }
             std::array<uint8_t, 4000> packet{};
-            const int size = opus_encode(encoder_, pcm.data() + offset, kPacketSamples, packet.data(), static_cast<opus_int32>(packet.size()));
+            const int size = opus_encode(encoder_, pcm.data() + offset, kPacketSamples, packet.data(), packet.size());
             if (i < warmup || size <= 0) {
                 continue;
             }
             const int64_t timestamp = start_ms + static_cast<int64_t>(i - warmup) * kPacketMs;
-            output.push_back({{packet.data(), packet.data() + size}, {timestamp, webrtc::kVideoRotation_0, 0, 0, models::Codec::Opus, true}});
+            output.push_back({.payload = {packet.data(), packet.data() + size}, .frame_data = {timestamp, webrtc::kVideoRotation_0, 0, 0, models::Codec::Opus, true}});
         }
         return output;
     }

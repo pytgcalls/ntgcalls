@@ -45,7 +45,7 @@ namespace ntgcalls::media {
         if (frames == 0) {
             return;
         }
-        encoded_->push({{packet, packet + size}, additional_data});
+        encoded_->push({.payload = {packet, packet + size}, .frame_data = additional_data});
         if (!level_) {
             level_ = std::make_unique<wrtc::audio_factory::OpusLevel>(channel_count);
         }

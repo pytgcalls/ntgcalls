@@ -8,10 +8,10 @@
 #include <api/peer_connection_interface.h>
 #include <wrtc/audio_factory/audio_decoder_factory.hpp>
 #include <wrtc/audio_factory/audio_encoder_factory.hpp>
-#include <wrtc/video_factory/passthrough/passthrough_decoder_factory.hpp>
-#include <wrtc/video_factory/passthrough/passthrough_encoder_factory.hpp>
 #include <wrtc/interfaces/peer_connection/peer_connection_factory_with_context.hpp>
 #include <wrtc/utils/safe_thread.hpp>
+#include <wrtc/video_factory/passthrough/passthrough_decoder_factory.hpp>
+#include <wrtc/video_factory/passthrough/passthrough_encoder_factory.hpp>
 
 namespace wrtc::interfaces::peer_connection {
 
@@ -55,7 +55,7 @@ namespace wrtc::interfaces::peer_connection {
         static std::mutex mutex_;
         static bool initialized_;
         void* jni_env_;
-        static std::unique_ptr<PeerConnectionFactory, void (*)(PeerConnectionFactory*)> default_;
+        static std::unique_ptr<PeerConnectionFactory, void (*)(const PeerConnectionFactory*)> default_;
 
         std::unique_ptr<utils::SafeThread> network_thread_;
         std::unique_ptr<utils::SafeThread> signaling_thread_;
@@ -73,7 +73,7 @@ namespace wrtc::interfaces::peer_connection {
 
         std::vector<webrtc::SdpVideoFormat> supported_video_formats_;
 
-        static void destroy_default(PeerConnectionFactory* factory);
+        static void destroy_default(const PeerConnectionFactory* factory);
     };
 
 } // wrtc::interfaces::peer_connection

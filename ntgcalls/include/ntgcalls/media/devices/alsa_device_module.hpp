@@ -26,9 +26,9 @@ namespace ntgcalls::media::devices {
     protected:
         void on_data(bytes::unique_binary data, size_t size) override;
 
+    public:
         bytes::unique_binary read(int64_t size) override;
 
-    public:
         AlsaDeviceModule(const AudioDescription* desc, bool is_capture, BaseSink* sink);
 
         ~AlsaDeviceModule() override;

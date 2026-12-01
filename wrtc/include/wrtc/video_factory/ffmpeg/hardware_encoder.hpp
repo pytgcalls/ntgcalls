@@ -49,7 +49,7 @@ namespace ffmpeg {
 
         int32_t open(int width, int height);
 
-        bool fill_frame(const webrtc::VideoFrame& frame);
+        [[nodiscard]] bool fill_frame(const webrtc::VideoFrame& frame) const;
 
         static int aligned(int size);
 
@@ -67,7 +67,7 @@ namespace ffmpeg {
 
         static AVPixelFormat software_format(const AVCodec* codec);
 
-        static void set_low_latency_options(AVCodecContext* context);
+        static void set_low_latency_options(const AVCodecContext* context);
 
         static void set_profile(AVCodecContext* context);
 

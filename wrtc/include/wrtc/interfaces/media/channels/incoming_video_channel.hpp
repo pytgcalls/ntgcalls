@@ -3,13 +3,14 @@
 //
 
 #pragma once
-#include <wrtc/video_factory/passthrough/passthrough_decoder_factory.hpp>
 #include <pc/channel.h>
 #include <pc/rtp_transport.h>
 #include <wrtc/interfaces/media/channel_manager.hpp>
 #include <wrtc/interfaces/media/raw_video_sink.hpp>
 #include <wrtc/interfaces/media/remote_video_sink.hpp>
 #include <wrtc/models/media_content.hpp>
+#include <wrtc/utils/safe_thread.hpp>
+#include <wrtc/video_factory/passthrough/passthrough_decoder_factory.hpp>
 
 namespace wrtc::interfaces::media::channels {
 

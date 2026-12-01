@@ -5,9 +5,10 @@
 #pragma once
 #include <media/sctp/sctp_transport_internal.h>
 #include <net/dcsctp/public/dcsctp_socket_factory.h>
+#include <ntgcalls/signaling/sctp_timers.hpp>
 #include <ntgcalls/signaling/signaling_interface.hpp>
 #include <ntgcalls/signaling/signaling_packet_transport.hpp>
-#include <ntgcalls/signaling/sctp_timers.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::signaling {
 

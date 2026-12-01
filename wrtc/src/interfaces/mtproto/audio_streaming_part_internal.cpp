@@ -4,8 +4,8 @@
 
 #include <bitset>
 #include <iterator>
-#include <rtc_base/checks.h>
 #include <rtc_base/base64.h>
+#include <rtc_base/checks.h>
 #include <wrtc/interfaces/mtproto/audio_streaming_part_internal.hpp>
 
 namespace wrtc::interfaces::mtproto {
@@ -240,7 +240,7 @@ namespace wrtc::interfaces::mtproto {
             return;
         }
 
-        int ret = 0;
+        int ret;
         while (true) {
             ret = av_read_frame(input_format_context_, &packet_);
             if (ret < 0) {

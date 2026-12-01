@@ -4,13 +4,12 @@
 
 #pragma once
 
-#include <optional>
 #include <vector>
-#include <ntgcalls/media/containers/libav/libav_format.hpp>
+#include <ntgcalls/media/media_description.hpp>
 #include <ntgcalls/media/containers/media_kind.hpp>
 #include <ntgcalls/media/containers/muxer.hpp>
 #include <ntgcalls/media/containers/track_info.hpp>
-#include <ntgcalls/media/media_description.hpp>
+#include <ntgcalls/media/containers/libav/libav_format.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -45,7 +44,7 @@ namespace ntgcalls::media::containers {
 
         void open_encoder();
 
-        void write(const uint8_t* data, size_t size, int64_t pts, int64_t duration, bool keyframe);
+        void write(const uint8_t* data, size_t size, int64_t pts, int64_t duration, bool keyframe) const;
 
         void encode_pcm(bool all);
 

@@ -61,9 +61,9 @@ namespace ntgcalls::io {
             }
 #else
             if (mode_ == Mode::Read) {
-                shell_process_ = bp::posix::vfork_launcher()(executor, cmd.exe(), cmd.args(), bp::process_stdio{nullptr, std_out_, {}}, ProcessGroup());
+                shell_process_ = bp::posix::vfork_launcher()(executor, cmd.exe(), cmd.args(), bp::process_stdio{.in = nullptr, .out = std_out_, .err = {}}, ProcessGroup());
             } else {
-                shell_process_ = bp::posix::vfork_launcher()(executor, cmd.exe(), cmd.args(), bp::process_stdio{std_in_, nullptr, {}}, ProcessGroup());
+                shell_process_ = bp::posix::vfork_launcher()(executor, cmd.exe(), cmd.args(), bp::process_stdio{.in = std_in_, .out = nullptr, .err = {}}, ProcessGroup());
             }
 #endif
         } catch (const boost::system::system_error& e) {

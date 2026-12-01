@@ -2,13 +2,13 @@
 // Created by Lauren on 22/08/23.
 //
 
-#include <ntgcalls/media/containers/libav/libav_probe.hpp>
-#include <ntgcalls/ntgcalls.hpp>
 #include <ntgcalls/exceptions.hpp>
-#include <ntgcalls/media/devices/media_device.hpp>
+#include <ntgcalls/ntgcalls.hpp>
+#include <ntgcalls/instances/conference_call.hpp>
 #include <ntgcalls/instances/group_call.hpp>
 #include <ntgcalls/instances/p2p_call.hpp>
-#include <ntgcalls/instances/conference_call.hpp>
+#include <ntgcalls/media/containers/libav/libav_probe.hpp>
+#include <ntgcalls/media/devices/media_device.hpp>
 #include <ntgcalls/p2p/dh_config.hpp>
 #include <ntgcalls/utils/g_lib_loop_manager.hpp>
 #include <wrtc/video_factory/video_factory_config.hpp>
@@ -88,7 +88,7 @@ namespace ntgcalls {
                 END_WORKER_NO_LOG
             });
             if (connections_[chat_id]->type() & instances::CallInterface::Type::Conference) {
-                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_request_participants([this, chat_id](wrtc::models::ParticipantsRequest request) {
+                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_request_participants([this, chat_id](const wrtc::models::ParticipantsRequest& request) {
                     WORKER("onRequestParticipants", update_thread_, this, chat_id, request)
                     (void) request_participants_callback_(chat_id, request);
                     END_WORKER
@@ -108,7 +108,7 @@ namespace ntgcalls {
                     (void) e2e_failure_callback_(chat_id);
                     END_WORKER
                 });
-                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_e2e_participants([this, chat_id](std::vector<int64_t> participants) {
+                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_e2e_participants([this, chat_id](const std::vector<int64_t>& participants) {
                     WORKER("onE2EParticipants", update_thread_, this, chat_id, participants)
                     (void) e2e_participants_callback_(chat_id, participants);
                     END_WORKER
@@ -376,7 +376,7 @@ namespace ntgcalls {
         safe_call<instances::P2PCall>(safe_connection(chat_id))->send_signaling_data(msg_key);
     }
 
-    void NTgCalls::send_external_frame(const int64_t chat_id, const media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData frame_data) {
+    void NTgCalls::send_external_frame(const int64_t chat_id, const media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData& frame_data) {
         safe_connection(chat_id)->send_external_frame(device, data, frame_data);
     }
 
@@ -457,11 +457,11 @@ namespace ntgcalls {
 
     p2p::Protocol NTgCalls::get_protocol() {
         return {
-            92,
-            92,
-            true,
-            true,
-            signaling::Signaling::supported_versions(),
+            .min_layer = 92,
+            .max_layer = 92,
+            .udp_p2p = true,
+            .udp_reflector = true,
+            .library_versions = signaling::Signaling::supported_versions(),
         };
     }
 
@@ -515,10 +515,10 @@ namespace ntgcalls {
             }
         }
         return {
-            microphones,
-            speakers,
-            media::devices::MediaDevice::get_camera_devices(),
-            media::devices::MediaDevice::get_screen_devices()
+            .microphone = microphones,
+            .speaker = speakers,
+            .camera = media::devices::MediaDevice::get_camera_devices(),
+            .screen = media::devices::MediaDevice::get_screen_devices()
         };
     }
 } // ntgcalls

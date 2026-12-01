@@ -96,7 +96,7 @@ namespace ntgcalls::instances {
         return stream_manager_->status(mode);
     }
 
-    void CallInterface::send_external_frame(const media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData frame_data) const {
+    void CallInterface::send_external_frame(const media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData& frame_data) const {
         stream_manager_->send_external_frame(device, data, frame_data);
     }
 

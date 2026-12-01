@@ -3,13 +3,14 @@
 //
 
 #pragma once
-#include <wrtc/audio_factory/audio_decoder_factory.hpp>
 #include <call/call.h>
-#include <pc/dtls_srtp_transport.h>
+#include <pc/rtp_transport.h>
+#include <wrtc/audio_factory/audio_decoder_factory.hpp>
 #include <wrtc/interfaces/media/channel_manager.hpp>
 #include <wrtc/interfaces/media/frame_transformer.hpp>
 #include <wrtc/interfaces/media/remote_audio_sink.hpp>
 #include <wrtc/models/media_content.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace wrtc::interfaces::media::channels {
 

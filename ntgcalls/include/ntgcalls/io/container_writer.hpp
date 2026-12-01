@@ -69,14 +69,14 @@ namespace ntgcalls::io {
                 return std::pair{std::move(chunks.front().data), chunks.front().size};
             }
             size_t size = 0;
-            for (const auto& chunk : chunks) {
-                size += chunk.size;
+            for (const auto& [chunk_data, chunk_size] : chunks) {
+                size += chunk_size;
             }
             auto data = bytes::make_unique_binary(size);
             size_t offset = 0;
-            for (const auto& chunk : chunks) {
-                std::memcpy(data.get() + offset, chunk.data.get(), chunk.size);
-                offset += chunk.size;
+            for (const auto& [chunk_data, chunk_size] : chunks) {
+                std::memcpy(data.get() + offset, chunk_data.get(), chunk_size);
+                offset += chunk_size;
             }
             return std::pair{std::move(data), size};
         }

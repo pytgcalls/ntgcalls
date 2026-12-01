@@ -8,6 +8,7 @@
 #include <ntgcalls/instances/e2e_interface.hpp>
 #include <ntgcalls/instances/group_call.hpp>
 #include <ntgcalls/p2p/conference_join_params.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::instances {
 

@@ -5,9 +5,9 @@
 #pragma once
 
 #include <api/environment/environment.h>
-#include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/signaling/signaling_interface.hpp>
 #include <wrtc/utils/json.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::signaling {
 

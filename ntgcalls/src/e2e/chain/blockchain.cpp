@@ -26,8 +26,8 @@ namespace ntgcalls::e2e::chain {
         const int32_t new_height = last_block_.height + 1;
         if (new_height == 0) {
             working_state.group_state = GroupState{
-                {},
-                Permissions::AllPermissions
+                .participants = {},
+                .external_permissions = Permissions::AllPermissions
             };
         }
         for (const auto& change : changes) {
@@ -81,7 +81,7 @@ namespace ntgcalls::e2e::chain {
 
         State state_return;
         if (block.height == 0) {
-            state_return.group_state = GroupState{{}, Permissions::AllPermissions};
+            state_return.group_state = GroupState{.participants = {}, .external_permissions = Permissions::AllPermissions};
         }
         for (const auto& [value_change] : block.changes) {
             std::visit([&]<typename T>(const T& value) {

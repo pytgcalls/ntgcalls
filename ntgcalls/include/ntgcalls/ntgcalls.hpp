@@ -20,6 +20,7 @@
 #include <wrtc/models/participants_request.hpp>
 #include <wrtc/models/segment_part_request.hpp>
 #include <wrtc/models/ssrc_mapping.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 #define CHECK_AND_THROW_IF_EXISTS(chat_id)                                         \
     if (exists(chat_id)) {                                                         \
@@ -192,7 +193,7 @@ namespace ntgcalls {
 
         [[ntg::async]] void send_signaling_data(int64_t chat_id, const bytes::binary& msg_key);
 
-        [[ntg::async]] void send_external_frame(int64_t chat_id, media::StreamManager::Device device, const bytes::binary& data, wrtc::models::FrameData frame_data);
+        [[ntg::async]] void send_external_frame(int64_t chat_id, media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData& frame_data);
 
         [[ntg::async]] void update_audio_ssrc_mappings(int64_t chat_id, const std::vector<wrtc::models::SsrcMapping>& ssrc_groups);
 

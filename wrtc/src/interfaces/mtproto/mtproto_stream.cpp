@@ -146,7 +146,7 @@ namespace wrtc::interfaces::mtproto {
         });
     }
 
-    void MTProtoStream::add_incoming_video(const std::string& endpoint, const uint32_t ssrc, bool is_screen_cast) {
+    void MTProtoStream::add_incoming_video(const std::string& endpoint, const uint32_t ssrc, const bool is_screen_cast) {
         if (is_rtmp_) {
             return;
         }

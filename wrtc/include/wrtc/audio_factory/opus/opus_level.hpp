@@ -11,7 +11,7 @@
 extern "C" {
 #include <third_party/opus/src/celt/laplace.h>
 
-int clt_compute_allocation(const OpusCustomMode* m, int start, int end, const int* offsets, const int* cap, int alloc_trim, int* intensity, int* dual_stereo, opus_int32 total, opus_int32* balance, int* pulses, int* ebits, int* fine_priority, int C, int LM, ec_ctx* ec, int encode, int prev, int signalBandwidth);
+int clt_compute_allocation(const OpusCustomMode* m, int start, int end, const int* offsets, const int* cap, int alloc_trim, int* intensity, int* dual_stereo, opus_int32 total, opus_int32* balance, int* pulses, int* ebits, int* fine_priority, int channels, int lm, ec_ctx* ec, int encode, int prev, int signal_bandwidth);
 }
 
 namespace wrtc::audio_factory {

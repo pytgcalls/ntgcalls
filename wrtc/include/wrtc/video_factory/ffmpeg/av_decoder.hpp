@@ -9,10 +9,8 @@
 #include <api/video_codecs/video_decoder.h>
 #include <common_video/include/video_frame_buffer_pool.h>
 #include <wrtc/utils/binary.hpp>
-#include <wrtc/video_factory/ffmpeg/av_buffer_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
-#include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
 
 namespace ffmpeg {
 
@@ -48,7 +46,7 @@ namespace ffmpeg {
 
         int32_t deliver_hardware_frame(const webrtc::EncodedImage& input_image, std::optional<int> qp);
 
-        void deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, std::optional<int> qp);
+        void deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, std::optional<int> qp) const;
 
         bool is_initialized() const;
 

@@ -4,19 +4,19 @@
 
 #ifndef IS_ANDROID
 #include <utility>
-#include <libyuv/scale.h>
-#include <wels/codec_ver.h>
-#include <rtc_base/logging.h>
 #include <api/video/video_bitrate_allocator.h>
 #include <common_video/libyuv/include/webrtc_libyuv.h>
+#include <libyuv/scale.h>
 #include <modules/video_coding/include/video_codec_interface.h>
-#include <system_wrappers/include/metrics.h>
 #include <modules/video_coding/include/video_error_codes.h>
-#include <modules/video_coding/utility/simulcast_utility.h>
-#include <wrtc/video_factory/software/openh264/h264_encoder.hpp>
-#include <modules/video_coding/utility/simulcast_rate_allocator.h>
 #include <modules/video_coding/svc/create_scalability_structure.h>
+#include <modules/video_coding/utility/simulcast_rate_allocator.h>
+#include <modules/video_coding/utility/simulcast_utility.h>
+#include <rtc_base/logging.h>
+#include <system_wrappers/include/metrics.h>
+#include <wels/codec_ver.h>
 #include <wrtc/utils/binary.hpp>
+#include <wrtc/video_factory/software/openh264/h264_encoder.hpp>
 
 // Currently updated with the latest commit from
 // https://webrtc.googlesource.com/src/+/c382c845754eda4a2c193102dc4c314d7dc4439f

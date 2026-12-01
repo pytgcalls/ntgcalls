@@ -29,12 +29,12 @@ namespace wrtc::interfaces {
     ReflectorPort::ReflectorPort(const webrtc::CreateRelayPortArgs& args, webrtc::SocketFactory* underlying_socket_factory, webrtc::AsyncPacketSocket* socket, const uint8_t server_id, const int server_priority, const bool standalone_reflector_mode, const uint32_t standalone_reflector_role_id):
     Port(
         PortParametersRef{
-            args.env,
-            args.network_thread,
-            args.socket_factory,
-            args.network,
-            args.username,
-            args.password,
+            .env = args.env,
+            .network_thread = args.network_thread,
+            .socket_factory = args.socket_factory,
+            .network = args.network,
+            .ice_username_fragment = args.username,
+            .ice_password = args.password,
         },
         webrtc::IceCandidateType::kRelay
     ),
@@ -71,12 +71,12 @@ namespace wrtc::interfaces {
     ReflectorPort::ReflectorPort(const webrtc::CreateRelayPortArgs& args, webrtc::SocketFactory* underlying_socket_factory, const uint16_t min_port, const uint16_t max_port, const uint8_t server_id, const int server_priority, const bool standalone_reflector_mode, const uint32_t standalone_reflector_role_id):
     Port(
         PortParametersRef{
-            args.env,
-            args.network_thread,
-            args.socket_factory,
-            args.network,
-            args.username,
-            args.password,
+            .env = args.env,
+            .network_thread = args.network_thread,
+            .socket_factory = args.socket_factory,
+            .network = args.network,
+            .ice_username_fragment = args.username,
+            .ice_password = args.password,
         },
         webrtc::IceCandidateType::kRelay,
         min_port,
@@ -376,7 +376,7 @@ namespace wrtc::interfaces {
         RTC_DCHECK(s == socket_.get());
     }
 
-    webrtc::Connection* ReflectorPort::CreateConnection(const webrtc::Candidate& remote_candidate, CandidateOrigin origin) {
+    webrtc::Connection* ReflectorPort::CreateConnection(const webrtc::Candidate& remote_candidate, CandidateOrigin) {
         if (!SupportsProtocol(remote_candidate.protocol())) {
             return nullptr;
         }
@@ -444,9 +444,9 @@ namespace wrtc::interfaces {
         return error_;
     }
 
-    int ReflectorPort::SendTo(std::span<const bytes::byte> data, const webrtc::SocketAddress& addr, const webrtc::AsyncSocketPacketOptions& options, bool payload) {
+    int ReflectorPort::SendTo(std::span<const bytes::byte> data, const webrtc::SocketAddress& addr, const webrtc::AsyncSocketPacketOptions& options, bool) {
         webrtc::CopyOnWriteBuffer target_peer_tag;
-        const auto synthetic_hostname = addr.hostname();
+        const auto& synthetic_hostname = addr.hostname();
         uint32_t resolved_peer_tag = 0;
         if (const auto resolved_peer_tag_it = resolved_peer_tags_by_hostname_.find(synthetic_hostname); resolved_peer_tag_it != resolved_peer_tags_by_hostname_.end()) {
             resolved_peer_tag = resolved_peer_tag_it->second;
@@ -593,7 +593,7 @@ namespace wrtc::interfaces {
         return true;
     }
 
-    void ReflectorPort::OnSentPacket(webrtc::AsyncPacketSocket* s, const webrtc::SentPacketInfo& sent_packet) {
+    void ReflectorPort::OnSentPacket(webrtc::AsyncPacketSocket*, const webrtc::SentPacketInfo& sent_packet) {
         NotifySentPacket(sent_packet);
     }
 
@@ -685,7 +685,7 @@ namespace wrtc::interfaces {
         if (webrtc::Connection* conn = GetConnection(packet.source_address())) {
             conn->OnReadPacket(packet);
         } else {
-            Port::OnReadPacket(packet, webrtc::ProtocolType::PROTO_UDP);
+            OnReadPacket(packet, webrtc::ProtocolType::PROTO_UDP);
         }
     }
 
@@ -753,7 +753,7 @@ namespace wrtc::interfaces {
         return socket_->SendTo(data, size, server_address_.address, options);
     }
 
-    void ReflectorPort::HandleConnectionDestroyed(webrtc::Connection* conn) {}
+    void ReflectorPort::HandleConnectionDestroyed(webrtc::Connection*) {}
 
     std::string ReflectorPort::reconstructed_server_url(const bool use_hostname) const {
         std::string scheme = "turn";

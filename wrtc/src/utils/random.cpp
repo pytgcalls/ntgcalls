@@ -2,8 +2,8 @@
 // Created by Lauren on 08/03/24.
 //
 
-#include <wrtc/utils/random.hpp>
 #include <openssl/rand.h>
+#include <wrtc/utils/random.hpp>
 
 namespace bytes {
     void random_fill(span data) {

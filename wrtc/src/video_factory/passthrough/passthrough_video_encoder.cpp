@@ -2,16 +2,16 @@
 // Created by Lauren on 20/11/26.
 //
 
+#include <utility>
 #include <api/video/encoded_image.h>
+#include <common_video/h264/h264_common.h>
+#include <common_video/h264/sps_parser.h>
 #include <media/base/media_constants.h>
 #include <modules/video_coding/codecs/interface/common_constants.h>
 #include <modules/video_coding/include/video_codec_interface.h>
 #include <modules/video_coding/include/video_error_codes.h>
-#include <common_video/h264/h264_common.h>
-#include <common_video/h264/sps_parser.h>
 #include <rtc_base/bitstream_reader.h>
 #include <rtc_base/logging.h>
-#include <utility>
 #include <wrtc/video_factory/passthrough/h264_profile.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
 
@@ -151,9 +151,9 @@ namespace wrtc::video_factory {
         callback_->OnEncodedImage(image, &info);
     }
 
-    bool PassthroughVideoEncoder::encode(const webrtc::VideoFrame& input, const uint32_t rtp_timestamp, const bool keyframe) {
+    void PassthroughVideoEncoder::encode(const webrtc::VideoFrame& input, const uint32_t rtp_timestamp, const bool keyframe) const {
         if (!decoded_) {
-            return false;
+            return;
         }
         auto buffer = decoded_->video_frame_buffer();
         if (buffer->width() != codec_settings_.width || buffer->height() != codec_settings_.height) {
@@ -166,7 +166,7 @@ namespace wrtc::video_factory {
                                .set_rotation(input.rotation())
                                .build();
         const std::vector types(std::max<size_t>(codec_settings_.numberOfSimulcastStreams, 1), keyframe ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta);
-        return encoder_->Encode(frame, &types) == WEBRTC_VIDEO_CODEC_OK;
+        encoder_->Encode(frame, &types);
     }
 
     bool PassthroughVideoEncoder::ensure_decoder(const models::Codec codec) {
@@ -229,8 +229,7 @@ namespace wrtc::video_factory {
             }
             const uint8_t profile_idc = frame.payload[index.payload_start_offset + 1];
             const auto sps = webrtc::SpsParser::ParseSps(std::span(frame.payload.data() + index.payload_start_offset + 1, index.payload_size - 1));
-            const bool progressive = !sps || sps->frame_mbs_only_flag;
-            if (!H264Profile::forwardable(profile_idc, progressive)) {
+            if (const bool progressive = !sps || sps->frame_mbs_only_flag; !H264Profile::forwardable(profile_idc, progressive)) {
                 profile_issue_ = progressive ? "the source uses the H264 " + H264Profile::name(profile_idc) + " profile" : "the source is interlaced";
             }
             return;

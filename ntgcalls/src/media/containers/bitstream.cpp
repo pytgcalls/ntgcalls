@@ -43,7 +43,7 @@ namespace ntgcalls::media::containers {
                 break;
             }
         }
-        return std::pair{static_cast<uint8_t>(header >> 3 & 0x0F), static_cast<size_t>(offset + length)};
+        return std::pair{static_cast<uint8_t>(header >> 3 & 0x0F), offset + length};
     }
 
     bool Bitstream::has_nal_type(const uint8_t* data, const size_t size, const uint8_t type) {

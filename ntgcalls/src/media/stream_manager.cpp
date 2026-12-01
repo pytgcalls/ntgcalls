@@ -4,7 +4,6 @@
 
 #include <ranges>
 #include <ntgcalls/exceptions.hpp>
-#include <ntgcalls/media/containers/libav/libav_probe.hpp>
 #include <ntgcalls/io/threaded_reader.hpp>
 #include <ntgcalls/media/audio_receiver.hpp>
 #include <ntgcalls/media/audio_sink.hpp>
@@ -15,6 +14,7 @@
 #include <ntgcalls/media/video_receiver.hpp>
 #include <ntgcalls/media/video_sink.hpp>
 #include <ntgcalls/media/video_streamer.hpp>
+#include <ntgcalls/media/containers/libav/libav_probe.hpp>
 #include <rtc_base/logging.h>
 
 namespace ntgcalls::media {
@@ -136,11 +136,11 @@ namespace ntgcalls::media {
         }
         const auto paused = is_paused();
         return MediaState{
-            muted,
-            (paused || muted),
-            !has_device_internal(Capture, Camera),
-            (paused || muted),
-            !has_device_internal(Capture, Screen),
+            .muted = muted,
+            .video_paused = paused || muted,
+            .video_stopped = !has_device_internal(Capture, Camera),
+            .presentation_paused = paused || muted,
+            .presentation_stopped = !has_device_internal(Capture, Screen),
         };
     }
 
@@ -214,7 +214,7 @@ namespace ntgcalls::media {
         if (description.is_encoded()) {
             passthrough = dynamic_cast<AudioStreamer*>(streams_[id].get())->encoded_queue();
         }
-        return {description.bitrate, description.channel_count, passthrough};
+        return {.bitrate = description.bitrate, .channel_count = description.channel_count, .passthrough = passthrough};
     }
 
     wrtc::models::VideoEncoding StreamManager::video_encoding(const StreamId& id, const VideoDescription& description) {
@@ -226,7 +226,7 @@ namespace ntgcalls::media {
                 codec = containers::LibAvProbe::video_codec(description.input);
             }
         }
-        return {passthrough, codec};
+        return {.passthrough = passthrough, .codec = codec};
     }
 
     void StreamManager::update_encoding(const StreamId& id) {

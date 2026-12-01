@@ -9,11 +9,11 @@
 #include <memory>
 #include <vector>
 #include <ntgcalls/media/base_sink.hpp>
+#include <ntgcalls/media/media_description.hpp>
+#include <ntgcalls/media/video_sink.hpp>
 #include <ntgcalls/media/codecs/opus_packet_encoder.hpp>
 #include <ntgcalls/media/codecs/pcm_resampler.hpp>
 #include <ntgcalls/media/containers/demuxer.hpp>
-#include <ntgcalls/media/media_description.hpp>
-#include <ntgcalls/media/video_sink.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -66,7 +66,7 @@ namespace ntgcalls::media::containers {
 
         std::optional<DemuxedFrame> next_decoded();
 
-        bool read_stream_packet();
+        [[nodiscard]] bool read_stream_packet() const;
 
         void receive_frames();
 

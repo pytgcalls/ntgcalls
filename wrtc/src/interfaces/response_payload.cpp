@@ -7,8 +7,8 @@
 #include <rtc_base/socket_address.h>
 #include <rtc_base/ssl_fingerprint.h>
 #include <wrtc/exceptions.hpp>
-#include <wrtc/models/peer_ice_parameters.hpp>
 #include <wrtc/interfaces/response_payload.hpp>
+#include <wrtc/models/peer_ice_parameters.hpp>
 
 namespace wrtc::interfaces {
     ResponsePayload::ResponsePayload(const std::string& payload) {
@@ -121,7 +121,7 @@ namespace wrtc::interfaces {
                     if (!feedback["subtype"].is_null()) {
                         sub_type = feedback["subtype"];
                     }
-                    payload_type.feedback_types.push_back({feedback["type"], sub_type});
+                    payload_type.feedback_types.push_back({.type = feedback["type"], .subtype = sub_type});
                 }
             }
             result.push_back(payload_type);

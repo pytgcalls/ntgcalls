@@ -37,8 +37,7 @@ namespace ntgcalls::media::containers {
         }
         for (unsigned int i = 0; i < context->nb_streams; i++) {
             const auto* stream = context->streams[i];
-            const auto type = stream->codecpar->codec_type;
-            if (type == AVMEDIA_TYPE_AUDIO && !info.audio) {
+            if (const auto type = stream->codecpar->codec_type; type == AVMEDIA_TYPE_AUDIO && !info.audio) {
                 info.audio = audio_info(stream);
             } else if (type == AVMEDIA_TYPE_VIDEO && !info.video && !(stream->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
                 info.video = video_info(stream);
@@ -70,15 +69,15 @@ namespace ntgcalls::media::containers {
         info.container = LibAvFormat::output_name(*format);
         if (const auto encoder = LibAvFormat::pcm_encoder(*format); encoder != AV_CODEC_ID_NONE) {
             if (avcodec_find_encoder(encoder)) {
-                info.audio = AudioInfo{avcodec_get_name(encoder), 0, 0, true, false};
+                info.audio = AudioInfo{.codec = avcodec_get_name(encoder), .sample_rate = 0, .channels = 0, .supported = true, .passthrough = false};
             }
         } else if (*format == BaseMediaDescription::Format::WAV) {
-            info.audio = AudioInfo{avcodec_get_name(AV_CODEC_ID_PCM_S16LE), 0, 0, true, false};
+            info.audio = AudioInfo{.codec = avcodec_get_name(AV_CODEC_ID_PCM_S16LE), .sample_rate = 0, .channels = 0, .supported = true, .passthrough = false};
         } else {
-            info.audio = AudioInfo{avcodec_get_name(AV_CODEC_ID_OPUS), 0, 0, true, true};
+            info.audio = AudioInfo{.codec = avcodec_get_name(AV_CODEC_ID_OPUS), .sample_rate = 0, .channels = 0, .supported = true, .passthrough = true};
         }
         if (LibAvFormat::holds(*format, MediaKind::Video)) {
-            info.video = VideoInfo{"", 0, 0, 0, false, true, true};
+            info.video = VideoInfo{.codec = "", .width = 0, .height = 0, .frame_rate = 0, .b_frames = false, .supported = true, .passthrough = true};
         }
         return info;
     }
@@ -86,24 +85,24 @@ namespace ntgcalls::media::containers {
     AudioInfo LibAvProbe::audio_info(const AVStream* stream) {
         const auto* parameters = stream->codecpar;
         return {
-            avcodec_get_name(parameters->codec_id),
-            static_cast<uint32_t>(parameters->sample_rate),
-            static_cast<uint8_t>(parameters->ch_layout.nb_channels),
-            parameters->codec_id == AV_CODEC_ID_OPUS || avcodec_find_decoder(parameters->codec_id) != nullptr,
-            parameters->codec_id == AV_CODEC_ID_OPUS,
+            .codec = avcodec_get_name(parameters->codec_id),
+            .sample_rate = static_cast<uint32_t>(parameters->sample_rate),
+            .channels = static_cast<uint8_t>(parameters->ch_layout.nb_channels),
+            .supported = parameters->codec_id == AV_CODEC_ID_OPUS || avcodec_find_decoder(parameters->codec_id) != nullptr,
+            .passthrough = parameters->codec_id == AV_CODEC_ID_OPUS,
         };
     }
 
     VideoInfo LibAvProbe::video_info(const AVStream* stream) {
         const auto* parameters = stream->codecpar;
         return {
-            avcodec_get_name(parameters->codec_id),
-            static_cast<uint16_t>(parameters->width),
-            static_cast<uint16_t>(parameters->height),
-            stream->avg_frame_rate.den ? av_q2d(stream->avg_frame_rate) : 0,
-            parameters->video_delay > 0,
-            LibAvDemuxer::video_codec(parameters->codec_id).has_value(),
-            LibAvDemuxer::video_codec(parameters->codec_id).has_value() && parameters->video_delay == 0 && (parameters->codec_id != AV_CODEC_ID_H264 || wrtc::video_factory::H264Profile::forwardable(parameters->profile & 0xFF, parameters->field_order == AV_FIELD_PROGRESSIVE || parameters->field_order == AV_FIELD_UNKNOWN)),
+            .codec = avcodec_get_name(parameters->codec_id),
+            .width = static_cast<uint16_t>(parameters->width),
+            .height = static_cast<uint16_t>(parameters->height),
+            .frame_rate = stream->avg_frame_rate.den ? av_q2d(stream->avg_frame_rate) : 0,
+            .b_frames = parameters->video_delay > 0,
+            .supported = LibAvDemuxer::video_codec(parameters->codec_id).has_value(),
+            .passthrough = LibAvDemuxer::video_codec(parameters->codec_id).has_value() && parameters->video_delay == 0 && (parameters->codec_id != AV_CODEC_ID_H264 || wrtc::video_factory::H264Profile::forwardable(parameters->profile & 0xFF, parameters->field_order == AV_FIELD_PROGRESSIVE || parameters->field_order == AV_FIELD_UNKNOWN)),
         };
     }
 } // ntgcalls::media::containers

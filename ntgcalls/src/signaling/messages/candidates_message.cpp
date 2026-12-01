@@ -36,9 +36,9 @@ namespace ntgcalls::signaling::messages {
                 sdp_m_line_index = ice_candidate["sdpMLineIndex"].get<int>();
             }
             message->ice_candidates.push_back(IceCandidate{
-                ice_candidate["sdpString"],
-                std::move(sdp_mid),
-                sdp_m_line_index,
+                .sdp_string = ice_candidate["sdpString"],
+                .sdp_mid = std::move(sdp_mid),
+                .sdp_m_line_index = sdp_m_line_index,
             });
         }
         return std::move(message);

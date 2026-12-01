@@ -9,6 +9,7 @@
 #include <wrtc/interfaces/media/local_video_adapter.hpp>
 #include <wrtc/models/media_content.hpp>
 #include <wrtc/models/video_encoding.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_encoder_factory.hpp>
 
 namespace wrtc::interfaces::media::channels {

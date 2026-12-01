@@ -14,7 +14,7 @@ namespace wrtc::audio_factory {
 
     std::vector<webrtc::AudioDecoder::ParseResult> OpusPassthroughDecoder::ParsePayload(webrtc::Buffer&& payload, const uint32_t timestamp) {
         if (PacketDuration(payload.data(), payload.size()) > 0) {
-            queue_->push({{payload.data(), payload.data() + payload.size()}, {capture_time_ms(timestamp), webrtc::kVideoRotation_0, 0, 0, models::Codec::Opus, true}, webrtc::TimeMillis()});
+            queue_->push({.payload = {payload.data(), payload.data() + payload.size()}, .frame_data = {capture_time_ms(timestamp), webrtc::kVideoRotation_0, 0, 0, models::Codec::Opus, true}, .arrival_ms = webrtc::TimeMillis()});
         }
         return AudioDecoder::ParsePayload(std::move(payload), timestamp);
     }

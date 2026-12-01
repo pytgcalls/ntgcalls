@@ -2,6 +2,7 @@
 // Created by Lauren on 16/03/24.
 //
 
+#include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/signaling/external_signaling_connection.hpp>
 #include <ntgcalls/signaling/signaling.hpp>
 #include <ntgcalls/signaling/signaling_sctp_connection.hpp>

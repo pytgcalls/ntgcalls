@@ -12,6 +12,7 @@
 #include <wrtc/interfaces/peer_connection/peer_connection_factory.hpp>
 #include <wrtc/models/ice_candidate.hpp>
 #include <wrtc/utils/binary.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 #include <wrtc/utils/synchronized_callback.hpp>
 
 namespace wrtc::interfaces {

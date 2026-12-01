@@ -21,9 +21,9 @@ namespace ntgcalls::instances {
     p2p::ConferenceJoinParams ConferenceCall::join_params(std::string payload) const {
         const auto current = session();
         return {
-            std::move(payload),
-            current->public_key(),
-            current->make_join_block()
+            .payload = std::move(payload),
+            .public_key = current->public_key(),
+            .block = current->make_join_block()
         };
     }
 

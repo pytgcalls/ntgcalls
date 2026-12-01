@@ -19,7 +19,7 @@ namespace wrtc::interfaces::media {
         }
     }
 
-    void LocalVideoAdapter::AddOrUpdateSink(VideoSinkInterface* sink, const webrtc::VideoSinkWants& wants) {
+    void LocalVideoAdapter::AddOrUpdateSink(VideoSinkInterface* sink, const webrtc::VideoSinkWants&) {
         const webrtc::MutexLock lock(&lock_);
         RTC_DCHECK(!sink_ || sink_ == sink);
         sink_ = sink;

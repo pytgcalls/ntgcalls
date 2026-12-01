@@ -501,9 +501,9 @@ namespace ntgcalls::e2e {
         entry.short_polling = true;
         (void) subchain_request_callback_(
             SubchainRequest{
-                subchain,
-                entry.height,
-                kShortPollChainBlocksPerRequest
+                .subchain = subchain,
+                .height = entry.height,
+                .limit = kShortPollChainBlocksPerRequest
             }
         );
     }

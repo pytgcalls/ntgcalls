@@ -20,6 +20,6 @@ namespace ntgcalls::media::containers {
         }
         auto frame = bytes::make_unique_binary(chunk_.get() + offset_, frame_size_);
         offset_ += frame_size_;
-        return DemuxedFrame{std::move(frame), frame_size_, std::nullopt, frame_time_, {}};
+        return DemuxedFrame{.data = std::move(frame), .size = frame_size_, .timestamp = std::nullopt, .duration = frame_time_, .frame_data = {}};
     }
 } // ntgcalls::media::containers

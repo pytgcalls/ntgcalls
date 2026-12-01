@@ -8,8 +8,8 @@
 #include <mutex>
 #include <wrtc/interfaces/native_network_interface.hpp>
 #include <wrtc/interfaces/network_interface.hpp>
-#include <wrtc/interfaces/mtproto/mtproto_stream.hpp>
 #include <wrtc/interfaces/response_payload.hpp>
+#include <wrtc/interfaces/mtproto/mtproto_stream.hpp>
 #include <wrtc/models/participants_request.hpp>
 #include <wrtc/models/ssrc_mapping.hpp>
 
@@ -79,6 +79,8 @@ namespace wrtc::interfaces {
     public:
         explicit GroupConnection(bool is_presentation, bool is_conference);
 
+        void create_channels() override;
+
         std::string get_join_payload();
 
         void add_ice_candidate(const models::IceCandidate& raw_candidate) const override;
@@ -98,8 +100,6 @@ namespace wrtc::interfaces {
         void on_request_broadcast_timestamp(const std::function<void()>& callback) const;
 
         void create_channels(const ResponsePayload::Media& media);
-
-        void create_channels() override;
 
         void update_audio_ssrc_mappings(const std::vector<models::SsrcMapping>& audio_ssrcs);
 

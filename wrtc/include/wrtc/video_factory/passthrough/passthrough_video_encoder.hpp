@@ -66,7 +66,7 @@ namespace wrtc::video_factory {
 
         void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp) const;
 
-        bool encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe);
+        void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe) const;
 
         bool ensure_decoder(models::Codec codec);
 

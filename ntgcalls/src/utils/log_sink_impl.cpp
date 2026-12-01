@@ -100,11 +100,11 @@ namespace ntgcalls::utils {
                 return;
             }
             (void) on_log_message_({
-                parse_severity(severity),
-                extension == "cpp" ? Source::Self : Source::WebRTC,
-                file_name,
-                line_num,
-                parsed_message,
+                .level = parse_severity(severity),
+                .source = extension == "cpp" ? Source::Self : Source::WebRTC,
+                .file = file_name,
+                .line = line_num,
+                .message = parsed_message,
             });
         });
     }

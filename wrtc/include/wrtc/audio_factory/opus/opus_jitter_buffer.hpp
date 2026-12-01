@@ -34,9 +34,9 @@ namespace wrtc::audio_factory {
 
         void reset();
 
-        int64_t base_delay() const;
+        [[nodiscard]] int64_t base_delay() const;
 
-        int64_t target_delay(int64_t max_delay_ms) const;
+        [[nodiscard]] int64_t target_delay(int64_t max_delay_ms) const;
 
         bool ensure_codecs(int channels);
 
@@ -51,7 +51,7 @@ namespace wrtc::audio_factory {
 
         ~OpusJitterBuffer();
 
-        void push(utils::encoded::EncodedFrame frame);
+        void push(utils::encoded::EncodedFrame&& frame);
 
         std::vector<utils::encoded::EncodedFrame> pop(int64_t now_ms, int64_t max_delay_ms);
     };

@@ -15,7 +15,7 @@ namespace wrtc::models {
         bytes::binary data;
         FrameData frame_data;
 
-        Frame(int64_t ssrc, bytes::binary data, FrameData frame_data);
+        Frame(int64_t ssrc, bytes::binary data, const FrameData& frame_data);
     };
 
 } // wrtc::models

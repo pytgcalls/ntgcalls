@@ -12,9 +12,9 @@
 #include <rtc_base/rtc_certificate_generator.h>
 #include <rtc_base/time_utils.h>
 #include <wrtc/exceptions.hpp>
-#include <wrtc/interfaces/media/tracks/encoded_track_interface.hpp>
 #include <wrtc/interfaces/native_network_interface.hpp>
 #include <wrtc/interfaces/wrapped_dtls_srtp_transport.hpp>
+#include <wrtc/interfaces/media/tracks/encoded_track_interface.hpp>
 #include <wrtc/models/outgoing_video_format.hpp>
 
 namespace wrtc::interfaces {
@@ -61,7 +61,7 @@ namespace wrtc::interfaces {
                 }
                 strong_listener->dtls_ready_to_send(ready_to_send);
             });
-            strong->dtls_srtp_transport_->SubscribeRtcpPacketReceived(strong.get(), [weak](const webrtc::CopyOnWriteBuffer& packet, std::optional<webrtc::Timestamp> time, webrtc::EcnMarking) {
+            strong->dtls_srtp_transport_->SubscribeRtcpPacketReceived(strong.get(), [weak](const webrtc::CopyOnWriteBuffer& packet, std::optional<webrtc::Timestamp>, webrtc::EcnMarking) {
                 const auto strong_listener = weak.lock();
                 if (!strong_listener) {
                     return;
@@ -397,7 +397,7 @@ namespace wrtc::interfaces {
         dtls_srtp_transport_->SetDtlsTransports(dtls_transport_.get(), nullptr);
     }
 
-    void NativeNetworkInterface::handle_role_conflict() {
+    void NativeNetworkInterface::handle_role_conflict() const {
         assert(network_thread().IsCurrent());
         if (!transport_channel_ || is_group_connection()) {
             return;

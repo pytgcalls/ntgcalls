@@ -8,9 +8,9 @@
 #include <string_view>
 #include <openssl/bn.h>
 #include <openssl/curve25519.h>
-#include <wrtc/utils/random.hpp>
-#include <wrtc/utils/encryption.hpp>
 #include <wrtc/exceptions.hpp>
+#include <wrtc/utils/encryption.hpp>
+#include <wrtc/utils/random.hpp>
 
 namespace openssl {
     Key25519 Key25519::generate() {

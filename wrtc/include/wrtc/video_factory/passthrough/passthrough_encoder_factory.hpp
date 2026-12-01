@@ -10,15 +10,15 @@
 
 namespace wrtc::video_factory {
     class PassthroughEncoderFactory final: public webrtc::VideoEncoderFactory, public utils::encoded::EncodedQueueRegistry {
-        std::unique_ptr<webrtc::VideoEncoderFactory> factory_;
+        std::unique_ptr<VideoEncoderFactory> factory_;
         webrtc::VideoDecoderFactory* decoder_factory_;
 
     public:
-        PassthroughEncoderFactory(std::unique_ptr<webrtc::VideoEncoderFactory> factory, webrtc::VideoDecoderFactory* decoder_factory);
+        PassthroughEncoderFactory(std::unique_ptr<VideoEncoderFactory> factory, webrtc::VideoDecoderFactory* decoder_factory);
 
-        std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const override;
+        [[nodiscard]] std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const override;
 
-        CodecSupport QueryCodecSupport(const webrtc::SdpVideoFormat& format, std::optional<std::string> scalability_mode, std::optional<webrtc::Resolution> resolution) const override;
+        [[nodiscard]] CodecSupport QueryCodecSupport(const webrtc::SdpVideoFormat& format, std::optional<std::string> scalability_mode, std::optional<webrtc::Resolution> resolution) const override;
 
         std::unique_ptr<webrtc::VideoEncoder> Create(const webrtc::Environment& env, const webrtc::SdpVideoFormat& format) override;
     };

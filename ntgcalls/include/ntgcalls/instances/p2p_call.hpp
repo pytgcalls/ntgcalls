@@ -9,6 +9,7 @@
 #include <ntgcalls/p2p/dh_config.hpp>
 #include <ntgcalls/p2p/rtc_server.hpp>
 #include <ntgcalls/signaling/signaling.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::instances {
 

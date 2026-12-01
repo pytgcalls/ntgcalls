@@ -6,11 +6,12 @@
 
 #include <deque>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
-#include <memory>
 #include <ntgcalls/media/codecs/opus_packet_encoder.hpp>
 #include <ntgcalls/media/codecs/pcm_resampler.hpp>
+#include <ntgcalls/media/containers/media_kind.hpp>
 #include <ntgcalls/media/mixers/mixer.hpp>
 
 struct OpusDecoder;

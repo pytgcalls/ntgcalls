@@ -32,7 +32,7 @@ namespace ntgcalls::media::codecs {
 
     bytes::binary OpusPacketEncoder::encode(const int16_t* pcm) const {
         std::array<uint8_t, 4000> packet{};
-        const int size = opus_encode(encoder_, pcm, kFrameSamples, packet.data(), static_cast<opus_int32>(packet.size()));
+        const int size = opus_encode(encoder_, pcm, kFrameSamples, packet.data(), packet.size());
         if (size <= 0) {
             return silence_;
         }

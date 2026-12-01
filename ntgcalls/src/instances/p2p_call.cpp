@@ -104,8 +104,8 @@ namespace ntgcalls::instances {
         fingerprint_emojis_ = utils::EmojiFingerprint::from_hash(digest);
         (void) update_emojis_callback_(fingerprint_emojis_);
         return p2p::AuthParams{
-            static_cast<int64_t>(computed_fingerprint),
-            g_a_or_b_.value(),
+            .key_fingerprint = static_cast<int64_t>(computed_fingerprint),
+            .g_a_or_b = g_a_or_b_.value(),
         };
     }
 
@@ -183,12 +183,12 @@ namespace ntgcalls::instances {
                     return;
                 }
                 strong->connection_->signaling_thread().PostTask([weak, data] {
-                    const auto strong = std::static_pointer_cast<P2PCall>(weak.lock());
-                    if (!strong) {
+                    const auto strong_signaling = std::static_pointer_cast<P2PCall>(weak.lock());
+                    if (!strong_signaling) {
                         return;
                     }
                     for (const auto& packet : data) {
-                        strong->process_signaling_data(packet);
+                        strong_signaling->process_signaling_data(packet);
                     }
                 });
             },
@@ -201,9 +201,9 @@ namespace ntgcalls::instances {
             }
             signaling::messages::CandidatesMessage cand_mess;
             cand_mess.ice_candidates.push_back({
-                candidate.sdp,
-                candidate.mid,
-                candidate.m_line,
+                .sdp_string = candidate.sdp,
+                .sdp_mid = candidate.mid,
+                .sdp_m_line_index = candidate.m_line,
             });
             const auto message = cand_mess.serialize();
             RTC_LOG(LS_VERBOSE) << "Sending candidate: " << bytes::to_string(message);
@@ -229,11 +229,11 @@ namespace ntgcalls::instances {
                 return;
             }
             strong->connection_->signaling_thread().PostTask([weak, data] {
-                const auto strong = std::static_pointer_cast<P2PCall>(weak.lock());
-                if (!strong) {
+                const auto strong_signaling = std::static_pointer_cast<P2PCall>(weak.lock());
+                if (!strong_signaling) {
                     return;
                 }
-                strong->process_signaling_data(data);
+                strong_signaling->process_signaling_data(data);
             });
         });
         connection_->open();
@@ -335,15 +335,15 @@ namespace ntgcalls::instances {
                 const auto mic_state = message->is_muted ? media::StreamManager::Status::Idling : media::StreamManager::Status::Active;
                 if (last_camera_state_ != camera_state) {
                     last_camera_state_ = camera_state;
-                    (void) remote_source_callback_({0, camera_state, media::StreamManager::Device::Camera});
+                    (void) remote_source_callback_({.ssrc = 0, .state = camera_state, .device = media::StreamManager::Device::Camera});
                 }
                 if (last_screen_state_ != screen_state) {
                     last_screen_state_ = screen_state;
-                    (void) remote_source_callback_({0, screen_state, media::StreamManager::Device::Screen});
+                    (void) remote_source_callback_({.ssrc = 0, .state = screen_state, .device = media::StreamManager::Device::Screen});
                 }
                 if (last_mic_state_ != mic_state) {
                     last_mic_state_ = mic_state;
-                    (void) remote_source_callback_({0, mic_state, media::StreamManager::Device::Microphone});
+                    (void) remote_source_callback_({.ssrc = 0, .state = mic_state, .device = media::StreamManager::Device::Microphone});
                 }
                 break;
             }

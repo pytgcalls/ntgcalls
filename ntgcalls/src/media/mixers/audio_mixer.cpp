@@ -222,8 +222,8 @@ namespace ntgcalls::media::mixers {
 
     void AudioMixer::write_packet(const bytes::binary& packet, const int samples) const {
         packet_callback_(
-            {wrtc::models::Codec::Opus, channels(), 0, 0, wrtc::audio_factory::OpusPacket::kSampleRate},
-            {bytes::make_unique_binary(packet.data(), packet.size()), packet.size(), 0, std::chrono::microseconds(static_cast<int64_t>(samples) * 1000 / kSamplesPerMs), true}
+            {.codec = wrtc::models::Codec::Opus, .channels = channels(), .width = 0, .height = 0, .sample_rate = wrtc::audio_factory::OpusPacket::kSampleRate},
+            {.data = bytes::make_unique_binary(packet.data(), packet.size()), .size = packet.size(), .timestamp_ms = 0, .duration = std::chrono::microseconds(static_cast<int64_t>(samples) * 1000 / kSamplesPerMs), .keyframe = true}
         );
     }
 
@@ -244,8 +244,8 @@ namespace ntgcalls::media::mixers {
 
     void AudioMixer::write_pcm(bytes::unique_binary data, const size_t size, const uint32_t rate, const std::chrono::microseconds duration) const {
         packet_callback_(
-            {wrtc::models::Codec::PCM, channels(), 0, 0, rate},
-            {std::move(data), size, 0, duration, true}
+            {.codec = wrtc::models::Codec::PCM, .channels = channels(), .width = 0, .height = 0, .sample_rate = rate},
+            {.data = std::move(data), .size = size, .timestamp_ms = 0, .duration = duration, .keyframe = true}
         );
     }
 

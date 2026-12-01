@@ -13,6 +13,7 @@
 #include <api/video_codecs/video_decoder.h>
 #include <api/video_codecs/video_encoder.h>
 #include <ntgcalls/media/composer/video_composer.hpp>
+#include <ntgcalls/media/containers/media_kind.hpp>
 #include <ntgcalls/media/mixers/mixer.hpp>
 
 namespace ntgcalls::media::mixers {

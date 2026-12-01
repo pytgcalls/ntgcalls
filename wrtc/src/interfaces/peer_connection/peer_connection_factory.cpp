@@ -2,15 +2,14 @@
 // Created by Lauren on 16/08/23.
 //
 
-#include <wrtc/interfaces/peer_connection/peer_connection_factory.hpp>
+#include <api/create_peerconnection_factory.h>
 #include <api/enable_media.h>
 #include <api/field_trials.h>
-#include <rtc_base/ssl_adapter.h>
 #include <api/audio/builtin_audio_processing_builder.h>
-#include <api/create_peerconnection_factory.h>
 #include <api/rtc_event_log/rtc_event_log_factory.h>
-#include <pc/media_factory.h>
+#include <rtc_base/ssl_adapter.h>
 #include <wrtc/interfaces/media/audio_device_module.hpp>
+#include <wrtc/interfaces/peer_connection/peer_connection_factory.hpp>
 #include <wrtc/utils/java_context.hpp>
 
 extern "C" {
@@ -23,7 +22,7 @@ extern "C" {
 namespace wrtc::interfaces::peer_connection {
     std::mutex PeerConnectionFactory::mutex_{};
     bool PeerConnectionFactory::initialized_ = false;
-    std::unique_ptr<PeerConnectionFactory, void (*)(PeerConnectionFactory*)> PeerConnectionFactory::default_{nullptr, &PeerConnectionFactory::destroy_default};
+    std::unique_ptr<PeerConnectionFactory, void (*)(const PeerConnectionFactory*)> PeerConnectionFactory::default_{nullptr, &PeerConnectionFactory::destroy_default};
 
     PeerConnectionFactory::PeerConnectionFactory() {
         av_log_set_level(AV_LOG_QUIET);
@@ -167,7 +166,7 @@ namespace wrtc::interfaces::peer_connection {
         return default_.get();
     }
 
-    void PeerConnectionFactory::destroy_default([[maybe_unused]] PeerConnectionFactory* factory) {
+    void PeerConnectionFactory::destroy_default([[maybe_unused]] const PeerConnectionFactory* factory) {
 #ifndef IS_WINDOWS
         delete factory;
 #endif

@@ -309,7 +309,7 @@ namespace ntgcalls::signaling::crypto {
         return !my_not_yet_acked_messages_.empty() || !acks_to_send_seqs_.empty();
     }
 
-    std::optional<bytes::binary> SignalingEncryption::prepare_for_sending_message_internal(webrtc::CopyOnWriteBuffer& serialized, uint32_t seq) {
+    std::optional<bytes::binary> SignalingEncryption::prepare_for_sending_message_internal(webrtc::CopyOnWriteBuffer& serialized, const uint32_t seq) {
         if (!enough_space_in_packet(serialized, 0)) {
             RTC_LOG(LS_ERROR) << "Too large packet: " << std::to_string(serialized.size());
             return std::nullopt;
@@ -323,7 +323,7 @@ namespace ntgcalls::signaling::crypto {
             RTC_LOG(LS_VERBOSE) << "Add SEND:type" << type << "#" << counter_from_seq(seq);
             append_messages(serialized);
         }
-        my_not_yet_acked_messages_.push_back({not_yet_acked_copy, webrtc::TimeMillis()});
+        my_not_yet_acked_messages_.push_back({.data = not_yet_acked_copy, .last_sent = webrtc::TimeMillis()});
         if (!send_enqueued) {
             return encrypt_prepared(serialized);
         }

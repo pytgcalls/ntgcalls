@@ -117,22 +117,22 @@ namespace ntgcalls::media::composer {
         const auto column = index % columns;
         const auto in_row = row == rows - 1 ? count - row * columns : columns;
         const double offset = static_cast<double>(columns - in_row) * cell_width / 2;
-        return {offset + static_cast<double>(column) * cell_width, static_cast<double>(row) * cell_height, cell_width, cell_height};
+        return {.x = offset + static_cast<double>(column) * cell_width, .y = static_cast<double>(row) * cell_height, .width = cell_width, .height = cell_height};
     }
 
     VideoComposer::Rect VideoComposer::current(const Tile& tile, const Clock::time_point now) {
         const auto elapsed = std::chrono::duration<double>(now - tile.start).count();
         const auto progress = ease(std::clamp(elapsed / std::chrono::duration<double>(kAnimationTime).count(), 0.0, 1.0));
         return {
-            tile.from.x + (tile.to.x - tile.from.x) * progress,
-            tile.from.y + (tile.to.y - tile.from.y) * progress,
-            tile.from.width + (tile.to.width - tile.from.width) * progress,
-            tile.from.height + (tile.to.height - tile.from.height) * progress,
+            .x = tile.from.x + (tile.to.x - tile.from.x) * progress,
+            .y = tile.from.y + (tile.to.y - tile.from.y) * progress,
+            .width = tile.from.width + (tile.to.width - tile.from.width) * progress,
+            .height = tile.from.height + (tile.to.height - tile.from.height) * progress,
         };
     }
 
     VideoComposer::Rect VideoComposer::collapsed(const Rect& rect) {
-        return {rect.x + rect.width / 2, rect.y + rect.height / 2, 0, 0};
+        return {.x = rect.x + rect.width / 2, .y = rect.y + rect.height / 2, .width = 0, .height = 0};
     }
 
     double VideoComposer::ease(const double progress) {

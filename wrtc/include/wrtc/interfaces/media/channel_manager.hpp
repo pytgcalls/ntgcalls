@@ -5,7 +5,7 @@
 #pragma once
 #include <media/base/media_engine.h>
 #include <pc/channel.h>
-#include <wrtc/utils/safe_thread.hpp>
+#include <rtc_base/thread.h>
 
 namespace wrtc::interfaces::media {
     class ChannelManager {

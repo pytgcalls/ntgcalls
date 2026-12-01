@@ -111,11 +111,9 @@ namespace wrtc::interfaces {
 
         virtual void rtp_packet_received(const webrtc::RtpPacketReceived& packet) = 0;
 
-        virtual void create_channels() = 0;
-
         void init_connection(bool supports_packet_sending = false);
 
-        void handle_role_conflict();
+        void handle_role_conflict() const;
 
         void add_incoming_smart_source(const std::string& endpoint, const models::MediaContent& media_content, bool force = false);
 
@@ -124,6 +122,8 @@ namespace wrtc::interfaces {
         void update_audio_source_count();
 
     public:
+        virtual void create_channels() = 0;
+
         void close() override;
 
         std::unique_ptr<media::tracks::MediaTrackInterface> add_outgoing_track(const webrtc::scoped_refptr<webrtc::MediaStreamTrackInterface>& track) override;

@@ -40,7 +40,7 @@ namespace wrtc::video_factory {
                 std::tie(width_, height_) = *size;
             }
         }
-        queue_->push({{input_image.data(), input_image.data() + input_image.size()}, {render_time_ms, input_image.rotation_, width_, height_, codec_, keyframe}});
+        queue_->push({.payload = {input_image.data(), input_image.data() + input_image.size()}, .frame_data = {render_time_ms, input_image.rotation_, width_, height_, codec_, keyframe}});
         auto frame = webrtc::VideoFrame::Builder()
                          .set_video_frame_buffer(placeholder_)
                          .set_rtp_timestamp(input_image.RtpTimestamp())

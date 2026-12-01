@@ -9,8 +9,8 @@
 #include <media/base/media_constants.h>
 #include <modules/video_coding/include/video_codec_interface.h>
 #include <modules/video_coding/include/video_error_codes.h>
-#include <ntgcalls/media/mixers/video_mixer.hpp>
 #include <ntgcalls/media/video_sink.hpp>
+#include <ntgcalls/media/mixers/video_mixer.hpp>
 #include <rtc_base/logging.h>
 #include <rtc_base/time_utils.h>
 #include <wrtc/interfaces/peer_connection/peer_connection_factory.hpp>
@@ -67,7 +67,7 @@ namespace ntgcalls::media::mixers {
     void VideoMixer::forward(const wrtc::models::Frame& frame) {
         if (!track_) {
             codec_ = frame.frame_data.codec;
-            track_ = containers::TrackInfo{*codec_, 0, frame.frame_data.width, frame.frame_data.height};
+            track_ = containers::TrackInfo{.codec = *codec_, .channels = 0, .width = frame.frame_data.width, .height = frame.frame_data.height};
         }
         write_frame(frame.data.data(), frame.data.size(), frame.frame_data.absolute_capture_timestamp_ms, frame.frame_data.keyframe);
     }
@@ -155,8 +155,8 @@ namespace ntgcalls::media::mixers {
             return;
         }
         packet_callback_(
-            {wrtc::models::Codec::I420, 0, 0, 0},
-            {composer_->compose(), composer_->frame_size(), 0, std::chrono::duration_cast<std::chrono::microseconds>(sink_->frame_time()), true}
+            {.codec = wrtc::models::Codec::I420, .channels = 0, .width = 0, .height = 0},
+            {.data = composer_->compose(), .size = composer_->frame_size(), .timestamp_ms = 0, .duration = std::chrono::duration_cast<std::chrono::microseconds>(sink_->frame_time()), .keyframe = true}
         );
     }
 
@@ -251,7 +251,7 @@ namespace ntgcalls::media::mixers {
         encoder_->SetRates(webrtc::VideoEncoder::RateControlParameters(allocation, settings.maxFramerate));
         if (!track_) {
             codec_ = codec;
-            track_ = containers::TrackInfo{codec, 0, settings.width, settings.height};
+            track_ = containers::TrackInfo{.codec = codec, .channels = 0, .width = settings.width, .height = settings.height};
         }
         return true;
     }
@@ -267,7 +267,7 @@ namespace ntgcalls::media::mixers {
         if (!track_) {
             return;
         }
-        packet_callback_(*track_, {bytes::make_unique_binary(data, size), size, timestamp_ms, std::chrono::microseconds(0), keyframe});
+        packet_callback_(*track_, {.data = bytes::make_unique_binary(data, size), .size = size, .timestamp_ms = timestamp_ms, .duration = std::chrono::microseconds(0), .keyframe = keyframe});
     }
 
     std::chrono::nanoseconds VideoMixer::tick_interval() const {

@@ -36,7 +36,7 @@ namespace ntgcalls::media::containers {
         avcodec_free_context(&decoder_);
         avformat_close_input(&context_);
         if (io_) {
-            av_freep(static_cast<void*>(&io_->buffer));
+            av_freep(&io_->buffer);
             avio_context_free(&io_);
         }
     }
@@ -155,7 +155,7 @@ namespace ntgcalls::media::containers {
         RTC_LOG(LS_INFO) << "Decoding the " << avcodec_get_name(parameters->codec_id) << " audio and encoding it to Opus";
     }
 
-    bool LibAvDemuxer::read_stream_packet() {
+    bool LibAvDemuxer::read_stream_packet() const {
         while (true) {
             if (const int error = av_read_frame(context_, packet_); error < 0) {
                 if (error_) {
@@ -185,14 +185,14 @@ namespace ntgcalls::media::containers {
     DemuxedFrame LibAvDemuxer::video_frame() {
         const bool keyframe = (packet_->flags & AV_PKT_FLAG_KEY) != 0;
         const auto timestamp = timestamp_ns(packet_->dts != AV_NOPTS_VALUE ? packet_->dts : packet_->pts);
-        auto payload = convert_payload(packet_->data, static_cast<size_t>(packet_->size), keyframe);
+        const auto payload = convert_payload(packet_->data, static_cast<size_t>(packet_->size), keyframe);
         const auto* parameters = stream_->codecpar;
         return {
-            bytes::make_unique_binary(payload.data(), payload.size()),
-            payload.size(),
-            timestamp,
-            packet_duration(),
-            {0, rotation_, static_cast<uint16_t>(parameters->width), static_cast<uint16_t>(parameters->height), codec_, keyframe}
+            .data = bytes::make_unique_binary(payload.data(), payload.size()),
+            .size = payload.size(),
+            .timestamp = timestamp,
+            .duration = packet_duration(),
+            .frame_data = {0, rotation_, static_cast<uint16_t>(parameters->width), static_cast<uint16_t>(parameters->height), codec_, keyframe}
         };
     }
 
@@ -202,7 +202,7 @@ namespace ntgcalls::media::containers {
         if (const auto frames = wrtc::audio_factory::OpusPacket::frames(packet_->data, size); !duration && frames > 0) {
             duration = std::chrono::milliseconds(10) * frames;
         }
-        DemuxedFrame frame{bytes::make_unique_binary(packet_->data, size), size, std::nullopt, duration, {}};
+        DemuxedFrame frame{.data = bytes::make_unique_binary(packet_->data, size), .size = size, .timestamp = std::nullopt, .duration = duration, .frame_data = {}};
         frame.frame_data.codec = wrtc::models::Codec::Opus;
         return frame;
     }
@@ -249,7 +249,7 @@ namespace ntgcalls::media::containers {
         size_t offset = 0;
         for (; offset + block <= pcm_.size(); offset += block) {
             const auto packet = encoder_->encode(pcm_.data() + offset);
-            DemuxedFrame frame{bytes::make_unique_binary(packet.data(), packet.size()), packet.size(), std::nullopt, std::chrono::milliseconds(20), {}};
+            DemuxedFrame frame{.data = bytes::make_unique_binary(packet.data(), packet.size()), .size = packet.size(), .timestamp = std::nullopt, .duration = std::chrono::milliseconds(20), .frame_data = {}};
             frame.frame_data.codec = wrtc::models::Codec::Opus;
             pending_.push_back(std::move(frame));
         }
@@ -270,14 +270,14 @@ namespace ntgcalls::media::containers {
         if (value == AV_NOPTS_VALUE) {
             return std::nullopt;
         }
-        return av_rescale_q(value, stream_->time_base, {1, 1000000000});
+        return av_rescale_q(value, stream_->time_base, {.num = 1, .den = 1000000000});
     }
 
     std::optional<std::chrono::nanoseconds> LibAvDemuxer::packet_duration() const {
         if (packet_->duration <= 0) {
             return std::nullopt;
         }
-        return std::chrono::nanoseconds(av_rescale_q(packet_->duration, stream_->time_base, {1, 1000000000}));
+        return std::chrono::nanoseconds(av_rescale_q(packet_->duration, stream_->time_base, {.num = 1, .den = 1000000000}));
     }
 
     void LibAvDemuxer::parse_avcc(const uint8_t* data, const size_t size) {

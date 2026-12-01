@@ -3,9 +3,9 @@
 //
 
 #pragma once
+#include <cstring>
 #include <memory>
 #include <optional>
-#include <cstring>
 #include <span>
 #include <string>
 #include <vector>

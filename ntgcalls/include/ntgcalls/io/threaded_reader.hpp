@@ -33,13 +33,13 @@ namespace ntgcalls::io {
 
         virtual std::vector<Chunk> read_frames(std::chrono::nanoseconds duration) = 0;
 
+    public:
         bytes::unique_binary read(int64_t size) override = 0;
 
         size_t read_some(uint8_t* data, size_t size) override;
 
         std::optional<int64_t> seek(int64_t offset, int whence) override;
 
-    public:
         static constexpr auto kBufferDuration = std::chrono::milliseconds(100);
 
         explicit ThreadedReader(media::BaseSink* sink, size_t buffer_count = 2);

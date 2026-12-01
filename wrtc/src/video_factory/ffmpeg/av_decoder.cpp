@@ -4,16 +4,16 @@
 
 #ifndef IS_ANDROID
 // ReSharper disable CppDFAUnusedValue
+#include <api/video_codecs/video_codec.h>
 #include <common_video/include/video_frame_buffer.h>
+#include <libyuv/convert.h>
 #include <modules/video_coding/include/video_error_codes.h>
 #include <rtc_base/logging.h>
 #include <system_wrappers/include/metrics.h>
-#include <api/video_codecs/video_codec.h>
 #include <wrtc/video_factory/ffmpeg/av_decoder.hpp>
+#include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/color_space.hpp>
-
-#include <libyuv/convert.h>
 
 extern "C" {
 #include <libavutil/hwcontext.h>
@@ -127,7 +127,7 @@ namespace ffmpeg {
         has_reported_error_ = true;
     }
 
-    int AvDecoder::av_get_buffer2(AVCodecContext* context, AVFrame* av_frame, int flags) {
+    int AvDecoder::av_get_buffer2(AVCodecContext* context, AVFrame* av_frame, const int flags) {
         auto* decoder = static_cast<AvDecoder*>(context->opaque);
         RTC_DCHECK(decoder);
         if (context->pix_fmt == decoder->hardware_format_) {
@@ -343,7 +343,7 @@ namespace ffmpeg {
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
-    void AvDecoder::deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
+    void AvDecoder::deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, const std::optional<int> qp) const {
         const webrtc::ColorSpace& color_space = input_image.ColorSpace() ? *input_image.ColorSpace() : extract_color_space(av_context_.get());
         auto decoded_frame = webrtc::VideoFrame::Builder()
                                  .set_video_frame_buffer(buffer)
@@ -357,7 +357,7 @@ namespace ffmpeg {
         return av_context_ != nullptr;
     }
 
-    int32_t AvDecoder::Decode(const webrtc::EncodedImage& input_image, bool missing_frames, int64_t render_time_ms) {
+    int32_t AvDecoder::Decode(const webrtc::EncodedImage& input_image, bool, int64_t) {
         if (!is_initialized()) {
             report_error();
             return WEBRTC_VIDEO_CODEC_UNINITIALIZED;
@@ -409,93 +409,7 @@ namespace ffmpeg {
         RTC_DCHECK(input_frame);
         const webrtc::scoped_refptr<webrtc::VideoFrameBuffer> frame_buffer = input_frame->video_frame_buffer();
 
-        const webrtc::PlanarYuvBuffer* planar_yuv_buffer = nullptr;
-        const webrtc::PlanarYuv8Buffer* planar_yuv8_buffer = nullptr;
-        const webrtc::PlanarYuv16BBuffer* planar_yuv16_buffer = nullptr;
         const webrtc::VideoFrameBuffer::Type video_frame_buffer_type = frame_buffer->type();
-
-        switch (video_frame_buffer_type) {
-        case webrtc::VideoFrameBuffer::Type::kI420:
-            planar_yuv_buffer = frame_buffer->GetI420();
-            planar_yuv8_buffer = reinterpret_cast<const webrtc::PlanarYuv8Buffer*>(planar_yuv_buffer);
-            break;
-        case webrtc::VideoFrameBuffer::Type::kI444:
-            planar_yuv_buffer = frame_buffer->GetI444();
-            planar_yuv8_buffer = reinterpret_cast<const webrtc::PlanarYuv8Buffer*>(planar_yuv_buffer);
-            break;
-        case webrtc::VideoFrameBuffer::Type::kI422:
-            planar_yuv_buffer = frame_buffer->GetI422();
-            planar_yuv8_buffer = reinterpret_cast<const webrtc::PlanarYuv8Buffer*>(planar_yuv_buffer);
-            break;
-        case webrtc::VideoFrameBuffer::Type::kI010:
-            planar_yuv_buffer = frame_buffer->GetI010();
-            planar_yuv16_buffer = reinterpret_cast<const webrtc::PlanarYuv16BBuffer*>(planar_yuv_buffer);
-            break;
-        case webrtc::VideoFrameBuffer::Type::kI210:
-            planar_yuv_buffer = frame_buffer->GetI210();
-            planar_yuv16_buffer = reinterpret_cast<const webrtc::PlanarYuv16BBuffer*>(planar_yuv_buffer);
-            break;
-        case webrtc::VideoFrameBuffer::Type::kI410:
-            planar_yuv_buffer = frame_buffer->GetI410();
-            planar_yuv16_buffer = reinterpret_cast<const webrtc::PlanarYuv16BBuffer*>(planar_yuv_buffer);
-            break;
-        default:
-            RTC_LOG(LS_ERROR) << "frame_buffer type: " << static_cast<int32_t>(video_frame_buffer_type) << " is not supported!";
-            report_error();
-            return WEBRTC_VIDEO_CODEC_ERROR;
-        }
-
-        RTC_DCHECK_LE(av_frame_->width, planar_yuv_buffer->width());
-        RTC_DCHECK_LE(av_frame_->height, planar_yuv_buffer->height());
-
-        switch (video_frame_buffer_type) {
-        case webrtc::VideoFrameBuffer::Type::kI420:
-        case webrtc::VideoFrameBuffer::Type::kI444:
-        case webrtc::VideoFrameBuffer::Type::kI422: {
-            RTC_DCHECK_GE(av_frame_->data[kYPlaneIndex], planar_yuv8_buffer->DataY());
-            RTC_DCHECK_LE(
-                av_frame_->data[kYPlaneIndex] + av_frame_->linesize[kYPlaneIndex] * av_frame_->height,
-                planar_yuv8_buffer->DataY() +
-                    planar_yuv8_buffer->StrideY() * planar_yuv8_buffer->height()
-            );
-            RTC_DCHECK_GE(av_frame_->data[kUPlaneIndex], planar_yuv8_buffer->DataU());
-            RTC_DCHECK_LE(
-                av_frame_->data[kUPlaneIndex] + av_frame_->linesize[kUPlaneIndex] * planar_yuv8_buffer->ChromaHeight(),
-                planar_yuv8_buffer->DataU() + planar_yuv8_buffer->StrideU() * planar_yuv8_buffer->ChromaHeight()
-            );
-            RTC_DCHECK_GE(av_frame_->data[kVPlaneIndex], planar_yuv8_buffer->DataV());
-            RTC_DCHECK_LE(
-                av_frame_->data[kVPlaneIndex] + av_frame_->linesize[kVPlaneIndex] * planar_yuv8_buffer->ChromaHeight(),
-                planar_yuv8_buffer->DataV() + planar_yuv8_buffer->StrideV() * planar_yuv8_buffer->ChromaHeight()
-            );
-            break;
-        }
-        case webrtc::VideoFrameBuffer::Type::kI010:
-        case webrtc::VideoFrameBuffer::Type::kI210:
-        case webrtc::VideoFrameBuffer::Type::kI410: {
-            RTC_DCHECK_GE(av_frame_->data[kYPlaneIndex], reinterpret_cast<const bytes::byte*>(planar_yuv16_buffer->DataY()));
-            RTC_DCHECK_LE(
-                av_frame_->data[kYPlaneIndex] + av_frame_->linesize[kYPlaneIndex] * av_frame_->height,
-                reinterpret_cast<const bytes::byte*>(planar_yuv16_buffer->DataY()) + planar_yuv16_buffer->StrideY() * 2 * planar_yuv16_buffer->height()
-            );
-            RTC_DCHECK_GE(av_frame_->data[kUPlaneIndex], reinterpret_cast<const bytes::byte*>(planar_yuv16_buffer->DataU()));
-            RTC_DCHECK_LE(
-                av_frame_->data[kUPlaneIndex] + av_frame_->linesize[kUPlaneIndex] * planar_yuv16_buffer->ChromaHeight(),
-                reinterpret_cast<const bytes::byte*>(planar_yuv16_buffer->DataU()) + planar_yuv16_buffer->StrideU() * 2 * planar_yuv16_buffer->ChromaHeight()
-            );
-            RTC_DCHECK_GE(av_frame_->data[kVPlaneIndex], reinterpret_cast<const bytes::byte*>(planar_yuv16_buffer->DataV()));
-            RTC_DCHECK_LE(
-                av_frame_->data[kVPlaneIndex] + av_frame_->linesize[kVPlaneIndex] * planar_yuv16_buffer->ChromaHeight(),
-                reinterpret_cast<const bytes::byte*>(planar_yuv16_buffer->DataV()) + planar_yuv16_buffer->StrideV() * 2 * planar_yuv16_buffer->ChromaHeight()
-            );
-            break;
-        }
-        default:
-            RTC_LOG(LS_ERROR) << "frame_buffer type: " << static_cast<int32_t>(video_frame_buffer_type) << " is not supported!";
-            // ReSharper disable once CppDFAUnreachableCode
-            report_error();
-            return WEBRTC_VIDEO_CODEC_ERROR;
-        }
 
         webrtc::scoped_refptr<webrtc::VideoFrameBuffer> cropped_buffer;
         switch (video_frame_buffer_type) {

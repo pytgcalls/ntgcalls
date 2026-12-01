@@ -11,7 +11,7 @@
 
 namespace ntgcalls::media::containers {
     template<BaseMediaDescription::Format Format>
-    LibAvMuxer<Format>::LibAvMuxer(const TrackInfo& track): track_(track), time_base_({1, 1000}) {
+    LibAvMuxer<Format>::LibAvMuxer(const TrackInfo& track): track_(track), time_base_({.num = 1, .den = 1000}) {
         if (avformat_alloc_output_context2(&context_, output_format(), nullptr, nullptr) < 0 || !context_) {
             throw FFmpegError("Unable to create the output container");
         }
@@ -29,7 +29,7 @@ namespace ntgcalls::media::containers {
         avcodec_free_context(&encoder_);
         avformat_free_context(context_);
         if (io_) {
-            av_freep(static_cast<void*>(&io_->buffer));
+            av_freep(&io_->buffer);
             avio_context_free(&io_);
         }
     }
@@ -127,7 +127,7 @@ namespace ntgcalls::media::containers {
             parameters->width = track_.width;
             parameters->height = track_.height;
         } else {
-            time_base_ = {1, static_cast<int>(track_.sample_rate)};
+            time_base_ = {.num = 1, .den = static_cast<int>(track_.sample_rate)};
             if (track_.codec == wrtc::models::Codec::PCM && pcm_encoder() != AV_CODEC_ID_NONE) {
                 open_encoder();
             } else {
@@ -213,7 +213,7 @@ namespace ntgcalls::media::containers {
     }
 
     template<BaseMediaDescription::Format Format>
-    void LibAvMuxer<Format>::write(const uint8_t* data, const size_t size, const int64_t pts, const int64_t duration, const bool keyframe) {
+    void LibAvMuxer<Format>::write(const uint8_t* data, const size_t size, const int64_t pts, const int64_t duration, const bool keyframe) const {
         if (av_new_packet(packet_, static_cast<int>(size)) < 0) {
             return;
         }
@@ -233,8 +233,7 @@ namespace ntgcalls::media::containers {
         const auto channels = static_cast<size_t>(track_.channels);
         const auto frame_samples = static_cast<size_t>(frame_->nb_samples);
         const auto block = frame_samples * channels;
-        const bool small_last_frame = encoder_->codec->capabilities & (AV_CODEC_CAP_SMALL_LAST_FRAME | AV_CODEC_CAP_VARIABLE_FRAME_SIZE);
-        if (all && !small_last_frame && pcm_.size() % block != 0) {
+        if (const bool small_last_frame = encoder_->codec->capabilities & (AV_CODEC_CAP_SMALL_LAST_FRAME | AV_CODEC_CAP_VARIABLE_FRAME_SIZE); all && !small_last_frame && pcm_.size() % block != 0) {
             pcm_.resize(pcm_.size() + block - pcm_.size() % block, 0);
         }
         while (pcm_.size() >= block || (all && !pcm_.empty())) {
@@ -292,7 +291,7 @@ namespace ntgcalls::media::containers {
         if (output_.empty()) {
             return {};
         }
-        MuxedChunk chunk{bytes::make_unique_binary(output_.data(), output_.size()), output_.size()};
+        MuxedChunk chunk{.data = bytes::make_unique_binary(output_.data(), output_.size()), .size = output_.size()};
         output_.clear();
         return chunk;
     }

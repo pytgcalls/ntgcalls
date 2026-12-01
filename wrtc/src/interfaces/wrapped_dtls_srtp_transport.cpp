@@ -7,28 +7,30 @@
 #include <wrtc/interfaces/wrapped_dtls_srtp_transport.hpp>
 
 namespace wrtc::interfaces {
-    template<typename Tag, typename Tag::pfn_t pfn>
-    struct TagBindPfn {
-        friend constexpr Tag::pfn_t pfn_of(Tag) {
-            return pfn;
-        }
-    };
+    namespace {
+        template<typename Tag, typename Tag::pfn_t pfn>
+        struct TagBindPfn {
+            friend constexpr Tag::pfn_t pfn_of(Tag) {
+                return pfn;
+            }
+        };
 
-    struct TagSrtpTransportUnprotectRtp {
-        using pfn_t = bool (webrtc::SrtpTransport::*)(webrtc::CopyOnWriteBuffer& buffer);
-        friend constexpr pfn_t pfn_of(TagSrtpTransportUnprotectRtp);
-    };
-    template struct TagBindPfn<TagSrtpTransportUnprotectRtp, &webrtc::SrtpTransport::UnprotectRtp>;
+        struct TagSrtpTransportUnprotectRtp {
+            using pfn_t = bool (webrtc::SrtpTransport::*)(webrtc::CopyOnWriteBuffer& buffer);
+            friend constexpr pfn_t pfn_of(TagSrtpTransportUnprotectRtp);
+        };
+        template struct TagBindPfn<TagSrtpTransportUnprotectRtp, &webrtc::SrtpTransport::UnprotectRtp>;
 
-    inline static auto c_pfn_srtp_transport_unprotect_rtp = pfn_of(TagSrtpTransportUnprotectRtp{});
+        inline auto c_pfn_srtp_transport_unprotect_rtp = pfn_of(TagSrtpTransportUnprotectRtp{});
 
-    struct TagRtpTransportHeaderExtensionMap {
-        using pfn_t = webrtc::RtpHeaderExtensionMap webrtc::RtpTransport::*;
-        friend constexpr pfn_t pfn_of(TagRtpTransportHeaderExtensionMap);
-    };
-    template struct TagBindPfn<TagRtpTransportHeaderExtensionMap, &webrtc::RtpTransport::header_extension_map_>;
+        struct TagRtpTransportHeaderExtensionMap {
+            using pfn_t = webrtc::RtpHeaderExtensionMap webrtc::RtpTransport::*;
+            friend constexpr pfn_t pfn_of(TagRtpTransportHeaderExtensionMap);
+        };
+        template struct TagBindPfn<TagRtpTransportHeaderExtensionMap, &webrtc::RtpTransport::header_extension_map_>;
 
-    inline static auto c_ptr_rtp_transport_header_extension_map = pfn_of(TagRtpTransportHeaderExtensionMap{});
+        inline auto c_ptr_rtp_transport_header_extension_map = pfn_of(TagRtpTransportHeaderExtensionMap{});
+    }
 
     WrappedDtlsSrtpTransport::WrappedDtlsSrtpTransport(
         const bool rtcp_mux_enabled,

@@ -66,7 +66,7 @@ namespace ntgcalls::io {
                 pending_ = next_frame();
                 const auto current_duration = frame_duration(current, pending_);
                 last_duration_ = current_duration;
-                frames.push_back({std::move(current.data), current.size, current_duration, current.frame_data});
+                frames.push_back({.data = std::move(current.data), .size = current.size, .duration = current_duration, .frame_data = current.frame_data});
                 total += current_duration;
             }
             if (frames.empty()) {

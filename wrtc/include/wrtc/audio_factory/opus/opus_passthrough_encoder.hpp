@@ -42,15 +42,15 @@ namespace wrtc::audio_factory {
 
         ~OpusPassthroughEncoder() override;
 
-        int SampleRateHz() const override;
+        [[nodiscard]] int SampleRateHz() const override;
 
-        size_t NumChannels() const override;
+        [[nodiscard]] size_t NumChannels() const override;
 
-        size_t Num10MsFramesInNextPacket() const override;
+        [[nodiscard]] size_t Num10MsFramesInNextPacket() const override;
 
-        size_t Max10MsFramesInAPacket() const override;
+        [[nodiscard]] size_t Max10MsFramesInAPacket() const override;
 
-        int GetTargetBitrate() const override;
+        [[nodiscard]] int GetTargetBitrate() const override;
 
         void Reset() override;
 
@@ -68,7 +68,7 @@ namespace wrtc::audio_factory {
 
         void OnReceivedOverhead(size_t overhead_bytes_per_packet) override;
 
-        std::optional<std::pair<webrtc::TimeDelta, webrtc::TimeDelta>> GetFrameLengthRange() const override;
+        [[nodiscard]] std::optional<std::pair<webrtc::TimeDelta, webrtc::TimeDelta>> GetFrameLengthRange() const override;
 
     protected:
         EncodedInfo EncodeImpl(uint32_t rtp_timestamp, std::span<const int16_t> audio, webrtc::Buffer* encoded) override;

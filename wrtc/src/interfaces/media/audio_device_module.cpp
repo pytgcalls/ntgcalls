@@ -36,27 +36,27 @@ namespace wrtc::interfaces::media {
         return -1;
     }
 
-    int32_t AudioDeviceModule::PlayoutDeviceName(uint16_t index, char name[128], char guid[128]) {
+    int32_t AudioDeviceModule::PlayoutDeviceName(uint16_t, char[128], char[128]) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::RecordingDeviceName(uint16_t index, char name[128], char guid[128]) {
+    int32_t AudioDeviceModule::RecordingDeviceName(uint16_t, char[128], char[128]) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetPlayoutDevice(uint16_t index) {
+    int32_t AudioDeviceModule::SetPlayoutDevice(uint16_t) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetPlayoutDevice(WindowsDeviceType device) {
+    int32_t AudioDeviceModule::SetPlayoutDevice(WindowsDeviceType) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetRecordingDevice(uint16_t index) {
+    int32_t AudioDeviceModule::SetRecordingDevice(uint16_t) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetRecordingDevice(WindowsDeviceType device) {
+    int32_t AudioDeviceModule::SetRecordingDevice(WindowsDeviceType) {
         return -1;
     }
 
@@ -74,7 +74,7 @@ namespace wrtc::interfaces::media {
         return play_is_initialized_;
     }
 
-    int32_t AudioDeviceModule::RecordingIsAvailable(bool* available) {
+    int32_t AudioDeviceModule::RecordingIsAvailable(bool*) {
         return -1;
     }
 
@@ -139,67 +139,67 @@ namespace wrtc::interfaces::media {
         return false;
     }
 
-    int32_t AudioDeviceModule::SpeakerVolumeIsAvailable(bool* available) {
+    int32_t AudioDeviceModule::SpeakerVolumeIsAvailable(bool*) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetSpeakerVolume(uint32_t volume) {
+    int32_t AudioDeviceModule::SetSpeakerVolume(uint32_t) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SpeakerVolume(uint32_t* volume) const {
+    int32_t AudioDeviceModule::SpeakerVolume(uint32_t*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MaxSpeakerVolume(uint32_t* max_volume) const {
+    int32_t AudioDeviceModule::MaxSpeakerVolume(uint32_t*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MinSpeakerVolume(uint32_t* min_volume) const {
+    int32_t AudioDeviceModule::MinSpeakerVolume(uint32_t*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MicrophoneVolumeIsAvailable(bool* available) {
+    int32_t AudioDeviceModule::MicrophoneVolumeIsAvailable(bool*) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetMicrophoneVolume(const uint32_t volume) {
+    int32_t AudioDeviceModule::SetMicrophoneVolume(const uint32_t) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MicrophoneVolume(uint32_t* volume) const {
+    int32_t AudioDeviceModule::MicrophoneVolume(uint32_t*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MaxMicrophoneVolume(uint32_t* max_volume) const {
+    int32_t AudioDeviceModule::MaxMicrophoneVolume(uint32_t*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MinMicrophoneVolume(uint32_t* min_volume) const {
+    int32_t AudioDeviceModule::MinMicrophoneVolume(uint32_t*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SpeakerMuteIsAvailable(bool* available) {
+    int32_t AudioDeviceModule::SpeakerMuteIsAvailable(bool*) {
         return false;
     }
 
-    int32_t AudioDeviceModule::SetSpeakerMute(bool enable) {
+    int32_t AudioDeviceModule::SetSpeakerMute(bool) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SpeakerMute(bool* enabled) const {
+    int32_t AudioDeviceModule::SpeakerMute(bool*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MicrophoneMuteIsAvailable(bool* available) {
+    int32_t AudioDeviceModule::MicrophoneMuteIsAvailable(bool*) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetMicrophoneMute(bool enable) {
+    int32_t AudioDeviceModule::SetMicrophoneMute(bool) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::MicrophoneMute(bool* enabled) const {
+    int32_t AudioDeviceModule::MicrophoneMute(bool*) const {
         return -1;
     }
 
@@ -208,7 +208,7 @@ namespace wrtc::interfaces::media {
         return 0;
     }
 
-    int32_t AudioDeviceModule::SetStereoPlayout(bool enable) {
+    int32_t AudioDeviceModule::SetStereoPlayout(bool) {
         return 0;
     }
 
@@ -217,15 +217,15 @@ namespace wrtc::interfaces::media {
         return 0;
     }
 
-    int32_t AudioDeviceModule::StereoRecordingIsAvailable(bool* available) const {
+    int32_t AudioDeviceModule::StereoRecordingIsAvailable(bool*) const {
         return -1;
     }
 
-    int32_t AudioDeviceModule::SetStereoRecording(const bool enable) {
+    int32_t AudioDeviceModule::SetStereoRecording(const bool) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::StereoRecording(bool* enabled) const {
+    int32_t AudioDeviceModule::StereoRecording(bool*) const {
         return -1;
     }
 
@@ -246,15 +246,15 @@ namespace wrtc::interfaces::media {
         return false;
     }
 
-    int32_t AudioDeviceModule::EnableBuiltInAEC(bool enable) {
+    int32_t AudioDeviceModule::EnableBuiltInAEC(bool) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::EnableBuiltInAGC(bool enable) {
+    int32_t AudioDeviceModule::EnableBuiltInAGC(bool) {
         return -1;
     }
 
-    int32_t AudioDeviceModule::EnableBuiltInNS(bool enable) {
+    int32_t AudioDeviceModule::EnableBuiltInNS(bool) {
         return -1;
     }
 

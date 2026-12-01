@@ -646,7 +646,7 @@ namespace wrtc::interfaces {
         return false;
     }
 
-    bool GroupConnection::get_custom_parameter_bool(const std::string& name) const {
+    bool GroupConnection::get_custom_parameter_bool(const std::string&) const {
         return false;
     }
 

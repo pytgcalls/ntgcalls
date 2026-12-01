@@ -11,6 +11,7 @@
 #include <ntgcalls/models/remote_source_state.hpp>
 #include <ntgcalls/signaling/messages/media_state_message.hpp>
 #include <wrtc/interfaces/network_interface.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::instances {
 
@@ -85,7 +86,7 @@ namespace ntgcalls::instances {
 
         virtual Type type() const = 0;
 
-        void send_external_frame(media::StreamManager::Device device, const bytes::binary& data, wrtc::models::FrameData frame_data) const;
+        void send_external_frame(media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData& frame_data) const;
 
         template<typename DestCallType, typename BaseCallType>
         static DestCallType* safe(const std::shared_ptr<BaseCallType>& call) {

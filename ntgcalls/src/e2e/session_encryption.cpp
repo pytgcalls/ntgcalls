@@ -295,7 +295,7 @@ namespace ntgcalls::e2e {
             return false;
         }
         epoch_by_hash_[epoch_hash] = epoch;
-        epochs_.insert_or_assign(epoch, EpochInfo{epoch, epoch_hash, self->user_id, std::move(secret), std::move(group_state)});
+        epochs_.insert_or_assign(epoch, EpochInfo{.epoch = epoch, .epoch_hash = epoch_hash, .user_id = self->user_id, .secret = std::move(secret), .group_state = std::move(group_state)});
         return true;
     }
 } // ntgcalls::e2e
