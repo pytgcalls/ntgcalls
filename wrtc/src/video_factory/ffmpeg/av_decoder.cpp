@@ -13,8 +13,12 @@
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/color_space.hpp>
 
+#include <libyuv/convert.h>
+
 extern "C" {
+#include <libavutil/hwcontext.h>
 #include <libavutil/imgutils.h>
+#include <libavutil/pixdesc.h>
 }
 
 // Currently updated with the latest commit from:
@@ -77,6 +81,7 @@ namespace ffmpeg {
             report_error();
             return false;
         }
+        attach_hardware_device(codec);
         if (const int res = avcodec_open2(av_context_.get(), codec, nullptr); res < 0) {
             RTC_LOG(LS_ERROR) << "avcodec_open2 error: " << res;
             Release();
@@ -85,6 +90,7 @@ namespace ffmpeg {
         }
 
         av_frame_.reset(av_frame_alloc());
+        transfer_frame_.reset(av_frame_alloc());
 
         if (const std::optional<int> buffer_pool_size = settings.buffer_pool_size()) {
             if (!ffmpeg_buffer_pool_.Resize(*buffer_pool_size)) {
@@ -102,6 +108,8 @@ namespace ffmpeg {
     int32_t AvDecoder::Release() {
         av_context_.reset();
         av_frame_.reset();
+        transfer_frame_.reset();
+        hardware_format_ = AV_PIX_FMT_NONE;
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
@@ -122,6 +130,9 @@ namespace ffmpeg {
     int AvDecoder::av_get_buffer2(AVCodecContext* context, AVFrame* av_frame, int flags) {
         auto* decoder = static_cast<AvDecoder*>(context->opaque);
         RTC_DCHECK(decoder);
+        if (context->pix_fmt == decoder->hardware_format_) {
+            return avcodec_default_get_buffer2(context, av_frame, flags);
+        }
         RTC_DCHECK(context->codec->capabilities | AV_CODEC_CAP_DR1);
 
         const auto pixel_format_supported = std::ranges::find_if(kPixelFormatsSupported, [context](const AVPixelFormat format) {
@@ -258,6 +269,90 @@ namespace ffmpeg {
         delete video_frame;
     }
 
+    void AvDecoder::attach_hardware_device(const AVCodec* codec) {
+        for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
+            if (!(config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) {
+                continue;
+            }
+            AVBufferRef* device = nullptr;
+            if (av_hwdevice_ctx_create(&device, config->device_type, nullptr, nullptr, 0) < 0) {
+                continue;
+            }
+            av_context_->hw_device_ctx = device;
+            av_context_->get_format = av_get_format;
+            hardware_format_ = config->pix_fmt;
+            RTC_LOG(LS_INFO) << "Hardware decoding " << codec->name << " with " << av_hwdevice_get_type_name(config->device_type);
+            return;
+        }
+    }
+
+    AVPixelFormat AvDecoder::av_get_format(AVCodecContext* context, const AVPixelFormat* formats) {
+        const auto* decoder = static_cast<AvDecoder*>(context->opaque);
+        AVPixelFormat software = AV_PIX_FMT_NONE;
+        for (const AVPixelFormat* format = formats; *format != AV_PIX_FMT_NONE; format++) {
+            if (*format == decoder->hardware_format_) {
+                return *format;
+            }
+            if (software == AV_PIX_FMT_NONE && !(av_pix_fmt_desc_get(*format)->flags & AV_PIX_FMT_FLAG_HWACCEL)) {
+                software = *format;
+            }
+        }
+        return software;
+    }
+
+    int32_t AvDecoder::deliver_hardware_frame(const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
+        if (av_hwframe_transfer_data(transfer_frame_.get(), av_frame_.get(), 0) < 0) {
+            av_frame_unref(av_frame_.get());
+            report_error();
+            return WEBRTC_VIDEO_CODEC_ERROR;
+        }
+        const AVFrame* frame = transfer_frame_.get();
+        webrtc::scoped_refptr<webrtc::VideoFrameBuffer> buffer;
+        if (frame->format == AV_PIX_FMT_NV12) {
+            const auto i420_buffer = ffmpeg_buffer_pool_.CreateI420Buffer(av_frame_->width, av_frame_->height);
+            libyuv::NV12ToI420(
+                frame->data[0], frame->linesize[0],
+                frame->data[1], frame->linesize[1],
+                i420_buffer->MutableDataY(), i420_buffer->StrideY(),
+                i420_buffer->MutableDataU(), i420_buffer->StrideU(),
+                i420_buffer->MutableDataV(), i420_buffer->StrideV(),
+                av_frame_->width, av_frame_->height
+            );
+            buffer = i420_buffer;
+        } else if (frame->format == AV_PIX_FMT_P010LE) {
+            const auto i010_buffer = ffmpeg_buffer_pool_.CreateI010Buffer(av_frame_->width, av_frame_->height);
+            libyuv::P010ToI010(
+                reinterpret_cast<const uint16_t*>(frame->data[0]), frame->linesize[0] / 2,
+                reinterpret_cast<const uint16_t*>(frame->data[1]), frame->linesize[1] / 2,
+                i010_buffer->MutableDataY(), i010_buffer->StrideY(),
+                i010_buffer->MutableDataU(), i010_buffer->StrideU(),
+                i010_buffer->MutableDataV(), i010_buffer->StrideV(),
+                av_frame_->width, av_frame_->height
+            );
+            buffer = i010_buffer;
+        }
+        av_frame_unref(transfer_frame_.get());
+        if (!buffer) {
+            RTC_LOG(LS_ERROR) << "Unsupported hardware frame format: " << av_get_pix_fmt_name(static_cast<AVPixelFormat>(frame->format));
+            av_frame_unref(av_frame_.get());
+            report_error();
+            return WEBRTC_VIDEO_CODEC_ERROR;
+        }
+        deliver(buffer, input_image, qp);
+        av_frame_unref(av_frame_.get());
+        return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    void AvDecoder::deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
+        const webrtc::ColorSpace& color_space = input_image.ColorSpace() ? *input_image.ColorSpace() : extract_color_space(av_context_.get());
+        auto decoded_frame = webrtc::VideoFrame::Builder()
+                                 .set_video_frame_buffer(buffer)
+                                 .set_rtp_timestamp(input_image.RtpTimestamp())
+                                 .set_color_space(color_space)
+                                 .build();
+        decoded_image_callback_->Decoded(decoded_frame, std::nullopt, qp);
+    }
+
     bool AvDecoder::is_initialized() const {
         return av_context_ != nullptr;
     }
@@ -306,6 +401,9 @@ namespace ffmpeg {
         }
         bitstream_parser_->ParseBitstream(input_image);
         const std::optional<int> qp = bitstream_parser_->GetLastSliceQp();
+        if (av_frame_->format == hardware_format_) {
+            return deliver_hardware_frame(input_image, qp);
+        }
 
         const auto* input_frame = static_cast<webrtc::VideoFrame*>(av_buffer_get_opaque(av_frame_->buf[0]));
         RTC_DCHECK(input_frame);
@@ -477,15 +575,7 @@ namespace ffmpeg {
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
 
-        const webrtc::ColorSpace& color_space = input_image.ColorSpace() ? *input_image.ColorSpace() : extract_color_space(av_context_.get());
-
-        auto decoded_frame = webrtc::VideoFrame::Builder()
-                                 .set_video_frame_buffer(cropped_buffer)
-                                 .set_rtp_timestamp(input_image.RtpTimestamp())
-                                 .set_color_space(color_space)
-                                 .build();
-
-        decoded_image_callback_->Decoded(decoded_frame, std::nullopt, qp);
+        deliver(cropped_buffer, input_image, qp);
         av_frame_unref(av_frame_.get());
         input_frame = nullptr;
         return WEBRTC_VIDEO_CODEC_OK;

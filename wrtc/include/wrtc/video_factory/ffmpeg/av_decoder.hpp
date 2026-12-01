@@ -9,6 +9,7 @@
 #include <api/video_codecs/video_decoder.h>
 #include <common_video/include/video_frame_buffer_pool.h>
 #include <wrtc/utils/binary.hpp>
+#include <wrtc/video_factory/ffmpeg/av_buffer_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
@@ -26,6 +27,8 @@ namespace ffmpeg {
         std::unique_ptr<AVCodecContext, AVCodecContextDeleter> av_context_;
         std::unique_ptr<webrtc::BitstreamParser> bitstream_parser_;
         std::unique_ptr<AVFrame, AVFrameDeleter> av_frame_;
+        std::unique_ptr<AVFrame, AVFrameDeleter> transfer_frame_;
+        AVPixelFormat hardware_format_ = AV_PIX_FMT_NONE;
         webrtc::VideoFrameBufferPool ffmpeg_buffer_pool_;
         webrtc::DecodedImageCallback* decoded_image_callback_;
         bool has_reported_init_;
@@ -38,6 +41,14 @@ namespace ffmpeg {
         static int av_get_buffer2(AVCodecContext* context, AVFrame* av_frame, int flags);
 
         static void av_free_buffer2(void* opaque, bytes::byte*);
+
+        static AVPixelFormat av_get_format(AVCodecContext* context, const AVPixelFormat* formats);
+
+        void attach_hardware_device(const AVCodec* codec);
+
+        int32_t deliver_hardware_frame(const webrtc::EncodedImage& input_image, std::optional<int> qp);
+
+        void deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, std::optional<int> qp);
 
         bool is_initialized() const;
 
