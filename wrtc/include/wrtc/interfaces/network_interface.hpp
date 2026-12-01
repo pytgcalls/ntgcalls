@@ -4,6 +4,7 @@
 
 #pragma once
 #include <atomic>
+#include <memory>
 #include <wrtc/enums.hpp>
 #include <wrtc/interfaces/media/remote_audio_sink.hpp>
 #include <wrtc/interfaces/media/remote_video_sink.hpp>
@@ -29,7 +30,7 @@ namespace wrtc::interfaces {
         std::atomic_bool closed_ = false;
         std::atomic_bool audio_incoming_ = false, camera_incoming_ = false, screen_incoming_ = false;
 
-        static webrtc::IceCandidateInterface* parse_ice_candidate(const models::IceCandidate& raw_candidate);
+        static std::unique_ptr<webrtc::IceCandidate> parse_ice_candidate(const models::IceCandidate& raw_candidate);
 
     public:
         NetworkInterface();
