@@ -21,6 +21,7 @@ namespace wrtc::interfaces::media::channels {
                 }
             }
         }
+        preferences.emplace_back(webrtc::kH265CodecName);
         preferences.emplace_back(webrtc::kH264CodecName);
         return preferences;
     }

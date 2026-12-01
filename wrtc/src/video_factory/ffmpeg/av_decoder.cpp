@@ -8,8 +8,10 @@
 #include <modules/video_coding/include/video_error_codes.h>
 #include <rtc_base/logging.h>
 #include <system_wrappers/include/metrics.h>
-#include <wrtc/video_factory/software/openh264/h264_color_space.hpp>
-#include <wrtc/video_factory/software/openh264/h264_decoder.hpp>
+#include <api/video_codecs/video_codec.h>
+#include <wrtc/video_factory/ffmpeg/av_decoder.hpp>
+#include <wrtc/video_factory/ffmpeg/codec_type.hpp>
+#include <wrtc/video_factory/ffmpeg/color_space.hpp>
 
 extern "C" {
 #include <libavutil/imgutils.h>
@@ -28,19 +30,21 @@ constexpr size_t kYPlaneIndex = 0;
 constexpr size_t kUPlaneIndex = 1;
 constexpr size_t kVPlaneIndex = 2;
 
-namespace openh264 {
-    H264Decoder::H264Decoder(): ffmpeg_buffer_pool_(true),
+namespace ffmpeg {
+    AvDecoder::AvDecoder(const webrtc::VideoCodecType codec_type): codec_type_(codec_type),
+                                bitstream_parser_(create_bitstream_parser(codec_type)),
+                                ffmpeg_buffer_pool_(true),
                                 decoded_image_callback_(nullptr),
                                 has_reported_init_(false),
                                 has_reported_error_(false) {}
 
-    H264Decoder::~H264Decoder() {
+    AvDecoder::~AvDecoder() {
         Release();
     }
 
-    bool H264Decoder::Configure(const Settings& settings) {
+    bool AvDecoder::Configure(const Settings& settings) {
         report_init();
-        if (settings.codec_type() != webrtc::kVideoCodecH264) {
+        if (settings.codec_type() != codec_type_) {
             report_error();
             return false;
         }
@@ -51,7 +55,7 @@ namespace openh264 {
         RTC_DCHECK(!av_context_);
         av_context_.reset(avcodec_alloc_context3(nullptr));
         av_context_->codec_type = AVMEDIA_TYPE_VIDEO;
-        av_context_->codec_id = AV_CODEC_ID_H264;
+        av_context_->codec_id = codec_id(codec_type_);
         if (const webrtc::RenderResolution& resolution = settings.max_render_resolution(); resolution.Valid()) {
             av_context_->coded_width = resolution.Width();
             av_context_->coded_height = resolution.Height();
@@ -68,7 +72,7 @@ namespace openh264 {
 
         const AVCodec* codec = avcodec_find_decoder(av_context_->codec_id);
         if (!codec) {
-            RTC_LOG(LS_ERROR) << "FFmpeg H.264 decoder not found.";
+            RTC_LOG(LS_ERROR) << "FFmpeg decoder not found for " << webrtc::CodecTypeToPayloadString(codec_type_);
             Release();
             report_error();
             return false;
@@ -90,33 +94,33 @@ namespace openh264 {
         return true;
     }
 
-    int32_t H264Decoder::RegisterDecodeCompleteCallback(webrtc::DecodedImageCallback* callback) {
+    int32_t AvDecoder::RegisterDecodeCompleteCallback(webrtc::DecodedImageCallback* callback) {
         decoded_image_callback_ = callback;
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
-    int32_t H264Decoder::Release() {
+    int32_t AvDecoder::Release() {
         av_context_.reset();
         av_frame_.reset();
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
-    void H264Decoder::report_init() {
+    void AvDecoder::report_init() {
         if (has_reported_init_)
             return;
-        RTC_HISTOGRAM_ENUMERATION("WebRTC.Video.H264DecoderImpl.Event", H264DecoderEventInit, H264DecoderEventMax);
+        RTC_HISTOGRAM_ENUMERATION("WebRTC.Video.FFmpegDecoder.Event", DecoderEventInit, DecoderEventMax);
         has_reported_init_ = true;
     }
 
-    void H264Decoder::report_error() {
+    void AvDecoder::report_error() {
         if (has_reported_error_)
             return;
-        RTC_HISTOGRAM_ENUMERATION("WebRTC.Video.H264DecoderImpl.Event", H264DecoderEventError, H264DecoderEventMax);
+        RTC_HISTOGRAM_ENUMERATION("WebRTC.Video.FFmpegDecoder.Event", DecoderEventError, DecoderEventMax);
         has_reported_error_ = true;
     }
 
-    int H264Decoder::av_get_buffer2(AVCodecContext* context, AVFrame* av_frame, int flags) {
-        auto* decoder = static_cast<H264Decoder*>(context->opaque);
+    int AvDecoder::av_get_buffer2(AVCodecContext* context, AVFrame* av_frame, int flags) {
+        auto* decoder = static_cast<AvDecoder*>(context->opaque);
         RTC_DCHECK(decoder);
         RTC_DCHECK(context->codec->capabilities | AV_CODEC_CAP_DR1);
 
@@ -249,16 +253,16 @@ namespace openh264 {
         return 0;
     }
 
-    void H264Decoder::av_free_buffer2(void* opaque, bytes::byte*) {
+    void AvDecoder::av_free_buffer2(void* opaque, bytes::byte*) {
         const auto* video_frame = static_cast<webrtc::VideoFrame*>(opaque);
         delete video_frame;
     }
 
-    bool H264Decoder::is_initialized() const {
+    bool AvDecoder::is_initialized() const {
         return av_context_ != nullptr;
     }
 
-    int32_t H264Decoder::Decode(const webrtc::EncodedImage& input_image, bool missing_frames, int64_t render_time_ms) {
+    int32_t AvDecoder::Decode(const webrtc::EncodedImage& input_image, bool missing_frames, int64_t render_time_ms) {
         if (!is_initialized()) {
             report_error();
             return WEBRTC_VIDEO_CODEC_UNINITIALIZED;
@@ -276,7 +280,7 @@ namespace openh264 {
             return WEBRTC_VIDEO_CODEC_ERR_PARAMETER;
         }
 
-        ScopedAVPacket packet = make_scoped_av_packet();
+        const std::unique_ptr<AVPacket, AVPacketDeleter> packet(av_packet_alloc());
         if (!packet) {
             report_error();
             return WEBRTC_VIDEO_CODEC_ERROR;
@@ -300,8 +304,8 @@ namespace openh264 {
             report_error();
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
-        h264_bitstream_parser_.ParseBitstream(input_image);
-        const std::optional<int> qp = h264_bitstream_parser_.GetLastSliceQp();
+        bitstream_parser_->ParseBitstream(input_image);
+        const std::optional<int> qp = bitstream_parser_->GetLastSliceQp();
 
         const auto* input_frame = static_cast<webrtc::VideoFrame*>(av_buffer_get_opaque(av_frame_->buf[0]));
         RTC_DCHECK(input_frame);
@@ -473,7 +477,7 @@ namespace openh264 {
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
 
-        const webrtc::ColorSpace& color_space = input_image.ColorSpace() ? *input_image.ColorSpace() : extract_h264_color_space(av_context_.get());
+        const webrtc::ColorSpace& color_space = input_image.ColorSpace() ? *input_image.ColorSpace() : extract_color_space(av_context_.get());
 
         auto decoded_frame = webrtc::VideoFrame::Builder()
                                  .set_video_frame_buffer(cropped_buffer)
@@ -486,5 +490,5 @@ namespace openh264 {
         input_frame = nullptr;
         return WEBRTC_VIDEO_CODEC_OK;
     }
-} // openh264
+} // ffmpeg
 #endif

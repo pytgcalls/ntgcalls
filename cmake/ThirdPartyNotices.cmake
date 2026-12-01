@@ -96,6 +96,9 @@ add_notice(NAME "nv-codec-headers" VERSION 13.1.15.0 LICENSE "MIT"
     UPSTREAM https://github.com/FFmpeg/nv-codec-headers BUILD https://github.com/pytgcalls/ffmpeg
     PLATFORMS "Linux, Windows" COMMENT
     URL https://raw.githubusercontent.com/FFmpeg/nv-codec-headers/n{version}/include/ffnvcodec/dynlink_loader.h)
+add_notice(NAME "AMF" VERSION 1.5.3 LICENSE "MIT"
+    UPSTREAM https://github.com/GPUOpen-LibrariesAndSDKs/AMF BUILD https://github.com/pytgcalls/ffmpeg
+    PLATFORMS "Linux, Windows" URL https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/AMF/v{version}/LICENSE.txt)
 add_notice(NAME "libva" VERSION 2.24.1 LICENSE "MIT"
     UPSTREAM https://github.com/intel/libva BUILD https://github.com/pytgcalls/ffmpeg
     PLATFORMS "Linux" URL https://raw.githubusercontent.com/intel/libva/{version}/COPYING)

@@ -1,0 +1,82 @@
+//
+// Created by Lauren on 01/12/26.
+//
+
+#pragma once
+
+#ifndef IS_ANDROID
+#include <map>
+#include <api/video/video_frame.h>
+#include <api/video_codecs/bitstream_parser.h>
+#include <api/video_codecs/video_encoder.h>
+#include <wrtc/video_factory/ffmpeg/av_buffer_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
+
+namespace ffmpeg {
+
+    class HardwareEncoder final: public webrtc::VideoEncoder {
+        static constexpr int kLowQpThreshold = 24;
+        static constexpr int kHighQpThreshold = 37;
+        static constexpr int kKeyFrameInterval = 3000;
+        static constexpr int kHardwarePoolSize = 8;
+        static constexpr int kProbeWidth = 1280;
+        static constexpr int kProbeHeight = 720;
+        static constexpr int kProbeFramerate = 30;
+        static constexpr int64_t kProbeBitrate = 1000000;
+
+        const AVCodec* codec_;
+        webrtc::VideoCodecType codec_type_;
+        std::unique_ptr<webrtc::BitstreamParser> bitstream_parser_;
+        std::unique_ptr<AVCodecContext, AVCodecContextDeleter> context_;
+        std::unique_ptr<AVBufferRef, AVBufferDeleter> device_;
+        std::unique_ptr<AVFrame, AVFrameDeleter> frame_;
+        std::unique_ptr<AVPacket, AVPacketDeleter> packet_;
+        std::map<int64_t, webrtc::VideoFrame> pending_frames_;
+        webrtc::EncodedImageCallback* callback_ = nullptr;
+        webrtc::EncodedImage encoded_image_;
+        int framerate_ = 0;
+        int64_t bitrate_ = 0;
+        int64_t next_pts_ = 0;
+
+        int32_t open(int width, int height);
+
+        bool fill_frame(const webrtc::VideoFrame& frame);
+
+        int32_t send_frame(const webrtc::VideoFrame& frame, bool key_frame);
+
+        int32_t receive_packets();
+
+        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
+
+        static bool attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
+
+        static AVPixelFormat software_format(const AVCodec* codec);
+
+        static void set_low_latency_options(AVCodecContext* context);
+
+        static bool probe(const AVCodec* codec);
+
+    public:
+        HardwareEncoder(const AVCodec* codec, webrtc::VideoCodecType codec_type);
+
+        ~HardwareEncoder() override;
+
+        static const AVCodec* find(AVCodecID codec_id);
+
+        int32_t InitEncode(const webrtc::VideoCodec* codec_settings, const Settings& settings) override;
+
+        int32_t RegisterEncodeCompleteCallback(webrtc::EncodedImageCallback* callback) override;
+
+        int32_t Release() override;
+
+        int32_t Encode(const webrtc::VideoFrame& frame, const std::vector<webrtc::VideoFrameType>* frame_types) override;
+
+        void SetRates(const RateControlParameters& parameters) override;
+
+        [[nodiscard]] EncoderInfo GetEncoderInfo() const override;
+    };
+
+} // ffmpeg
+#endif

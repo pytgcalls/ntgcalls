@@ -11,9 +11,9 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 }
 
-namespace openh264 {
+namespace ffmpeg {
 
-    webrtc::ColorSpace extract_h264_color_space(const AVCodecContext* codec);
+    webrtc::ColorSpace extract_color_space(const AVCodecContext* codec);
 
-} // openh264
+} // ffmpeg
 #endif

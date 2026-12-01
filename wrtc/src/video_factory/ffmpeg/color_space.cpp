@@ -3,10 +3,10 @@
 //
 
 #ifndef IS_ANDROID
-#include <wrtc/video_factory/software/openh264/h264_color_space.hpp>
+#include <wrtc/video_factory/ffmpeg/color_space.hpp>
 
-namespace openh264 {
-    webrtc::ColorSpace extract_h264_color_space(const AVCodecContext* codec) {
+namespace ffmpeg {
+    webrtc::ColorSpace extract_color_space(const AVCodecContext* codec) {
         auto primaries = webrtc::ColorSpace::PrimaryID::kUnspecified;
         switch (codec->color_primaries) {
         case AVCOL_PRI_BT709:
@@ -161,6 +161,6 @@ namespace openh264 {
         }
         return {primaries, transfer, matrix, range};
     }
-} // openh264
+} // ffmpeg
 
 #endif

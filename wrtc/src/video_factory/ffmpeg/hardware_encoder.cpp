@@ -1,0 +1,330 @@
+//
+// Created by Lauren on 01/12/26.
+//
+
+#ifndef IS_ANDROID
+#include <array>
+#include <mutex>
+#include <libyuv/convert.h>
+#include <libyuv/convert_from.h>
+#include <modules/video_coding/include/video_codec_interface.h>
+#include <modules/video_coding/include/video_error_codes.h>
+#include <rtc_base/logging.h>
+#include <wrtc/video_factory/ffmpeg/codec_type.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
+
+extern "C" {
+#include <libavutil/hwcontext.h>
+#include <libavutil/opt.h>
+}
+
+constexpr std::array<std::pair<const char*, const char*>, 16> kLowLatencyOptions = {{
+    {"preset", "p1"},
+    {"tune", "ull"},
+    {"zerolatency", "1"},
+    {"delay", "0"},
+    {"forced-idr", "1"},
+    {"rc", "cbr"},
+    {"usage", "ultralowlatency"},
+    {"quality", "speed"},
+    {"header_insertion_mode", "idr"},
+    {"forced_idr", "1"},
+    {"rc_mode", "CBR"},
+    {"async_depth", "1"},
+    {"realtime", "1"},
+    {"allow_sw", "0"},
+    {"prio_speed", "1"},
+    {"low_power", "0"},
+}};
+
+namespace ffmpeg {
+    HardwareEncoder::HardwareEncoder(const AVCodec* codec, const webrtc::VideoCodecType codec_type): codec_(codec), codec_type_(codec_type), bitstream_parser_(create_bitstream_parser(codec_type)) {}
+
+    HardwareEncoder::~HardwareEncoder() {
+        Release();
+    }
+
+    const AVCodec* HardwareEncoder::find(const AVCodecID codec_id) {
+        static std::mutex mutex;
+        static std::map<AVCodecID, const AVCodec*> found;
+        const std::lock_guard lock(mutex);
+        if (const auto it = found.find(codec_id); it != found.end()) {
+            return it->second;
+        }
+        const AVCodec* result = nullptr;
+        void* iterator = nullptr;
+        while (const AVCodec* codec = av_codec_iterate(&iterator)) {
+            if (codec->id != codec_id || !av_codec_is_encoder(codec) || !(codec->capabilities & AV_CODEC_CAP_HARDWARE)) {
+                continue;
+            }
+            if (probe(codec)) {
+                result = codec;
+                break;
+            }
+        }
+        RTC_LOG(LS_INFO) << "Hardware encoder for " << avcodec_get_name(codec_id) << ": " << (result ? result->name : "none");
+        found[codec_id] = result;
+        return result;
+    }
+
+    bool HardwareEncoder::probe(const AVCodec* codec) {
+        const std::unique_ptr<AVCodecContext, AVCodecContextDeleter> context(avcodec_alloc_context3(codec));
+        std::unique_ptr<AVBufferRef, AVBufferDeleter> device;
+        return context && open_context(context.get(), codec, kProbeWidth, kProbeHeight, kProbeFramerate, kProbeBitrate, device);
+    }
+
+    AVPixelFormat HardwareEncoder::software_format(const AVCodec* codec) {
+        const AVPixelFormat* formats = nullptr;
+        int count = 0;
+        if (avcodec_get_supported_config(nullptr, codec, AV_CODEC_CONFIG_PIX_FORMAT, 0, reinterpret_cast<const void**>(&formats), &count) < 0 || !formats) {
+            return AV_PIX_FMT_NONE;
+        }
+        for (int i = 0; i < count; i++) {
+            if (formats[i] == AV_PIX_FMT_NV12 || formats[i] == AV_PIX_FMT_YUV420P) {
+                return formats[i];
+            }
+        }
+        return AV_PIX_FMT_NONE;
+    }
+
+    bool HardwareEncoder::attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
+        for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
+            if (!(config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX)) {
+                continue;
+            }
+            AVBufferRef* device_ref = nullptr;
+            if (av_hwdevice_ctx_create(&device_ref, config->device_type, nullptr, nullptr, 0) < 0) {
+                continue;
+            }
+            device.reset(device_ref);
+            std::unique_ptr<AVBufferRef, AVBufferDeleter> frames(av_hwframe_ctx_alloc(device.get()));
+            if (!frames) {
+                return false;
+            }
+            auto* frames_context = reinterpret_cast<AVHWFramesContext*>(frames->data);
+            frames_context->format = config->pix_fmt;
+            frames_context->sw_format = AV_PIX_FMT_NV12;
+            frames_context->width = context->width;
+            frames_context->height = context->height;
+            frames_context->initial_pool_size = kHardwarePoolSize;
+            if (av_hwframe_ctx_init(frames.get()) < 0) {
+                device.reset();
+                continue;
+            }
+            context->pix_fmt = config->pix_fmt;
+            context->hw_frames_ctx = av_buffer_ref(frames.get());
+            return context->hw_frames_ctx != nullptr;
+        }
+        return false;
+    }
+
+    void HardwareEncoder::set_low_latency_options(AVCodecContext* context) {
+        for (const auto& [key, value] : kLowLatencyOptions) {
+            av_opt_set(context->priv_data, key, value, 0);
+        }
+    }
+
+    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
+        context->width = width;
+        context->height = height;
+        context->time_base = {1, framerate};
+        context->framerate = {framerate, 1};
+        context->gop_size = kKeyFrameInterval;
+        context->max_b_frames = 0;
+        context->bit_rate = bitrate;
+        context->rc_max_rate = bitrate;
+        context->rc_buffer_size = static_cast<int>(bitrate);
+        if (const AVPixelFormat format = software_format(codec); format != AV_PIX_FMT_NONE) {
+            context->pix_fmt = format;
+        } else if (!attach_hardware_frames(context, codec, device)) {
+            return false;
+        }
+        set_low_latency_options(context);
+        return avcodec_open2(context, codec, nullptr) >= 0;
+    }
+
+    int32_t HardwareEncoder::open(const int width, const int height) {
+        context_.reset(avcodec_alloc_context3(codec_));
+        if (!context_ || !open_context(context_.get(), codec_, width, height, framerate_, bitrate_, device_)) {
+            RTC_LOG(LS_ERROR) << "Unable to open " << codec_->name << " at " << width << "x" << height;
+            context_.reset();
+            device_.reset();
+            return WEBRTC_VIDEO_CODEC_ERROR;
+        }
+        frame_.reset(av_frame_alloc());
+        packet_.reset(av_packet_alloc());
+        if (!frame_ || !packet_) {
+            return WEBRTC_VIDEO_CODEC_MEMORY;
+        }
+        frame_->format = context_->hw_frames_ctx ? AV_PIX_FMT_NV12 : context_->pix_fmt;
+        frame_->width = width;
+        frame_->height = height;
+        if (av_frame_get_buffer(frame_.get(), 0) < 0) {
+            return WEBRTC_VIDEO_CODEC_MEMORY;
+        }
+        return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    int32_t HardwareEncoder::InitEncode(const webrtc::VideoCodec* codec_settings, const Settings&) {
+        if (!codec_ || !codec_settings || codec_settings->codecType != codec_type_ || codec_settings->width < 1 || codec_settings->height < 1 || codec_settings->maxFramerate == 0) {
+            return WEBRTC_VIDEO_CODEC_ERR_PARAMETER;
+        }
+        Release();
+        framerate_ = static_cast<int>(codec_settings->maxFramerate);
+        bitrate_ = static_cast<int64_t>(codec_settings->startBitrate) * 1000;
+        return open(codec_settings->width, codec_settings->height);
+    }
+
+    int32_t HardwareEncoder::RegisterEncodeCompleteCallback(webrtc::EncodedImageCallback* callback) {
+        callback_ = callback;
+        return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    int32_t HardwareEncoder::Release() {
+        context_.reset();
+        device_.reset();
+        frame_.reset();
+        packet_.reset();
+        pending_frames_.clear();
+        return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    bool HardwareEncoder::fill_frame(const webrtc::VideoFrame& frame) {
+        const webrtc::scoped_refptr<webrtc::I420BufferInterface> buffer = frame.video_frame_buffer()->ToI420();
+        if (!buffer || av_frame_make_writable(frame_.get()) < 0) {
+            return false;
+        }
+        if (frame_->format == AV_PIX_FMT_NV12) {
+            return libyuv::I420ToNV12(
+                buffer->DataY(), buffer->StrideY(),
+                buffer->DataU(), buffer->StrideU(),
+                buffer->DataV(), buffer->StrideV(),
+                frame_->data[0], frame_->linesize[0],
+                frame_->data[1], frame_->linesize[1],
+                buffer->width(), buffer->height()
+            ) == 0;
+        }
+        return libyuv::I420Copy(
+            buffer->DataY(), buffer->StrideY(),
+            buffer->DataU(), buffer->StrideU(),
+            buffer->DataV(), buffer->StrideV(),
+            frame_->data[0], frame_->linesize[0],
+            frame_->data[1], frame_->linesize[1],
+            frame_->data[2], frame_->linesize[2],
+            buffer->width(), buffer->height()
+        ) == 0;
+    }
+
+    int32_t HardwareEncoder::send_frame(const webrtc::VideoFrame& frame, const bool key_frame) {
+        if (!fill_frame(frame)) {
+            return WEBRTC_VIDEO_CODEC_ERROR;
+        }
+        const int64_t pts = next_pts_++;
+        frame_->pts = pts;
+        frame_->pict_type = key_frame ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
+        if (key_frame) {
+            frame_->flags |= AV_FRAME_FLAG_KEY;
+        } else {
+            frame_->flags &= ~AV_FRAME_FLAG_KEY;
+        }
+        AVFrame* input = frame_.get();
+        const std::unique_ptr<AVFrame, AVFrameDeleter> hardware_frame(context_->hw_frames_ctx ? av_frame_alloc() : nullptr);
+        if (hardware_frame) {
+            if (av_hwframe_get_buffer(context_->hw_frames_ctx, hardware_frame.get(), 0) < 0 || av_hwframe_transfer_data(hardware_frame.get(), frame_.get(), 0) < 0 || av_frame_copy_props(hardware_frame.get(), frame_.get()) < 0) {
+                return WEBRTC_VIDEO_CODEC_ERROR;
+            }
+            input = hardware_frame.get();
+        }
+        pending_frames_.emplace(pts, frame);
+        if (avcodec_send_frame(context_.get(), input) < 0) {
+            pending_frames_.erase(pts);
+            return WEBRTC_VIDEO_CODEC_ERROR;
+        }
+        return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    int32_t HardwareEncoder::receive_packets() {
+        while (true) {
+            const int result = avcodec_receive_packet(context_.get(), packet_.get());
+            if (result == AVERROR(EAGAIN) || result == AVERROR_EOF) {
+                return WEBRTC_VIDEO_CODEC_OK;
+            }
+            if (result < 0) {
+                return WEBRTC_VIDEO_CODEC_ERROR;
+            }
+            const auto pending = pending_frames_.find(packet_->pts);
+            if (pending == pending_frames_.end()) {
+                av_packet_unref(packet_.get());
+                continue;
+            }
+            const webrtc::VideoFrame source = pending->second;
+            pending_frames_.erase(pending_frames_.begin(), std::next(pending));
+            encoded_image_.SetEncodedData(webrtc::EncodedImageBuffer::Create(packet_->data, packet_->size));
+            encoded_image_._encodedWidth = context_->width;
+            encoded_image_._encodedHeight = context_->height;
+            encoded_image_.SetRtpTimestamp(source.rtp_timestamp());
+            encoded_image_.capture_time_ms_ = source.render_time_ms();
+            encoded_image_.rotation_ = source.rotation();
+            encoded_image_.SetColorSpace(source.color_space());
+            encoded_image_._frameType = packet_->flags & AV_PKT_FLAG_KEY ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta;
+            bitstream_parser_->ParseBitstream(std::span<const uint8_t>(packet_->data, packet_->size));
+            encoded_image_.qp_ = bitstream_parser_->GetLastSliceQp().value_or(-1);
+            av_packet_unref(packet_.get());
+            webrtc::CodecSpecificInfo codec_specific;
+            codec_specific.codecType = codec_type_;
+            callback_->OnEncodedImage(encoded_image_, &codec_specific);
+        }
+    }
+
+    int32_t HardwareEncoder::Encode(const webrtc::VideoFrame& frame, const std::vector<webrtc::VideoFrameType>* frame_types) {
+        if (!context_) {
+            return WEBRTC_VIDEO_CODEC_UNINITIALIZED;
+        }
+        if (!callback_) {
+            return WEBRTC_VIDEO_CODEC_UNINITIALIZED;
+        }
+        if (bitrate_ == 0) {
+            return WEBRTC_VIDEO_CODEC_OK;
+        }
+        bool key_frame = false;
+        if (frame_types) {
+            key_frame = std::ranges::find(*frame_types, webrtc::VideoFrameType::kVideoFrameKey) != frame_types->end();
+        }
+        if (frame.width() != context_->width || frame.height() != context_->height) {
+            if (const int32_t result = open(frame.width(), frame.height()); result != WEBRTC_VIDEO_CODEC_OK) {
+                return result;
+            }
+            key_frame = true;
+        }
+        if (const int32_t result = send_frame(frame, key_frame); result != WEBRTC_VIDEO_CODEC_OK) {
+            return result;
+        }
+        return receive_packets();
+    }
+
+    void HardwareEncoder::SetRates(const RateControlParameters& parameters) {
+        bitrate_ = parameters.bitrate.get_sum_bps();
+        if (parameters.framerate_fps > 0) {
+            framerate_ = static_cast<int>(parameters.framerate_fps + 0.5);
+        }
+        if (!context_ || bitrate_ == 0) {
+            return;
+        }
+        context_->bit_rate = bitrate_;
+        context_->rc_max_rate = bitrate_;
+        context_->rc_buffer_size = static_cast<int>(bitrate_);
+    }
+
+    webrtc::VideoEncoder::EncoderInfo HardwareEncoder::GetEncoderInfo() const {
+        EncoderInfo info;
+        info.supports_native_handle = false;
+        info.implementation_name = std::string("FFmpeg ") + (codec_ ? codec_->name : "none");
+        info.scaling_settings = ScalingSettings(kLowQpThreshold, kHighQpThreshold);
+        info.is_hardware_accelerated = true;
+        info.supports_simulcast = false;
+        info.requested_resolution_alignment = 2;
+        info.preferred_pixel_formats = {webrtc::VideoFrameBuffer::Type::kI420};
+        return info;
+    }
+} // ffmpeg
+#endif

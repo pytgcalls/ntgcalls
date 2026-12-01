@@ -5,51 +5,26 @@
 #pragma once
 
 #ifndef IS_ANDROID
+#include <api/video_codecs/bitstream_parser.h>
 #include <api/video_codecs/video_decoder.h>
-#include <common_video/h264/h264_bitstream_parser.h>
 #include <common_video/include/video_frame_buffer_pool.h>
 #include <wrtc/utils/binary.hpp>
+#include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
 
-extern "C" {
-#include <libavcodec/avcodec.h>
-}
+namespace ffmpeg {
 
-struct AVCodecContextDeleter {
-    void operator()(AVCodecContext* ptr) const {
-        avcodec_free_context(&ptr);
-    }
-};
-
-struct AVFrameDeleter {
-    void operator()(AVFrame* ptr) const {
-        av_frame_free(&ptr);
-    }
-};
-
-struct ScopedPtrAVFreePacket {
-    void operator()(AVPacket* packet) const {
-        av_packet_free(&packet);
-    }
-};
-
-typedef std::unique_ptr<AVPacket, ScopedPtrAVFreePacket> ScopedAVPacket;
-
-inline ScopedAVPacket make_scoped_av_packet() {
-    ScopedAVPacket packet(av_packet_alloc());
-    return packet;
-}
-
-namespace openh264 {
-
-    class H264Decoder final: public webrtc::VideoDecoder {
-        enum H264DecoderImplEvent {
-            H264DecoderEventInit = 0,
-            H264DecoderEventError = 1,
-            H264DecoderEventMax = 16,
+    class AvDecoder final: public webrtc::VideoDecoder {
+        enum DecoderEvent {
+            DecoderEventInit = 0,
+            DecoderEventError = 1,
+            DecoderEventMax = 16,
         };
 
+        webrtc::VideoCodecType codec_type_;
         std::unique_ptr<AVCodecContext, AVCodecContextDeleter> av_context_;
-        webrtc::H264BitstreamParser h264_bitstream_parser_;
+        std::unique_ptr<webrtc::BitstreamParser> bitstream_parser_;
         std::unique_ptr<AVFrame, AVFrameDeleter> av_frame_;
         webrtc::VideoFrameBufferPool ffmpeg_buffer_pool_;
         webrtc::DecodedImageCallback* decoded_image_callback_;
@@ -67,9 +42,9 @@ namespace openh264 {
         bool is_initialized() const;
 
     public:
-        H264Decoder();
+        explicit AvDecoder(webrtc::VideoCodecType codec_type);
 
-        ~H264Decoder() override;
+        ~AvDecoder() override;
 
         bool Configure(const Settings& settings) override;
 
@@ -80,5 +55,5 @@ namespace openh264 {
         int32_t Release() override;
     };
 
-} // openh264
+} // ffmpeg
 #endif
