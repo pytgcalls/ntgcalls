@@ -6,6 +6,8 @@
 
 #ifndef IS_ANDROID
 #include <map>
+#include <span>
+#include <api/video/encoded_image.h>
 #include <api/video/video_frame.h>
 #include <api/video_codecs/bitstream_parser.h>
 #include <api/video_codecs/video_encoder.h>
@@ -25,6 +27,8 @@ namespace ffmpeg {
         static constexpr int kProbeHeight = 720;
         static constexpr int kProbeFramerate = 30;
         static constexpr int64_t kProbeBitrate = 1000000;
+        static constexpr uint8_t kH265FillerType = 38;
+        static constexpr int kResolutionAlignment = 8;
 
         const AVCodec* codec_;
         webrtc::VideoCodecType codec_type_;
@@ -44,9 +48,15 @@ namespace ffmpeg {
 
         bool fill_frame(const webrtc::VideoFrame& frame);
 
+        static int aligned(int size);
+
         int32_t send_frame(const webrtc::VideoFrame& frame, bool key_frame);
 
         int32_t receive_packets();
+
+        [[nodiscard]] bool is_filler(uint8_t header) const;
+
+        [[nodiscard]] webrtc::scoped_refptr<webrtc::EncodedImageBuffer> without_filler(std::span<const uint8_t> data) const;
 
         static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
 
@@ -55,6 +65,8 @@ namespace ffmpeg {
         static AVPixelFormat software_format(const AVCodec* codec);
 
         static void set_low_latency_options(AVCodecContext* context);
+
+        static void set_profile(AVCodecContext* context);
 
         static bool probe(const AVCodec* codec);
 

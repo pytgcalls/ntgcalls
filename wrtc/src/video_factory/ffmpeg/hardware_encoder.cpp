@@ -5,6 +5,8 @@
 #ifndef IS_ANDROID
 #include <array>
 #include <mutex>
+#include <common_video/h264/h264_common.h>
+#include <common_video/h265/h265_common.h>
 #include <libyuv/convert.h>
 #include <libyuv/convert_from.h>
 #include <modules/video_coding/include/video_codec_interface.h>
@@ -124,6 +126,16 @@ namespace ffmpeg {
         }
     }
 
+    void HardwareEncoder::set_profile(AVCodecContext* context) {
+        if (context->codec_id != AV_CODEC_ID_H264) {
+            return;
+        }
+        context->profile = AV_PROFILE_H264_CONSTRAINED_BASELINE;
+        if (av_opt_set(context->priv_data, "profile", "constrained_baseline", 0) < 0) {
+            av_opt_set(context->priv_data, "profile", "baseline", 0);
+        }
+    }
+
     bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
         context->width = width;
         context->height = height;
@@ -140,6 +152,7 @@ namespace ffmpeg {
             return false;
         }
         set_low_latency_options(context);
+        set_profile(context);
         return avcodec_open2(context, codec, nullptr) >= 0;
     }
 
@@ -172,7 +185,7 @@ namespace ffmpeg {
         Release();
         framerate_ = static_cast<int>(codec_settings->maxFramerate);
         bitrate_ = static_cast<int64_t>(codec_settings->startBitrate) * 1000;
-        return open(codec_settings->width, codec_settings->height);
+        return open(aligned(codec_settings->width), aligned(codec_settings->height));
     }
 
     int32_t HardwareEncoder::RegisterEncodeCompleteCallback(webrtc::EncodedImageCallback* callback) {
@@ -189,29 +202,38 @@ namespace ffmpeg {
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
+    int HardwareEncoder::aligned(const int size) {
+        return size / kResolutionAlignment * kResolutionAlignment;
+    }
+
     bool HardwareEncoder::fill_frame(const webrtc::VideoFrame& frame) {
         const webrtc::scoped_refptr<webrtc::I420BufferInterface> buffer = frame.video_frame_buffer()->ToI420();
         if (!buffer || av_frame_make_writable(frame_.get()) < 0) {
             return false;
         }
+        const int x = (buffer->width() - frame_->width) / 4 * 2;
+        const int y = (buffer->height() - frame_->height) / 4 * 2;
+        const uint8_t* source_y = buffer->DataY() + y * buffer->StrideY() + x;
+        const uint8_t* source_u = buffer->DataU() + y / 2 * buffer->StrideU() + x / 2;
+        const uint8_t* source_v = buffer->DataV() + y / 2 * buffer->StrideV() + x / 2;
         if (frame_->format == AV_PIX_FMT_NV12) {
             return libyuv::I420ToNV12(
-                buffer->DataY(), buffer->StrideY(),
-                buffer->DataU(), buffer->StrideU(),
-                buffer->DataV(), buffer->StrideV(),
+                source_y, buffer->StrideY(),
+                source_u, buffer->StrideU(),
+                source_v, buffer->StrideV(),
                 frame_->data[0], frame_->linesize[0],
                 frame_->data[1], frame_->linesize[1],
-                buffer->width(), buffer->height()
+                frame_->width, frame_->height
             ) == 0;
         }
         return libyuv::I420Copy(
-            buffer->DataY(), buffer->StrideY(),
-            buffer->DataU(), buffer->StrideU(),
-            buffer->DataV(), buffer->StrideV(),
+            source_y, buffer->StrideY(),
+            source_u, buffer->StrideU(),
+            source_v, buffer->StrideV(),
             frame_->data[0], frame_->linesize[0],
             frame_->data[1], frame_->linesize[1],
             frame_->data[2], frame_->linesize[2],
-            buffer->width(), buffer->height()
+            frame_->width, frame_->height
         ) == 0;
     }
 
@@ -243,6 +265,27 @@ namespace ffmpeg {
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
+    bool HardwareEncoder::is_filler(const uint8_t header) const {
+        if (codec_type_ == webrtc::kVideoCodecH265) {
+            return static_cast<uint8_t>(webrtc::H265::ParseNaluType(header)) == kH265FillerType;
+        }
+        return webrtc::H264::ParseNaluType(header) == webrtc::H264::NaluType::kFiller;
+    }
+
+    webrtc::scoped_refptr<webrtc::EncodedImageBuffer> HardwareEncoder::without_filler(const std::span<const uint8_t> data) const {
+        std::vector<uint8_t> output;
+        output.reserve(data.size());
+        for (const auto& nalu : webrtc::H264::FindNaluIndices(data)) {
+            if (nalu.payload_size == 0 || is_filler(data[nalu.payload_start_offset])) {
+                continue;
+            }
+            const auto begin = data.begin() + static_cast<std::ptrdiff_t>(nalu.start_offset);
+            const auto end = data.begin() + static_cast<std::ptrdiff_t>(nalu.payload_start_offset + nalu.payload_size);
+            output.insert(output.end(), begin, end);
+        }
+        return webrtc::EncodedImageBuffer::Create(output.data(), output.size());
+    }
+
     int32_t HardwareEncoder::receive_packets() {
         while (true) {
             const int result = avcodec_receive_packet(context_.get(), packet_.get());
@@ -259,7 +302,7 @@ namespace ffmpeg {
             }
             const webrtc::VideoFrame source = pending->second;
             pending_frames_.erase(pending_frames_.begin(), std::next(pending));
-            encoded_image_.SetEncodedData(webrtc::EncodedImageBuffer::Create(packet_->data, packet_->size));
+            encoded_image_.SetEncodedData(without_filler(std::span<const uint8_t>(packet_->data, packet_->size)));
             encoded_image_._encodedWidth = context_->width;
             encoded_image_._encodedHeight = context_->height;
             encoded_image_.SetRtpTimestamp(source.rtp_timestamp());
@@ -267,11 +310,17 @@ namespace ffmpeg {
             encoded_image_.rotation_ = source.rotation();
             encoded_image_.SetColorSpace(source.color_space());
             encoded_image_._frameType = packet_->flags & AV_PKT_FLAG_KEY ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta;
-            bitstream_parser_->ParseBitstream(std::span<const uint8_t>(packet_->data, packet_->size));
+            bitstream_parser_->ParseBitstream(encoded_image_);
             encoded_image_.qp_ = bitstream_parser_->GetLastSliceQp().value_or(-1);
             av_packet_unref(packet_.get());
             webrtc::CodecSpecificInfo codec_specific;
             codec_specific.codecType = codec_type_;
+            if (codec_type_ == webrtc::kVideoCodecH264) {
+                codec_specific.codecSpecific.H264.packetization_mode = webrtc::H264PacketizationMode::NonInterleaved;
+                codec_specific.codecSpecific.H264.temporal_idx = webrtc::kNoTemporalIdx;
+                codec_specific.codecSpecific.H264.idr_frame = encoded_image_._frameType == webrtc::VideoFrameType::kVideoFrameKey;
+                codec_specific.codecSpecific.H264.base_layer_sync = false;
+            }
             callback_->OnEncodedImage(encoded_image_, &codec_specific);
         }
     }
@@ -290,8 +339,8 @@ namespace ffmpeg {
         if (frame_types) {
             key_frame = std::ranges::find(*frame_types, webrtc::VideoFrameType::kVideoFrameKey) != frame_types->end();
         }
-        if (frame.width() != context_->width || frame.height() != context_->height) {
-            if (const int32_t result = open(frame.width(), frame.height()); result != WEBRTC_VIDEO_CODEC_OK) {
+        if (aligned(frame.width()) != context_->width || aligned(frame.height()) != context_->height) {
+            if (const int32_t result = open(aligned(frame.width()), aligned(frame.height())); result != WEBRTC_VIDEO_CODEC_OK) {
                 return result;
             }
             key_frame = true;
@@ -322,7 +371,8 @@ namespace ffmpeg {
         info.scaling_settings = ScalingSettings(kLowQpThreshold, kHighQpThreshold);
         info.is_hardware_accelerated = true;
         info.supports_simulcast = false;
-        info.requested_resolution_alignment = 2;
+        info.requested_resolution_alignment = kResolutionAlignment;
+        info.apply_alignment_to_all_simulcast_layers = true;
         info.preferred_pixel_formats = {webrtc::VideoFrameBuffer::Type::kI420};
         return info;
     }

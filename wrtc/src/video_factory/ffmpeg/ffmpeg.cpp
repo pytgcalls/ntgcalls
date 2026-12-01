@@ -4,6 +4,7 @@
 
 #ifndef IS_ANDROID
 #include <media/base/media_constants.h>
+#include <modules/video_coding/codecs/h264/include/h264.h>
 #include <wrtc/video_factory/ffmpeg/av_decoder.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/ffmpeg.hpp>
@@ -11,33 +12,37 @@
 
 namespace ffmpeg {
 
-    void add_encoders(std::vector<wrtc::video_factory::VideoEncoderConfig>& encoders) {
+    void add_hardware_encoder(std::vector<wrtc::video_factory::VideoEncoderConfig>& encoders, webrtc::VideoCodecType codec_type, std::vector<webrtc::SdpVideoFormat> formats) {
         encoders.emplace_back(
-            [] {
-                if (!HardwareEncoder::find(codec_id(webrtc::kVideoCodecH265))) {
+            [codec_type, formats = std::move(formats)] {
+                if (!HardwareEncoder::find(codec_id(codec_type))) {
                     return std::vector<webrtc::SdpVideoFormat>{};
                 }
-                return std::vector{webrtc::SdpVideoFormat(webrtc::kH265CodecName)};
+                return formats;
             },
-            [](const auto&) {
-                return std::make_unique<HardwareEncoder>(HardwareEncoder::find(codec_id(webrtc::kVideoCodecH265)), webrtc::kVideoCodecH265);
+            [codec_type](const auto&) {
+                return std::make_unique<HardwareEncoder>(HardwareEncoder::find(codec_id(codec_type)), codec_type);
             }
         );
     }
 
+    void add_encoders(std::vector<wrtc::video_factory::VideoEncoderConfig>& encoders) {
+        add_hardware_encoder(encoders, webrtc::kVideoCodecH265, {webrtc::SdpVideoFormat(webrtc::kH265CodecName)});
+        add_hardware_encoder(encoders, webrtc::kVideoCodecH264, {
+            CreateH264Format(webrtc::H264Profile::kProfileBaseline, webrtc::H264Level::kLevel3_1, "1", true),
+            CreateH264Format(webrtc::H264Profile::kProfileConstrainedBaseline, webrtc::H264Level::kLevel3_1, "1", true),
+        });
+    }
+
     void add_decoders(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders) {
-        decoders.emplace_back(
-            webrtc::kVideoCodecH265,
-            [](const auto&) {
-                return std::make_unique<AvDecoder>(webrtc::kVideoCodecH265);
-            }
-        );
-        decoders.emplace_back(
-            webrtc::kVideoCodecH264,
-            [](const auto&) {
-                return std::make_unique<AvDecoder>(webrtc::kVideoCodecH264);
-            }
-        );
+        for (const auto codec_type : {webrtc::kVideoCodecH265, webrtc::kVideoCodecH264}) {
+            decoders.emplace_back(
+                codec_type,
+                [codec_type](const auto&) {
+                    return std::make_unique<AvDecoder>(codec_type);
+                }
+            );
+        }
     }
 } // ffmpeg
 
