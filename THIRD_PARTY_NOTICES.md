@@ -9,7 +9,7 @@ The prebuilt binaries (Python wheels, npm packages, Android AAR, C shared/static
 | Component | Version | License | Upstream source | Build scripts and configuration | Platforms |
 |---|---|---|---|---|---|
 | WebRTC | 157.8103.4.1 | BSD-3-Clause | <https://webrtc.googlesource.com/src> | <https://github.com/pytgcalls/webrtc-build> | All |
-| Boost | 1.92.1 | BSL-1.0 | <https://github.com/boostorg/boost> | <https://github.com/pytgcalls/boost> | All |
+| Boost | 1.92.2 | BSL-1.0 | <https://github.com/boostorg/boost> | <https://github.com/pytgcalls/boost> | All |
 | LLVM libc++ / libc++abi | - | Apache-2.0 WITH LLVM-exception | <https://github.com/llvm/llvm-project> | - | Linux, macOS, Android |
 | FFmpeg | 9.1.0 | LGPL-2.1-or-later | <https://github.com/FFmpeg/FFmpeg> | <https://github.com/pytgcalls/ffmpeg> | All |
 | Opus | 1.6.1 | BSD-3-Clause | <https://github.com/xiph/opus> | <https://github.com/pytgcalls/ffmpeg> | All |
