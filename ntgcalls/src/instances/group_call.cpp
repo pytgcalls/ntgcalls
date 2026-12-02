@@ -167,8 +167,8 @@ namespace ntgcalls::instances {
                 const webrtc::JsepIceCandidate ice_candidate{std::string(), 0, raw_candidate};
                 conn->add_ice_candidate(wrtc::models::IceCandidate(&ice_candidate));
             }
-            if (is_presentation) {
-                const auto media_config = safe<wrtc::interfaces::GroupConnection>(conn)->get_media_config();
+            if (const auto main = connection(); is_presentation && main) {
+                const auto media_config = safe<wrtc::interfaces::GroupConnection>(main)->get_media_config();
                 payload.media.audio_payload_types = media_config.audio_payload_types;
                 payload.media.audio_rtp_extensions = media_config.audio_rtp_extensions;
             }
