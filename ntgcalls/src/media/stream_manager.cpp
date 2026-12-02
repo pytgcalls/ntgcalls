@@ -137,9 +137,9 @@ namespace ntgcalls::media {
         const auto paused = is_paused();
         return MediaState{
             .muted = muted,
-            .video_paused = paused || muted,
+            .video_paused = paused,
             .video_stopped = !has_device_internal(Capture, Camera),
-            .presentation_paused = paused || muted,
+            .presentation_paused = paused,
             .presentation_stopped = !has_device_internal(Capture, Screen),
         };
     }
