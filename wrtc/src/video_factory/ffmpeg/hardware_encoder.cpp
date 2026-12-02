@@ -15,6 +15,7 @@
 #include <modules/video_coding/svc/create_scalability_structure.h>
 #include <rtc_base/logging.h>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
 
 extern "C" {
@@ -97,7 +98,7 @@ namespace ffmpeg {
                 continue;
             }
             AVBufferRef* device_ref = nullptr;
-            if (av_hwdevice_ctx_create(&device_ref, config->device_type, nullptr, nullptr, 0) < 0) {
+            if (HardwareDevice::create(&device_ref, config->device_type) < 0) {
                 continue;
             }
             device.reset(device_ref);

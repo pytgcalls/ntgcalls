@@ -14,6 +14,7 @@
 #include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/color_space.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 
 extern "C" {
 #include <libavutil/hwcontext.h>
@@ -275,7 +276,7 @@ namespace ffmpeg {
                 continue;
             }
             AVBufferRef* device = nullptr;
-            if (av_hwdevice_ctx_create(&device, config->device_type, nullptr, nullptr, 0) < 0) {
+            if (HardwareDevice::create(&device, config->device_type) < 0) {
                 continue;
             }
             av_context_->hw_device_ctx = device;
