@@ -12,6 +12,7 @@
 namespace wrtc::video_factory {
 
     VideoFactoryConfig::VideoFactoryConfig() {
+        // FFmpeg (Hardware, AV1, H265, H264)
         ffmpeg::add_encoders(encoders);
         ffmpeg::add_decoders(decoders);
 
@@ -25,9 +26,6 @@ namespace wrtc::video_factory {
 
         // OpenH264 (Software, H264)
         openh264::add_encoders(encoders);
-
-        // NVCODEC (Hardware, VP8, VP9, H264)
-        // TODO: @Lauren Add NVCODEC encoder-decoder when available
     }
 
     std::unique_ptr<VideoEncoderFactory> VideoFactoryConfig::create_video_encoder_factory() {

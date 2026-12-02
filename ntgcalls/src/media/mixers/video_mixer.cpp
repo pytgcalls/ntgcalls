@@ -282,6 +282,8 @@ namespace ntgcalls::media::mixers {
             return webrtc::SdpVideoFormat(webrtc::kVp9CodecName);
         case wrtc::models::Codec::AV1:
             return webrtc::SdpVideoFormat(webrtc::kAv1CodecName);
+        case wrtc::models::Codec::H265:
+            return webrtc::SdpVideoFormat(webrtc::kH265CodecName);
         default:
             return webrtc::SdpVideoFormat(webrtc::kH264CodecName, {{"profile-level-id", "42e01f"}, {"packetization-mode", "1"}, {"level-asymmetry-allowed", "1"}});
         }
@@ -295,6 +297,8 @@ namespace ntgcalls::media::mixers {
             return webrtc::kVideoCodecVP9;
         case wrtc::models::Codec::AV1:
             return webrtc::kVideoCodecAV1;
+        case wrtc::models::Codec::H265:
+            return webrtc::kVideoCodecH265;
         default:
             return webrtc::kVideoCodecH264;
         }

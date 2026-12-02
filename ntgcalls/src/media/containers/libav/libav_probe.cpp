@@ -102,7 +102,18 @@ namespace ntgcalls::media::containers {
             .frame_rate = stream->avg_frame_rate.den ? av_q2d(stream->avg_frame_rate) : 0,
             .b_frames = parameters->video_delay > 0,
             .supported = LibAvDemuxer::video_codec(parameters->codec_id).has_value(),
-            .passthrough = LibAvDemuxer::video_codec(parameters->codec_id).has_value() && parameters->video_delay == 0 && (parameters->codec_id != AV_CODEC_ID_H264 || wrtc::video_factory::H264Profile::forwardable(parameters->profile & 0xFF, parameters->field_order == AV_FIELD_PROGRESSIVE || parameters->field_order == AV_FIELD_UNKNOWN)),
+            .passthrough = LibAvDemuxer::video_codec(parameters->codec_id).has_value() && parameters->video_delay == 0 && forwardable(parameters),
         };
+    }
+
+    bool LibAvProbe::forwardable(const AVCodecParameters* parameters) {
+        switch (parameters->codec_id) {
+        case AV_CODEC_ID_H264:
+            return wrtc::video_factory::H264Profile::forwardable(parameters->profile & 0xFF, parameters->field_order == AV_FIELD_PROGRESSIVE || parameters->field_order == AV_FIELD_UNKNOWN);
+        case AV_CODEC_ID_HEVC:
+            return parameters->profile == AV_PROFILE_HEVC_MAIN || parameters->profile == AV_PROFILE_HEVC_MAIN_STILL_PICTURE;
+        default:
+            return true;
+        }
     }
 } // ntgcalls::media::containers

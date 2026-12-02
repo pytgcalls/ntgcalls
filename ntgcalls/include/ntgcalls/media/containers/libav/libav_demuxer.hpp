@@ -84,6 +84,12 @@ namespace ntgcalls::media::containers {
 
         void parse_avcc(const uint8_t* data, size_t size);
 
+        void parse_hvcc(const uint8_t* data, size_t size);
+
+        size_t read_parameter_sets(const uint8_t* data, size_t size, size_t offset, size_t count);
+
+        static void append_annex_b(bytes::binary& output, const uint8_t* data, size_t size);
+
         bytes::binary convert_payload(const uint8_t* data, size_t size, bool keyframe) const;
 
         static webrtc::VideoRotation stream_rotation(const AVStream* stream);

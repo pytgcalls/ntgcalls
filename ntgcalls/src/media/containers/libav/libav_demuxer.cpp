@@ -127,6 +127,8 @@ namespace ntgcalls::media::containers {
         RTC_LOG(LS_INFO) << "Sending the " << avcodec_get_name(parameters->codec_id) << " video without re-encoding it when it matches the call";
         if (codec_ == wrtc::models::Codec::H264 && parameters->extradata_size >= 7 && parameters->extradata[0] == 1) {
             parse_avcc(parameters->extradata, static_cast<size_t>(parameters->extradata_size));
+        } else if (codec_ == wrtc::models::Codec::H265 && parameters->extradata_size >= 23 && parameters->extradata[0] == 1) {
+            parse_hvcc(parameters->extradata, static_cast<size_t>(parameters->extradata_size));
         } else if (codec_ == wrtc::models::Codec::AV1 && parameters->extradata_size > 4) {
             parameter_sets_.assign(parameters->extradata + 4, parameters->extradata + parameters->extradata_size);
         }
@@ -286,28 +288,46 @@ namespace ntgcalls::media::containers {
         size_t offset = 5;
         for (int group = 0; group < 2 && offset < size; group++) {
             const size_t count = group == 0 ? data[offset] & 0x1F : data[offset];
-            ++offset;
-            for (size_t i = 0; i < count && offset + 2 <= size; i++) {
-                constexpr uint8_t kStartCode[] = {0, 0, 0, 1};
-                const size_t length = data[offset] << 8 | data[offset + 1];
-                offset += 2;
-                if (offset + length > size) {
-                    return;
-                }
-                parameter_sets_.insert(parameter_sets_.end(), std::begin(kStartCode), std::end(kStartCode));
-                parameter_sets_.insert(parameter_sets_.end(), data + offset, data + offset + length);
-                offset += length;
-            }
+            offset = read_parameter_sets(data, size, offset + 1, count);
         }
     }
 
+    void LibAvDemuxer::parse_hvcc(const uint8_t* data, const size_t size) {
+        length_prefixed_ = true;
+        nal_length_size_ = (data[21] & 0x03) + 1;
+        const size_t arrays = data[22];
+        size_t offset = 23;
+        for (size_t array = 0; array < arrays && offset + 3 <= size; array++) {
+            const size_t count = data[offset + 1] << 8 | data[offset + 2];
+            offset = read_parameter_sets(data, size, offset + 3, count);
+        }
+    }
+
+    size_t LibAvDemuxer::read_parameter_sets(const uint8_t* data, const size_t size, size_t offset, const size_t count) {
+        for (size_t i = 0; i < count && offset + 2 <= size; i++) {
+            const size_t length = data[offset] << 8 | data[offset + 1];
+            offset += 2;
+            if (offset + length > size) {
+                return size;
+            }
+            append_annex_b(parameter_sets_, data + offset, length);
+            offset += length;
+        }
+        return offset;
+    }
+
+    void LibAvDemuxer::append_annex_b(bytes::binary& output, const uint8_t* data, const size_t size) {
+        constexpr uint8_t kStartCode[] = {0, 0, 0, 1};
+        output.insert(output.end(), std::begin(kStartCode), std::end(kStartCode));
+        output.insert(output.end(), data, data + size);
+    }
+
     bytes::binary LibAvDemuxer::convert_payload(const uint8_t* data, const size_t size, const bool keyframe) const {
-        if (codec_ == wrtc::models::Codec::H264 && length_prefixed_) {
+        if (length_prefixed_) {
             bytes::binary annex_b;
             annex_b.reserve(size + parameter_sets_.size() + 16);
             size_t offset = 0;
             while (offset + nal_length_size_ <= size) {
-                constexpr uint8_t kStartCode[] = {0, 0, 0, 1};
                 size_t length = 0;
                 for (size_t i = 0; i < nal_length_size_; i++) {
                     length = length << 8 | data[offset + i];
@@ -316,11 +336,11 @@ namespace ntgcalls::media::containers {
                 if (offset + length > size) {
                     break;
                 }
-                annex_b.insert(annex_b.end(), std::begin(kStartCode), std::end(kStartCode));
-                annex_b.insert(annex_b.end(), data + offset, data + offset + length);
+                append_annex_b(annex_b, data + offset, length);
                 offset += length;
             }
-            if (keyframe && !Bitstream::has_nal_type(annex_b.data(), annex_b.size(), 7)) {
+            const bool has_sps = codec_ == wrtc::models::Codec::H265 ? Bitstream::has_h265_nal_type(annex_b.data(), annex_b.size(), 33) : Bitstream::has_nal_type(annex_b.data(), annex_b.size(), 7);
+            if (keyframe && !has_sps) {
                 annex_b.insert(annex_b.begin(), parameter_sets_.begin(), parameter_sets_.end());
             }
             return annex_b;
@@ -337,6 +357,8 @@ namespace ntgcalls::media::containers {
         switch (id) {
         case AV_CODEC_ID_H264:
             return wrtc::models::Codec::H264;
+        case AV_CODEC_ID_HEVC:
+            return wrtc::models::Codec::H265;
         case AV_CODEC_ID_VP8:
             return wrtc::models::Codec::VP8;
         case AV_CODEC_ID_VP9:

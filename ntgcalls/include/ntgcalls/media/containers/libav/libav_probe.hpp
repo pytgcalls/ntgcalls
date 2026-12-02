@@ -8,6 +8,7 @@
 #include <ntgcalls/media/probe/media_info.hpp>
 #include <wrtc/models/codec.hpp>
 
+struct AVCodecParameters;
 struct AVStream;
 
 namespace ntgcalls::media::containers {
@@ -16,6 +17,8 @@ namespace ntgcalls::media::containers {
         static AudioInfo audio_info(const AVStream* stream);
 
         static VideoInfo video_info(const AVStream* stream);
+
+        static bool forwardable(const AVCodecParameters* parameters);
 
     public:
         static MediaInfo input(const std::string& path);

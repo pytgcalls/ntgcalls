@@ -90,11 +90,11 @@ namespace ntgcalls::media::containers {
             case BaseMediaDescription::Format::Ogg:
                 return codec == wrtc::models::Codec::Opus;
             case BaseMediaDescription::Format::Matroska:
-                return codec == wrtc::models::Codec::Opus || codec == wrtc::models::Codec::H264 || codec == wrtc::models::Codec::VP8 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
+                return codec == wrtc::models::Codec::Opus || codec == wrtc::models::Codec::H264 || codec == wrtc::models::Codec::H265 || codec == wrtc::models::Codec::VP8 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
             case BaseMediaDescription::Format::Webm:
                 return codec == wrtc::models::Codec::Opus || codec == wrtc::models::Codec::VP8 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
             case BaseMediaDescription::Format::MP4:
-                return codec == wrtc::models::Codec::PCM || codec == wrtc::models::Codec::H264 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
+                return codec == wrtc::models::Codec::PCM || codec == wrtc::models::Codec::H264 || codec == wrtc::models::Codec::H265 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
             case BaseMediaDescription::Format::WAV:
             case BaseMediaDescription::Format::FLAC:
                 return codec == wrtc::models::Codec::PCM;

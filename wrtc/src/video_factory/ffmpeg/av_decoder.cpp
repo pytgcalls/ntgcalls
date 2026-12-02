@@ -394,6 +394,9 @@ namespace ffmpeg {
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
         result = avcodec_receive_frame(av_context_.get(), av_frame_.get());
+        if (result == AVERROR(EAGAIN)) {
+            return WEBRTC_VIDEO_CODEC_OK;
+        }
         if (result < 0) {
             RTC_LOG(LS_ERROR) << "avcodec_receive_frame error: " << result;
             report_error();

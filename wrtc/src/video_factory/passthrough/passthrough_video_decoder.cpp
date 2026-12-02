@@ -16,6 +16,8 @@ namespace wrtc::video_factory {
             codec_ = models::Codec::VP9;
         } else if (codec_name == webrtc::kAv1CodecName) {
             codec_ = models::Codec::AV1;
+        } else if (codec_name == webrtc::kH265CodecName) {
+            codec_ = models::Codec::H265;
         } else {
             codec_ = models::Codec::H264;
         }

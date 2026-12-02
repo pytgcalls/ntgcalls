@@ -6,6 +6,8 @@
 #include <api/video/encoded_image.h>
 #include <common_video/h264/h264_common.h>
 #include <common_video/h264/sps_parser.h>
+#include <common_video/h265/h265_common.h>
+#include <common_video/h265/h265_sps_parser.h>
 #include <media/base/media_constants.h>
 #include <modules/video_coding/codecs/interface/common_constants.h>
 #include <modules/video_coding/include/video_codec_interface.h>
@@ -214,26 +216,52 @@ namespace wrtc::video_factory {
     }
 
     void PassthroughVideoEncoder::detect_reordering(const utils::encoded::EncodedFrame& frame) {
-        if (!reordered_ && frame.frame_data.codec == models::Codec::H264 && (frame.reordered || has_b_slices(frame.payload))) {
+        if (!reordered_ && ((frame.frame_data.codec == models::Codec::H264 && (frame.reordered || has_b_slices(frame.payload))) || (frame.frame_data.codec == models::Codec::H265 && frame.reordered))) {
             reordered_ = true;
         }
     }
 
     void PassthroughVideoEncoder::detect_profile(const utils::encoded::EncodedFrame& frame) {
-        if (!profile_issue_.empty() || frame.frame_data.codec != models::Codec::H264 || !frame.frame_data.keyframe) {
+        if (!profile_issue_.empty() || !frame.frame_data.keyframe) {
             return;
         }
-        for (const auto& index : webrtc::H264::FindNaluIndices(frame.payload)) {
-            if (index.payload_size < 2 || webrtc::H264::ParseNaluType(frame.payload[index.payload_start_offset]) != webrtc::H264::NaluType::kSps) {
+        if (frame.frame_data.codec == models::Codec::H264) {
+            profile_issue_ = h264_profile_issue(frame.payload);
+        } else if (frame.frame_data.codec == models::Codec::H265) {
+            profile_issue_ = h265_profile_issue(frame.payload);
+        }
+    }
+
+    std::string PassthroughVideoEncoder::h264_profile_issue(const bytes::binary& payload) {
+        for (const auto& index : webrtc::H264::FindNaluIndices(payload)) {
+            if (index.payload_size < 2 || webrtc::H264::ParseNaluType(payload[index.payload_start_offset]) != webrtc::H264::NaluType::kSps) {
                 continue;
             }
-            const uint8_t profile_idc = frame.payload[index.payload_start_offset + 1];
-            const auto sps = webrtc::SpsParser::ParseSps(std::span(frame.payload.data() + index.payload_start_offset + 1, index.payload_size - 1));
+            const uint8_t profile_idc = payload[index.payload_start_offset + 1];
+            const auto sps = webrtc::SpsParser::ParseSps(std::span(payload.data() + index.payload_start_offset + 1, index.payload_size - 1));
             if (const bool progressive = !sps || sps->frame_mbs_only_flag; !H264Profile::forwardable(profile_idc, progressive)) {
-                profile_issue_ = progressive ? "the source uses the H264 " + H264Profile::name(profile_idc) + " profile" : "the source is interlaced";
+                return progressive ? "the source uses the H264 " + H264Profile::name(profile_idc) + " profile" : "the source is interlaced";
             }
-            return;
+            return {};
         }
+        return {};
+    }
+
+    std::string PassthroughVideoEncoder::h265_profile_issue(const bytes::binary& payload) {
+        for (const auto& index : webrtc::H265::FindNaluIndices(payload)) {
+            if (index.payload_size <= webrtc::H265::kNaluHeaderSize || webrtc::H265::ParseNaluType(payload[index.payload_start_offset]) != webrtc::H265::NaluType::kSps) {
+                continue;
+            }
+            const auto sps = webrtc::H265SpsParser::ParseSps(std::span(payload.data() + index.payload_start_offset + webrtc::H265::kNaluHeaderSize, index.payload_size - webrtc::H265::kNaluHeaderSize));
+            if (sps && sps->bit_depth_luma_minus8 != 0) {
+                return "the source is " + std::to_string(sps->bit_depth_luma_minus8 + 8) + "-bit H265";
+            }
+            if (sps && sps->chroma_format_idc != 1) {
+                return "the source H265 is not 4:2:0";
+            }
+            return {};
+        }
+        return {};
     }
 
     bool PassthroughVideoEncoder::mismatched(const utils::encoded::EncodedFrame& frame) const {
@@ -368,6 +396,9 @@ namespace wrtc::video_factory {
         if (name == webrtc::kAv1CodecName) {
             return models::Codec::AV1;
         }
+        if (name == webrtc::kH265CodecName) {
+            return models::Codec::H265;
+        }
         return models::Codec::H264;
     }
 
@@ -379,6 +410,8 @@ namespace wrtc::video_factory {
             return webrtc::kVideoCodecVP9;
         case models::Codec::AV1:
             return webrtc::kVideoCodecAV1;
+        case models::Codec::H265:
+            return webrtc::kVideoCodecH265;
         default:
             return webrtc::kVideoCodecH264;
         }
@@ -392,6 +425,8 @@ namespace wrtc::video_factory {
             return webrtc::kVp9CodecName;
         case models::Codec::AV1:
             return webrtc::kAv1CodecName;
+        case models::Codec::H265:
+            return webrtc::kH265CodecName;
         default:
             return webrtc::kH264CodecName;
         }

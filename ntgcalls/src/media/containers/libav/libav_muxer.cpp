@@ -57,6 +57,8 @@ namespace ntgcalls::media::containers {
             return AV_CODEC_ID_OPUS;
         case wrtc::models::Codec::H264:
             return AV_CODEC_ID_H264;
+        case wrtc::models::Codec::H265:
+            return AV_CODEC_ID_HEVC;
         case wrtc::models::Codec::VP8:
             return AV_CODEC_ID_VP8;
         case wrtc::models::Codec::VP9:
@@ -72,7 +74,7 @@ namespace ntgcalls::media::containers {
 
     template<BaseMediaDescription::Format Format>
     bool LibAvMuxer<Format>::is_video(const wrtc::models::Codec codec) {
-        return codec == wrtc::models::Codec::H264 || codec == wrtc::models::Codec::VP8 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
+        return codec == wrtc::models::Codec::H264 || codec == wrtc::models::Codec::H265 || codec == wrtc::models::Codec::VP8 || codec == wrtc::models::Codec::VP9 || codec == wrtc::models::Codec::AV1;
     }
 
     template<BaseMediaDescription::Format Format>
@@ -303,6 +305,9 @@ namespace ntgcalls::media::containers {
         }
         if (track.codec == wrtc::models::Codec::H264) {
             return Bitstream::h264_parameter_sets(packet.data.get(), packet.size);
+        }
+        if (track.codec == wrtc::models::Codec::H265) {
+            return Bitstream::h265_parameter_sets(packet.data.get(), packet.size);
         }
         if (track.codec == wrtc::models::Codec::AV1) {
             return Bitstream::av1_sequence_header(packet.data.get(), packet.size);

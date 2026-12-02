@@ -46,15 +46,27 @@ namespace ntgcalls::media::containers {
         return std::pair{static_cast<uint8_t>(header >> 3 & 0x0F), offset + length};
     }
 
-    bool Bitstream::has_nal_type(const uint8_t* data, const size_t size, const uint8_t type) {
+    uint8_t Bitstream::nal_type(const uint8_t header, const bool h265) {
+        return h265 ? header >> 1 & 0x3F : header & 0x1F;
+    }
+
+    bool Bitstream::find_nal_type(const uint8_t* data, const size_t size, const uint8_t type, const bool h265) {
         auto nal = next_nal(data, size, 0);
         while (nal) {
-            if ((data[nal->first] & 0x1F) == type) {
+            if (nal_type(data[nal->first], h265) == type) {
                 return true;
             }
             nal = next_nal(data, size, nal->second);
         }
         return false;
+    }
+
+    bool Bitstream::has_nal_type(const uint8_t* data, const size_t size, const uint8_t type) {
+        return find_nal_type(data, size, type, false);
+    }
+
+    bool Bitstream::has_h265_nal_type(const uint8_t* data, const size_t size, const uint8_t type) {
+        return find_nal_type(data, size, type, true);
     }
 
     bool Bitstream::has_obu_type(const uint8_t* data, const size_t size, const uint8_t type) {
@@ -72,17 +84,25 @@ namespace ntgcalls::media::containers {
         return false;
     }
 
-    bytes::binary Bitstream::h264_parameter_sets(const uint8_t* data, const size_t size) {
+    bytes::binary Bitstream::parameter_sets(const uint8_t* data, const size_t size, const uint8_t first, const uint8_t last, const bool h265) {
         bytes::binary result;
         auto nal = next_nal(data, size, 0);
         while (nal) {
-            if (const auto type = data[nal->first] & 0x1F; type == 7 || type == 8) {
+            if (const auto type = nal_type(data[nal->first], h265); type >= first && type <= last) {
                 result.insert(result.end(), {0, 0, 0, 1});
                 result.insert(result.end(), data + nal->first, data + nal->second);
             }
             nal = next_nal(data, size, nal->second);
         }
         return result;
+    }
+
+    bytes::binary Bitstream::h264_parameter_sets(const uint8_t* data, const size_t size) {
+        return parameter_sets(data, size, 7, 8, false);
+    }
+
+    bytes::binary Bitstream::h265_parameter_sets(const uint8_t* data, const size_t size) {
+        return parameter_sets(data, size, 32, 34, true);
     }
 
     bytes::binary Bitstream::av1_sequence_header(const uint8_t* data, const size_t size) {

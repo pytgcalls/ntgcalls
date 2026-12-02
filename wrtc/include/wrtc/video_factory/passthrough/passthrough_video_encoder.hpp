@@ -62,6 +62,10 @@ namespace wrtc::video_factory {
 
         [[nodiscard]] std::string incompatibility(const utils::encoded::EncodedFrame& frame, bool key_requested) const;
 
+        static std::string h264_profile_issue(const bytes::binary& payload);
+
+        static std::string h265_profile_issue(const bytes::binary& payload);
+
         static bool has_b_slices(const bytes::binary& payload);
 
         void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp) const;

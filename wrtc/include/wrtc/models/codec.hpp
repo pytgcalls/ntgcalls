@@ -12,6 +12,7 @@ namespace wrtc::models {
         H264,
         VP8,
         VP9,
-        AV1
+        AV1,
+        H265
     };
 } // wrtc::models
