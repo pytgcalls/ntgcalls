@@ -42,6 +42,8 @@ namespace ntgcalls::io {
 
         static constexpr auto kExitTimeout = std::chrono::seconds(2);
 
+        static bp::filesystem::path executable(const bp::shell& cmd);
+
         void wait_exit();
 
         void terminate();

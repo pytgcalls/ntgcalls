@@ -43,9 +43,26 @@ namespace ntgcalls::io {
     }
 #endif
 
+    bp::filesystem::path ShellStream::executable(const bp::shell& cmd) {
+#ifndef IS_WINDOWS
+        if (cmd.argc() > 0 && std::string_view(cmd.argv()[0]).find('/') != std::string_view::npos) {
+            if (access(cmd.argv()[0], X_OK) != 0) {
+                return {};
+            }
+            return cmd.argv()[0];
+        }
+#endif
+        return cmd.exe();
+    }
+
     ShellStream::ShellStream(const std::string& command, const Mode mode): mode_(mode) {
         try {
             const auto cmd = bp::shell(command);
+            const auto exe = executable(cmd);
+            if (exe.empty()) {
+                RTC_LOG(LS_ERROR) << "No executable found for the command: " << command;
+                throw ShellError("No executable found for the command: " + command);
+            }
             const asio::any_io_executor executor = ctx_.get_executor();
 #ifdef IS_WINDOWS
             job_ = CreateJobObjectW(nullptr, nullptr);
@@ -55,22 +72,18 @@ namespace ntgcalls::io {
                 SetInformationJobObject(job_, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
             }
             if (mode_ == Mode::Read) {
-                shell_process_ = bp::process(executor, cmd.exe(), cmd.args(), bp::process_stdio{nullptr, std_out_, {}}, JobAssignment(job_));
+                shell_process_ = bp::process(executor, exe, cmd.args(), bp::process_stdio{nullptr, std_out_, {}}, JobAssignment(job_));
             } else {
-                shell_process_ = bp::process(executor, cmd.exe(), cmd.args(), bp::process_stdio{std_in_, nullptr, {}}, JobAssignment(job_));
+                shell_process_ = bp::process(executor, exe, cmd.args(), bp::process_stdio{std_in_, nullptr, {}}, JobAssignment(job_));
             }
 #else
             if (mode_ == Mode::Read) {
-                shell_process_ = bp::posix::vfork_launcher()(executor, cmd.exe(), cmd.args(), bp::process_stdio{.in = nullptr, .out = std_out_, .err = {}}, ProcessGroup());
+                shell_process_ = bp::posix::vfork_launcher()(executor, exe, cmd.args(), bp::process_stdio{.in = nullptr, .out = std_out_, .err = {}}, ProcessGroup());
             } else {
-                shell_process_ = bp::posix::vfork_launcher()(executor, cmd.exe(), cmd.args(), bp::process_stdio{.in = std_in_, .out = nullptr, .err = {}}, ProcessGroup());
+                shell_process_ = bp::posix::vfork_launcher()(executor, exe, cmd.args(), bp::process_stdio{.in = std_in_, .out = nullptr, .err = {}}, ProcessGroup());
             }
 #endif
         } catch (const boost::system::system_error& e) {
-            if (e.code() == boost::system::errc::no_such_file_or_directory) {
-                RTC_LOG(LS_ERROR) << "No executable found for the command: " << command;
-                throw ShellError("No executable found for the command: " + command);
-            }
             RTC_LOG(LS_ERROR) << "Failed to start the command: " << e.code().message();
             throw ShellError("Failed to start the command: " + e.code().message());
         } catch (std::runtime_error& e) {
