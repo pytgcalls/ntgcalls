@@ -350,7 +350,6 @@ namespace wrtc::interfaces {
 
     void GroupConnection::rtp_packet_received(const webrtc::RtpPacketReceived& packet) {
         if (is_presentation_) {
-            // TODO: Support for system audio
             return;
         }
         const std::string endpoint = std::to_string(packet.Ssrc());
