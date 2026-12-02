@@ -5,6 +5,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace wrtc::models {
 
@@ -19,6 +20,11 @@ namespace wrtc::models {
         bool encoded = false;
 
         explicit AudioFrame(uint32_t ssrc);
+
+        void own_data();
+
+    private:
+        std::vector<uint8_t> storage_;
     };
 
 } // wrtc::models

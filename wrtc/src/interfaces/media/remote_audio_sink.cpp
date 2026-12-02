@@ -23,6 +23,9 @@ namespace wrtc::interfaces::media {
                 break;
             }
         }
+        if (audio_frames_.size() + 1 < num_sources_) {
+            frame->own_data();
+        }
         audio_frames_.push_back(std::move(frame));
         if (audio_frames_.size() >= num_sources_) {
             frames_callback_(audio_frames_);
