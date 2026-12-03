@@ -2,6 +2,8 @@
 // Created by Lauren on 02/04/24.
 //
 
+#include <algorithm>
+#include <array>
 #include <set>
 #include <absl/strings/match.h>
 #include <api/video/builtin_video_bitrate_allocator_factory.h>
@@ -13,10 +15,16 @@
 #include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
 #endif
 
+constexpr std::array kGroupPassthroughCodecs = {
+    wrtc::models::Codec::VP8,
+    wrtc::models::Codec::H264,
+    wrtc::models::Codec::AV1,
+};
+
 namespace wrtc::interfaces::media::channels {
     std::vector<std::string> OutgoingVideoChannel::preferred_codecs(const models::VideoEncoding& encoding, const std::vector<webrtc::Codec>& codecs, const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping, const bool encrypted, const bool negotiated) {
         std::vector<std::string> preferences;
-        if (encoding.codec && (negotiated || *encoding.codec == models::Codec::VP8)) {
+        if (encoding.codec && (negotiated || std::ranges::find(kGroupPassthroughCodecs, *encoding.codec) != kGroupPassthroughCodecs.end())) {
             const auto source = video_factory::PassthroughVideoEncoder::codec_name(*encoding.codec);
             for (const auto& codec : codecs) {
                 if (absl::EqualsIgnoreCase(codec.name, source) && (!encrypted || payload_type_mapping.contains(codec.id))) {
