@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <mutex>
+#include <string_view>
 #include <common_video/h264/h264_common.h>
 #include <common_video/h265/h265_common.h>
 #include <libyuv/convert.h>
@@ -161,6 +162,7 @@ namespace ffmpeg {
 
     int32_t HardwareEncoder::open(const int width, const int height) {
         context_.reset(avcodec_alloc_context3(codec_));
+        opened_bitrate_ = bitrate_;
         if (!context_ || !open_context(context_.get(), codec_, width, height, framerate_, bitrate_, device_)) {
             RTC_LOG(LS_ERROR) << "Unable to open " << codec_->name << " at " << width << "x" << height;
             context_.reset();
@@ -211,6 +213,22 @@ namespace ffmpeg {
         layer_configs_.clear();
         svc_controller_.reset();
         return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    bool HardwareEncoder::follows_bitrate(const AVCodec* codec) {
+        const std::string_view name = codec->name;
+        return name.ends_with("_nvenc") || name.ends_with("_qsv");
+    }
+
+    bool HardwareEncoder::needs_reopen(const int width, const int height) const {
+        if (width != context_->width || height != context_->height) {
+            return true;
+        }
+        if (follows_bitrate(codec_) || opened_bitrate_ <= 0) {
+            return false;
+        }
+        const double ratio = static_cast<double>(bitrate_) / static_cast<double>(opened_bitrate_);
+        return ratio > kReopenBitrateRatio || ratio < 1 / kReopenBitrateRatio;
     }
 
     int HardwareEncoder::aligned(const int size) {
@@ -371,7 +389,7 @@ namespace ffmpeg {
         if (frame_types) {
             key_frame = std::ranges::find(*frame_types, webrtc::VideoFrameType::kVideoFrameKey) != frame_types->end();
         }
-        if (aligned(frame.width()) != context_->width || aligned(frame.height()) != context_->height) {
+        if (needs_reopen(aligned(frame.width()), aligned(frame.height()))) {
             if (const int32_t result = open(aligned(frame.width()), aligned(frame.height())); result != WEBRTC_VIDEO_CODEC_OK) {
                 return result;
             }
