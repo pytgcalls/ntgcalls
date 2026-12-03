@@ -14,6 +14,8 @@ namespace ffmpeg {
 
     void add_encoders(std::vector<wrtc::video_factory::VideoEncoderConfig>& encoders);
 
+    void add_hardware_decoder(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders, webrtc::VideoCodecType codec_type, webrtc::SdpVideoFormat format, std::function<std::unique_ptr<webrtc::VideoDecoder>()> software);
+
     void add_decoders(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders);
 
 } // ffmpeg

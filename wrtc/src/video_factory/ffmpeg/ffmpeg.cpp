@@ -3,9 +3,16 @@
 //
 
 #ifndef IS_ANDROID
+#include <api/environment/environment_factory.h>
+#include <api/video_codecs/video_decoder_software_fallback_wrapper.h>
 #include <media/base/media_constants.h>
 #include <modules/video_coding/codecs/av1/av1_svc_config.h>
 #include <modules/video_coding/codecs/h264/include/h264.h>
+#include <modules/video_coding/codecs/vp8/include/vp8.h>
+#include <modules/video_coding/codecs/vp9/include/vp9.h>
+#if !defined(__arm__) || defined(__aarch64__) || defined(__ARM_NEON__)
+#include <modules/video_coding/codecs/av1/dav1d_decoder.h>
+#endif
 #include <wrtc/video_factory/ffmpeg/av_decoder.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/ffmpeg.hpp>
@@ -29,6 +36,8 @@ namespace ffmpeg {
 
     void add_encoders(std::vector<wrtc::video_factory::VideoEncoderConfig>& encoders) {
         add_hardware_encoder(encoders, webrtc::kVideoCodecAV1, {webrtc::SdpVideoFormat(webrtc::kAv1CodecName, webrtc::CodecParameterMap(), webrtc::LibaomAv1EncoderSupportedScalabilityModes())});
+        add_hardware_encoder(encoders, webrtc::kVideoCodecVP9, {webrtc::SdpVideoFormat::VP9Profile0()});
+        add_hardware_encoder(encoders, webrtc::kVideoCodecVP8, {webrtc::SdpVideoFormat::VP8()});
         add_hardware_encoder(encoders, webrtc::kVideoCodecH265, {webrtc::SdpVideoFormat(webrtc::kH265CodecName)});
         add_hardware_encoder(encoders, webrtc::kVideoCodecH264, {
             CreateH264Format(webrtc::H264Profile::kProfileBaseline, webrtc::H264Level::kLevel3_1, "1", true),
@@ -36,7 +45,32 @@ namespace ffmpeg {
         });
     }
 
+    void add_hardware_decoder(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders, webrtc::VideoCodecType codec_type, webrtc::SdpVideoFormat format, std::function<std::unique_ptr<webrtc::VideoDecoder>()> software) {
+        decoders.emplace_back(
+            [codec_type, format = std::move(format)] {
+                if (!AvDecoder::hardware_available(codec_id(codec_type))) {
+                    return std::vector<webrtc::SdpVideoFormat>{};
+                }
+                return std::vector{format};
+            },
+            [codec_type, software = std::move(software)](const auto&) {
+                return webrtc::CreateVideoDecoderSoftwareFallbackWrapper(webrtc::CreateEnvironment(), software(), std::make_unique<AvDecoder>(codec_type, true));
+            }
+        );
+    }
+
     void add_decoders(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders) {
+#if !defined(__arm__) || defined(__aarch64__) || defined(__ARM_NEON__)
+        add_hardware_decoder(decoders, webrtc::kVideoCodecAV1, webrtc::SdpVideoFormat::AV1Profile0(), [] {
+            return webrtc::CreateDav1dDecoder();
+        });
+#endif
+        add_hardware_decoder(decoders, webrtc::kVideoCodecVP9, webrtc::SdpVideoFormat::VP9Profile0(), [] {
+            return webrtc::VP9Decoder::Create();
+        });
+        add_hardware_decoder(decoders, webrtc::kVideoCodecVP8, webrtc::SdpVideoFormat::VP8(), [] {
+            return CreateVp8Decoder(webrtc::CreateEnvironment());
+        });
         for (const auto codec_type : {webrtc::kVideoCodecH265, webrtc::kVideoCodecH264}) {
             decoders.emplace_back(
                 codec_type,

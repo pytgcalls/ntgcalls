@@ -17,6 +17,7 @@
 #include <modules/video_coding/include/video_error_codes.h>
 #include <modules/video_coding/svc/create_scalability_structure.h>
 #include <rtc_base/logging.h>
+#include <wrtc/video_factory/codec_specific.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
@@ -316,7 +317,7 @@ namespace ffmpeg {
     }
 
     webrtc::scoped_refptr<webrtc::EncodedImageBuffer> HardwareEncoder::without_filler(const std::span<const uint8_t> data) const {
-        if (codec_type_ == webrtc::kVideoCodecAV1) {
+        if (codec_type_ != webrtc::kVideoCodecH264 && codec_type_ != webrtc::kVideoCodecH265) {
             return webrtc::EncodedImageBuffer::Create(data.data(), data.size());
         }
         std::vector<uint8_t> output;
@@ -363,14 +364,7 @@ namespace ffmpeg {
                 encoded_image_.qp_ = bitstream_parser_->GetLastSliceQp().value_or(-1);
             }
             av_packet_unref(packet_.get());
-            webrtc::CodecSpecificInfo codec_specific;
-            codec_specific.codecType = codec_type_;
-            if (codec_type_ == webrtc::kVideoCodecH264) {
-                codec_specific.codecSpecific.H264.packetization_mode = webrtc::H264PacketizationMode::NonInterleaved;
-                codec_specific.codecSpecific.H264.temporal_idx = webrtc::kNoTemporalIdx;
-                codec_specific.codecSpecific.H264.idr_frame = encoded_image_._frameType == webrtc::VideoFrameType::kVideoFrameKey;
-                codec_specific.codecSpecific.H264.base_layer_sync = false;
-            }
+            auto codec_specific = wrtc::video_factory::CodecSpecific::info(codec_type_, encoded_image_._frameType == webrtc::VideoFrameType::kVideoFrameKey, static_cast<uint16_t>(context_->width), static_cast<uint16_t>(context_->height));
             if (const auto layer_config = layer_configs_.find(packet_pts); svc_controller_ && layer_config != layer_configs_.end()) {
                 codec_specific.generic_frame_info = svc_controller_->OnEncodeDone(layer_config->second);
                 if (encoded_image_._frameType == webrtc::VideoFrameType::kVideoFrameKey) {

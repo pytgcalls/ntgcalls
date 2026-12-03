@@ -5,6 +5,7 @@
 #pragma once
 
 #ifndef IS_ANDROID
+#include <vector>
 #include <api/video_codecs/bitstream_parser.h>
 #include <api/video_codecs/video_decoder.h>
 #include <common_video/include/video_frame_buffer_pool.h>
@@ -31,6 +32,8 @@ namespace ffmpeg {
         webrtc::DecodedImageCallback* decoded_image_callback_;
         bool has_reported_init_;
         bool has_reported_error_;
+        bool hardware_only_;
+        bool hardware_lost_ = false;
 
         void report_init();
 
@@ -41,6 +44,10 @@ namespace ffmpeg {
         static void av_free_buffer2(void* opaque, bytes::byte*);
 
         static AVPixelFormat av_get_format(AVCodecContext* context, const AVPixelFormat* formats);
+
+        static std::vector<const AVCodec*> candidates(AVCodecID id);
+
+        static bool device_available(const AVCodec* codec);
 
         bool open(const Settings& settings, const AVCodec* codec);
 
@@ -55,7 +62,9 @@ namespace ffmpeg {
         bool is_initialized() const;
 
     public:
-        explicit AvDecoder(webrtc::VideoCodecType codec_type);
+        explicit AvDecoder(webrtc::VideoCodecType codec_type, bool hardware_only = false);
+
+        static bool hardware_available(AVCodecID id);
 
         ~AvDecoder() override;
 

@@ -15,6 +15,12 @@ namespace ffmpeg {
         if (codec_type == webrtc::kVideoCodecAV1) {
             return AV_CODEC_ID_AV1;
         }
+        if (codec_type == webrtc::kVideoCodecVP9) {
+            return AV_CODEC_ID_VP9;
+        }
+        if (codec_type == webrtc::kVideoCodecVP8) {
+            return AV_CODEC_ID_VP8;
+        }
         return AV_CODEC_ID_H264;
     }
 
@@ -22,10 +28,10 @@ namespace ffmpeg {
         if (codec_type == webrtc::kVideoCodecH265) {
             return std::make_unique<webrtc::H265BitstreamParser>();
         }
-        if (codec_type == webrtc::kVideoCodecAV1) {
-            return nullptr;
+        if (codec_type == webrtc::kVideoCodecH264) {
+            return std::make_unique<webrtc::H264BitstreamParser>();
         }
-        return std::make_unique<webrtc::H264BitstreamParser>();
+        return nullptr;
     }
 } // ffmpeg
 #endif

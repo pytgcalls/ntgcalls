@@ -14,6 +14,7 @@
 #include <modules/video_coding/include/video_error_codes.h>
 #include <rtc_base/bitstream_reader.h>
 #include <rtc_base/logging.h>
+#include <wrtc/video_factory/codec_specific.hpp>
 #include <wrtc/video_factory/passthrough/h264_profile.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
 
@@ -149,7 +150,7 @@ namespace wrtc::video_factory {
         image.capture_time_ms_ = input.render_time_ms();
         image.rotation_ = input.rotation();
         image.SetSimulcastIndex(static_cast<int>(top_layer()));
-        const auto info = codec_specific_info(codec_, keyframe, frame.frame_data.width, frame.frame_data.height);
+        const auto info = CodecSpecific::info(codec_type(codec_), keyframe, frame.frame_data.width, frame.frame_data.height);
         callback_->OnEncodedImage(image, &info);
     }
 
@@ -432,49 +433,4 @@ namespace wrtc::video_factory {
         }
     }
 
-    webrtc::CodecSpecificInfo PassthroughVideoEncoder::codec_specific_info(const models::Codec codec, const bool keyframe, const uint16_t width, const uint16_t height) {
-        webrtc::CodecSpecificInfo info;
-        info.codecType = codec_type(codec);
-        info.end_of_picture = true;
-        switch (codec) {
-        case models::Codec::H264:
-            info.codecSpecific.H264.packetization_mode = webrtc::H264PacketizationMode::NonInterleaved;
-            info.codecSpecific.H264.temporal_idx = webrtc::kNoTemporalIdx;
-            info.codecSpecific.H264.base_layer_sync = false;
-            info.codecSpecific.H264.idr_frame = keyframe;
-            break;
-        case models::Codec::VP8:
-            info.codecSpecific.VP8.nonReference = false;
-            info.codecSpecific.VP8.temporalIdx = webrtc::kNoTemporalIdx;
-            info.codecSpecific.VP8.layerSync = false;
-            info.codecSpecific.VP8.keyIdx = webrtc::kNoKeyIdx;
-            break;
-        case models::Codec::VP9: {
-            auto& vp9 = info.codecSpecific.VP9;
-            vp9.first_frame_in_picture = true;
-            vp9.inter_pic_predicted = !keyframe;
-            vp9.flexible_mode = false;
-            vp9.ss_data_available = keyframe;
-            vp9.non_ref_for_inter_layer_pred = true;
-            vp9.temporal_idx = webrtc::kNoTemporalIdx;
-            vp9.temporal_up_switch = false;
-            vp9.inter_layer_predicted = false;
-            vp9.gof_idx = 0;
-            vp9.num_spatial_layers = 1;
-            vp9.first_active_layer = 0;
-            vp9.spatial_layer_resolution_present = keyframe;
-            vp9.width[0] = width;
-            vp9.height[0] = height;
-            if (keyframe) {
-                vp9.gof.SetGofInfoVP9(webrtc::kTemporalStructureMode1);
-            }
-            vp9.num_ref_pics = keyframe ? 0 : 1;
-            vp9.p_diff[0] = 1;
-            break;
-        }
-        default:
-            break;
-        }
-        return info;
-    }
 } // wrtc::video_factory

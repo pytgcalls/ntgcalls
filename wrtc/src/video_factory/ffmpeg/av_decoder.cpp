@@ -5,6 +5,8 @@
 #ifndef IS_ANDROID
 // ReSharper disable CppDFAUnusedValue
 #include <algorithm>
+#include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <api/video_codecs/video_codec.h>
@@ -39,12 +41,13 @@ constexpr size_t kUPlaneIndex = 1;
 constexpr size_t kVPlaneIndex = 2;
 
 namespace ffmpeg {
-    AvDecoder::AvDecoder(const webrtc::VideoCodecType codec_type): codec_type_(codec_type),
+    AvDecoder::AvDecoder(const webrtc::VideoCodecType codec_type, const bool hardware_only): codec_type_(codec_type),
                                 bitstream_parser_(create_bitstream_parser(codec_type)),
                                 ffmpeg_buffer_pool_(true),
                                 decoded_image_callback_(nullptr),
                                 has_reported_init_(false),
-                                has_reported_error_(false) {}
+                                has_reported_error_(false),
+                                hardware_only_(hardware_only) {}
 
     AvDecoder::~AvDecoder() {
         Release();
@@ -61,9 +64,11 @@ namespace ffmpeg {
             return false;
         }
         RTC_DCHECK(!av_context_);
-        const AVCodecID id = codec_id(codec_type_);
-        const AVCodec* vendor = avcodec_find_decoder_by_name((std::string(avcodec_get_name(id)) + "_amf").c_str());
-        if (!(vendor && open(settings, vendor)) && !open(settings, avcodec_find_decoder(id))) {
+        const auto codecs = candidates(codec_id(codec_type_));
+        if (std::ranges::none_of(codecs, [this, &settings](const AVCodec* codec) { return open(settings, codec); })) {
+            if (codecs.empty()) {
+                RTC_LOG(LS_ERROR) << "FFmpeg decoder not found for " << webrtc::CodecTypeToPayloadString(codec_type_);
+            }
             Release();
             report_error();
             return false;
@@ -80,11 +85,38 @@ namespace ffmpeg {
         return true;
     }
 
-    bool AvDecoder::open(const Settings& settings, const AVCodec* codec) {
-        if (!codec) {
-            RTC_LOG(LS_ERROR) << "FFmpeg decoder not found for " << webrtc::CodecTypeToPayloadString(codec_type_);
-            return false;
+    std::vector<const AVCodec*> AvDecoder::candidates(const AVCodecID id) {
+        std::vector<const AVCodec*> codecs;
+        for (const AVCodec* codec : {avcodec_find_decoder_by_name((std::string(avcodec_get_name(id)) + "_amf").c_str()), avcodec_find_decoder(id)}) {
+            if (codec) {
+                codecs.push_back(codec);
+            }
         }
+        return codecs;
+    }
+
+    bool AvDecoder::hardware_available(const AVCodecID id) {
+        static std::mutex mutex;
+        static std::map<AVCodecID, bool> available;
+        const std::lock_guard lock(mutex);
+        if (const auto it = available.find(id); it != available.end()) {
+            return it->second;
+        }
+        return available[id] = std::ranges::any_of(candidates(id), device_available);
+    }
+
+    bool AvDecoder::device_available(const AVCodec* codec) {
+        for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
+            AVBufferRef* device = nullptr;
+            if (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX && HardwareDevice::create(&device, config->device_type) >= 0) {
+                av_buffer_unref(&device);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool AvDecoder::open(const Settings& settings, const AVCodec* codec) {
         av_context_.reset(avcodec_alloc_context3(nullptr));
         av_context_->codec_type = AVMEDIA_TYPE_VIDEO;
         av_context_->codec_id = codec->id;
@@ -99,8 +131,9 @@ namespace ffmpeg {
         av_context_->get_buffer2 = av_get_buffer2;
         av_context_->opaque = this;
         hardware_format_ = AV_PIX_FMT_NONE;
+        hardware_lost_ = false;
         attach_hardware_device(codec);
-        if (codec->capabilities & AV_CODEC_CAP_HARDWARE && !av_context_->hw_device_ctx) {
+        if ((hardware_only_ || codec->capabilities & AV_CODEC_CAP_HARDWARE) && !av_context_->hw_device_ctx) {
             av_context_.reset();
             return false;
         }
@@ -306,7 +339,7 @@ namespace ffmpeg {
     }
 
     AVPixelFormat AvDecoder::av_get_format(AVCodecContext* context, const AVPixelFormat* formats) {
-        const auto* decoder = static_cast<AvDecoder*>(context->opaque);
+        auto* decoder = static_cast<AvDecoder*>(context->opaque);
         AVPixelFormat software = AV_PIX_FMT_NONE;
         for (const AVPixelFormat* format = formats; *format != AV_PIX_FMT_NONE; format++) {
             if (*format == decoder->hardware_format_) {
@@ -316,7 +349,8 @@ namespace ffmpeg {
                 software = *format;
             }
         }
-        return software;
+        decoder->hardware_lost_ = true;
+        return decoder->hardware_only_ ? AV_PIX_FMT_NONE : software;
     }
 
     int32_t AvDecoder::deliver_hardware_frame(const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
@@ -413,7 +447,7 @@ namespace ffmpeg {
             }
             result = avcodec_send_packet(av_context_.get(), packet.get());
         }
-        if (result < 0) {
+        if (result < 0 && !(hardware_only_ && hardware_lost_)) {
             RTC_LOG(LS_ERROR) << "avcodec_send_packet error: " << result;
             report_error();
             return WEBRTC_VIDEO_CODEC_ERROR;
@@ -423,6 +457,11 @@ namespace ffmpeg {
 
     int32_t AvDecoder::receive(const webrtc::EncodedImage& input_image) {
         const int result = avcodec_receive_frame(av_context_.get(), av_frame_.get());
+        if (hardware_only_ && (hardware_lost_ || (result == 0 && av_frame_->format != hardware_format_))) {
+            RTC_LOG(LS_WARNING) << "Hardware decoding " << webrtc::CodecTypeToPayloadString(codec_type_) << " is not supported, falling back to software";
+            av_frame_unref(av_frame_.get());
+            return WEBRTC_VIDEO_CODEC_FALLBACK_SOFTWARE;
+        }
         if (result == AVERROR(EAGAIN)) {
             return WEBRTC_VIDEO_CODEC_OK;
         }
@@ -431,8 +470,11 @@ namespace ffmpeg {
             report_error();
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
-        bitstream_parser_->ParseBitstream(input_image);
-        const std::optional<int> qp = bitstream_parser_->GetLastSliceQp();
+        std::optional<int> qp;
+        if (bitstream_parser_) {
+            bitstream_parser_->ParseBitstream(input_image);
+            qp = bitstream_parser_->GetLastSliceQp();
+        }
         if (av_frame_->format == hardware_format_) {
             return deliver_hardware_frame(input_image, qp);
         }
