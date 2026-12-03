@@ -4,6 +4,8 @@
 
 #ifndef IS_ANDROID
 // ReSharper disable CppDFAUnusedValue
+#include <algorithm>
+#include <vector>
 #include <api/video_codecs/video_codec.h>
 #include <common_video/include/video_frame_buffer.h>
 #include <libyuv/convert.h>
@@ -271,10 +273,16 @@ namespace ffmpeg {
     }
 
     void AvDecoder::attach_hardware_device(const AVCodec* codec) {
+        std::vector<const AVCodecHWConfig*> configs;
         for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
-            if (!(config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) {
-                continue;
+            if (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) {
+                configs.push_back(config);
             }
+        }
+        std::ranges::stable_sort(configs, {}, [](const AVCodecHWConfig* config) {
+            return HardwareDevice::priority(config->device_type);
+        });
+        for (const AVCodecHWConfig* config : configs) {
             AVBufferRef* device = nullptr;
             if (HardwareDevice::create(&device, config->device_type) < 0) {
                 continue;

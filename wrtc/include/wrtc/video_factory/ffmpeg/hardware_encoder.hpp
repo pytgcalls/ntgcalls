@@ -77,8 +77,6 @@ namespace ffmpeg {
 
         static void set_profile(AVCodecContext* context);
 
-        static size_t priority(const AVCodec* codec);
-
         static bool probe(const AVCodec* codec);
 
     public:

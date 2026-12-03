@@ -3,6 +3,7 @@
 //
 
 #ifndef IS_ANDROID
+#include <algorithm>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #ifdef IS_LINUX
 #include <dlfcn.h>
@@ -29,6 +30,18 @@ namespace ffmpeg {
         default:
             return true;
         }
+    }
+
+    size_t HardwareDevice::priority(const AVHWDeviceType type) {
+        return static_cast<size_t>(std::distance(kDevicePriority.begin(), std::ranges::find(kDevicePriority, type)));
+    }
+
+    size_t HardwareDevice::priority(const AVCodec* codec) {
+        size_t best = kDevicePriority.size();
+        for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
+            best = std::min(best, priority(config->device_type));
+        }
+        return best;
     }
 
     int HardwareDevice::create(AVBufferRef** device, const AVHWDeviceType type) {

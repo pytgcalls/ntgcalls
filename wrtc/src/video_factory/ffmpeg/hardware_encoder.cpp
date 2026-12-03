@@ -45,14 +45,6 @@ constexpr std::array<std::pair<const char*, const char*>, 16> kLowLatencyOptions
     {"low_power", "0"},
 }};
 
-constexpr std::array<std::string_view, 5> kEncoderPriority = {
-    "_nvenc",
-    "_amf",
-    "_videotoolbox",
-    "_vaapi",
-    "_d3d12va",
-};
-
 namespace ffmpeg {
     HardwareEncoder::HardwareEncoder(const AVCodec* codec, const webrtc::VideoCodecType codec_type): codec_(codec), codec_type_(codec_type), bitstream_parser_(create_bitstream_parser(codec_type)) {}
 
@@ -74,7 +66,9 @@ namespace ffmpeg {
                 candidates.push_back(codec);
             }
         }
-        std::ranges::stable_sort(candidates, {}, priority);
+        std::ranges::stable_sort(candidates, {}, [](const AVCodec* codec) {
+            return HardwareDevice::priority(codec);
+        });
         const AVCodec* result = nullptr;
         for (const AVCodec* codec : candidates) {
             if (probe(codec)) {
@@ -85,14 +79,6 @@ namespace ffmpeg {
         RTC_LOG(LS_INFO) << "Hardware encoder for " << avcodec_get_name(codec_id) << ": " << (result ? result->name : "none");
         found[codec_id] = result;
         return result;
-    }
-
-    size_t HardwareEncoder::priority(const AVCodec* codec) {
-        const std::string_view name = codec->name;
-        const auto match = std::ranges::find_if(kEncoderPriority, [&name](const std::string_view suffix) {
-            return name.ends_with(suffix);
-        });
-        return static_cast<size_t>(std::distance(kEncoderPriority.begin(), match));
     }
 
     bool HardwareEncoder::probe(const AVCodec* codec) {
