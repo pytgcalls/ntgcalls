@@ -60,7 +60,7 @@ namespace ffmpeg {
         const AVCodec* result = nullptr;
         void* iterator = nullptr;
         while (const AVCodec* codec = av_codec_iterate(&iterator)) {
-            if (codec->id != codec_id || !av_codec_is_encoder(codec) || !(codec->capabilities & AV_CODEC_CAP_HARDWARE)) {
+            if (codec->id != codec_id || !av_codec_is_encoder(codec) || !(codec->capabilities & (AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_HYBRID))) {
                 continue;
             }
             if (probe(codec)) {
