@@ -42,6 +42,8 @@ namespace ffmpeg {
 
         static AVPixelFormat av_get_format(AVCodecContext* context, const AVPixelFormat* formats);
 
+        bool open(const Settings& settings, const AVCodec* codec);
+
         void attach_hardware_device(const AVCodec* codec);
 
         int32_t receive(const webrtc::EncodedImage& input_image);

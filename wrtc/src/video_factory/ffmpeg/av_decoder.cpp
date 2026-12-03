@@ -5,6 +5,7 @@
 #ifndef IS_ANDROID
 // ReSharper disable CppDFAUnusedValue
 #include <algorithm>
+#include <string>
 #include <vector>
 #include <api/video_codecs/video_codec.h>
 #include <common_video/include/video_frame_buffer.h>
@@ -60,33 +61,9 @@ namespace ffmpeg {
             return false;
         }
         RTC_DCHECK(!av_context_);
-        av_context_.reset(avcodec_alloc_context3(nullptr));
-        av_context_->codec_type = AVMEDIA_TYPE_VIDEO;
-        av_context_->codec_id = codec_id(codec_type_);
-        if (const webrtc::RenderResolution& resolution = settings.max_render_resolution(); resolution.Valid()) {
-            av_context_->coded_width = resolution.Width();
-            av_context_->coded_height = resolution.Height();
-        }
-        av_context_->extradata = nullptr;
-        av_context_->extradata_size = 0;
-
-        av_context_->thread_count = 1;
-        av_context_->thread_type = FF_THREAD_SLICE;
-
-        av_context_->get_buffer2 = av_get_buffer2;
-
-        av_context_->opaque = this;
-
-        const AVCodec* codec = avcodec_find_decoder(av_context_->codec_id);
-        if (!codec) {
-            RTC_LOG(LS_ERROR) << "FFmpeg decoder not found for " << webrtc::CodecTypeToPayloadString(codec_type_);
-            Release();
-            report_error();
-            return false;
-        }
-        attach_hardware_device(codec);
-        if (const int res = avcodec_open2(av_context_.get(), codec, nullptr); res < 0) {
-            RTC_LOG(LS_ERROR) << "avcodec_open2 error: " << res;
+        const AVCodecID id = codec_id(codec_type_);
+        const AVCodec* vendor = avcodec_find_decoder_by_name((std::string(avcodec_get_name(id)) + "_amf").c_str());
+        if (!(vendor && open(settings, vendor)) && !open(settings, avcodec_find_decoder(id))) {
             Release();
             report_error();
             return false;
@@ -99,6 +76,39 @@ namespace ffmpeg {
             if (!ffmpeg_buffer_pool_.Resize(*buffer_pool_size)) {
                 return false;
             }
+        }
+        return true;
+    }
+
+    bool AvDecoder::open(const Settings& settings, const AVCodec* codec) {
+        if (!codec) {
+            RTC_LOG(LS_ERROR) << "FFmpeg decoder not found for " << webrtc::CodecTypeToPayloadString(codec_type_);
+            return false;
+        }
+        av_context_.reset(avcodec_alloc_context3(nullptr));
+        av_context_->codec_type = AVMEDIA_TYPE_VIDEO;
+        av_context_->codec_id = codec->id;
+        if (const webrtc::RenderResolution& resolution = settings.max_render_resolution(); resolution.Valid()) {
+            av_context_->coded_width = resolution.Width();
+            av_context_->coded_height = resolution.Height();
+        }
+        av_context_->extradata = nullptr;
+        av_context_->extradata_size = 0;
+        av_context_->thread_count = 1;
+        av_context_->thread_type = FF_THREAD_SLICE;
+        av_context_->get_buffer2 = av_get_buffer2;
+        av_context_->opaque = this;
+        hardware_format_ = AV_PIX_FMT_NONE;
+        attach_hardware_device(codec);
+        if (codec->capabilities & AV_CODEC_CAP_HARDWARE && !av_context_->hw_device_ctx) {
+            av_context_.reset();
+            return false;
+        }
+        if (const int res = avcodec_open2(av_context_.get(), codec, nullptr); res < 0) {
+            RTC_LOG(LS_ERROR) << "avcodec_open2 error for " << codec->name << ": " << res;
+            av_context_.reset();
+            hardware_format_ = AV_PIX_FMT_NONE;
+            return false;
         }
         return true;
     }
