@@ -3,10 +3,12 @@
 //
 
 #ifndef IS_ANDROID
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <mutex>
 #include <string_view>
+#include <vector>
 #include <common_video/h264/h264_common.h>
 #include <common_video/h265/h265_common.h>
 #include <libyuv/convert.h>
@@ -43,6 +45,14 @@ constexpr std::array<std::pair<const char*, const char*>, 16> kLowLatencyOptions
     {"low_power", "0"},
 }};
 
+constexpr std::array<std::string_view, 5> kEncoderPriority = {
+    "_nvenc",
+    "_amf",
+    "_videotoolbox",
+    "_vaapi",
+    "_d3d12va",
+};
+
 namespace ffmpeg {
     HardwareEncoder::HardwareEncoder(const AVCodec* codec, const webrtc::VideoCodecType codec_type): codec_(codec), codec_type_(codec_type), bitstream_parser_(create_bitstream_parser(codec_type)) {}
 
@@ -57,12 +67,16 @@ namespace ffmpeg {
         if (const auto it = found.find(codec_id); it != found.end()) {
             return it->second;
         }
-        const AVCodec* result = nullptr;
+        std::vector<const AVCodec*> candidates;
         void* iterator = nullptr;
         while (const AVCodec* codec = av_codec_iterate(&iterator)) {
-            if (codec->id != codec_id || !av_codec_is_encoder(codec) || !(codec->capabilities & (AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_HYBRID))) {
-                continue;
+            if (codec->id == codec_id && av_codec_is_encoder(codec) && codec->capabilities & (AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_HYBRID)) {
+                candidates.push_back(codec);
             }
+        }
+        std::ranges::stable_sort(candidates, {}, priority);
+        const AVCodec* result = nullptr;
+        for (const AVCodec* codec : candidates) {
             if (probe(codec)) {
                 result = codec;
                 break;
@@ -71,6 +85,14 @@ namespace ffmpeg {
         RTC_LOG(LS_INFO) << "Hardware encoder for " << avcodec_get_name(codec_id) << ": " << (result ? result->name : "none");
         found[codec_id] = result;
         return result;
+    }
+
+    size_t HardwareEncoder::priority(const AVCodec* codec) {
+        const std::string_view name = codec->name;
+        const auto match = std::ranges::find_if(kEncoderPriority, [&name](const std::string_view suffix) {
+            return name.ends_with(suffix);
+        });
+        return static_cast<size_t>(std::distance(kEncoderPriority.begin(), match));
     }
 
     bool HardwareEncoder::probe(const AVCodec* codec) {
