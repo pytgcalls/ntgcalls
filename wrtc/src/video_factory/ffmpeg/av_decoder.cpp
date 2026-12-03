@@ -389,12 +389,22 @@ namespace ffmpeg {
         }
         packet->size = static_cast<int>(input_image.size());
         int result = avcodec_send_packet(av_context_.get(), packet.get());
+        if (result == AVERROR(EAGAIN)) {
+            if (const int32_t drained = receive(input_image); drained != WEBRTC_VIDEO_CODEC_OK) {
+                return drained;
+            }
+            result = avcodec_send_packet(av_context_.get(), packet.get());
+        }
         if (result < 0) {
             RTC_LOG(LS_ERROR) << "avcodec_send_packet error: " << result;
             report_error();
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
-        result = avcodec_receive_frame(av_context_.get(), av_frame_.get());
+        return receive(input_image);
+    }
+
+    int32_t AvDecoder::receive(const webrtc::EncodedImage& input_image) {
+        const int result = avcodec_receive_frame(av_context_.get(), av_frame_.get());
         if (result == AVERROR(EAGAIN)) {
             return WEBRTC_VIDEO_CODEC_OK;
         }
