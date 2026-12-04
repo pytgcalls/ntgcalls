@@ -4,8 +4,6 @@
 
 #ifndef IS_ANDROID
 #include <algorithm>
-#include <map>
-#include <mutex>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #ifdef IS_LINUX
 #include <dlfcn.h>
@@ -48,6 +46,7 @@ namespace ffmpeg {
         AVBufferRef* device = nullptr;
         const bool result = create(&device, type) >= 0;
         av_buffer_unref(&device);
+        collect();
         return found[type] = result;
     }
 
@@ -73,11 +72,42 @@ namespace ffmpeg {
         return !configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX | AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX).empty();
     }
 
+    std::mutex& HardwareDevice::devices_mutex() {
+        static auto* mutex = new std::mutex;
+        return *mutex;
+    }
+
+    std::map<AVHWDeviceType, AVBufferRef*>& HardwareDevice::devices() {
+        static auto* shared = new std::map<AVHWDeviceType, AVBufferRef*>;
+        return *shared;
+    }
+
     int HardwareDevice::create(AVBufferRef** device, const AVHWDeviceType type) {
-        if (!libraries_available(type)) {
-            return AVERROR(ENOSYS);
+        const std::lock_guard lock(devices_mutex());
+        auto& shared = devices();
+        if (const auto it = shared.find(type); it == shared.end()) {
+            if (!libraries_available(type)) {
+                return AVERROR(ENOSYS);
+            }
+            AVBufferRef* created = nullptr;
+            if (const int result = av_hwdevice_ctx_create(&created, type, nullptr, nullptr, 0); result < 0) {
+                return result;
+            }
+            shared[type] = created;
         }
-        return av_hwdevice_ctx_create(device, type, nullptr, nullptr, 0);
+        *device = av_buffer_ref(shared[type]);
+        return *device ? 0 : AVERROR(ENOMEM);
+    }
+
+    void HardwareDevice::collect() {
+        const std::lock_guard lock(devices_mutex());
+        std::erase_if(devices(), [](auto& entry) {
+            if (av_buffer_get_ref_count(entry.second) > 1) {
+                return false;
+            }
+            av_buffer_unref(&entry.second);
+            return true;
+        });
     }
 } // ffmpeg
 #endif

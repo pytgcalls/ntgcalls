@@ -213,6 +213,7 @@ namespace ffmpeg {
     int32_t HardwareEncoder::Release() {
         context_.reset();
         device_.reset();
+        HardwareDevice::collect();
         frame_.reset();
         packet_.reset();
         pending_frames_.clear();

@@ -151,6 +151,7 @@ namespace ffmpeg {
         av_context_.reset();
         av_frame_.reset();
         transfer_frame_.reset();
+        HardwareDevice::collect();
         hardware_format_ = AV_PIX_FMT_NONE;
         return WEBRTC_VIDEO_CODEC_OK;
     }

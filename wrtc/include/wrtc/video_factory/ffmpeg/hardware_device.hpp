@@ -7,6 +7,8 @@
 #ifndef IS_ANDROID
 #include <array>
 #include <initializer_list>
+#include <map>
+#include <mutex>
 #include <vector>
 
 extern "C" {
@@ -35,8 +37,14 @@ namespace ffmpeg {
 
         static bool available(AVHWDeviceType type);
 
+        static std::mutex& devices_mutex();
+
+        static std::map<AVHWDeviceType, AVBufferRef*>& devices();
+
     public:
         static int create(AVBufferRef** device, AVHWDeviceType type);
+
+        static void collect();
 
         static std::vector<const AVCodecHWConfig*> configs(const AVCodec* codec, int methods);
 
