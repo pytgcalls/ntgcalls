@@ -5,6 +5,7 @@
 #pragma once
 
 #ifndef IS_ANDROID
+#include <optional>
 #include <vector>
 #include <api/video_codecs/bitstream_parser.h>
 #include <api/video_codecs/video_decoder.h>
@@ -16,6 +17,8 @@
 namespace ffmpeg {
 
     class AvDecoder final: public webrtc::VideoDecoder {
+        static constexpr size_t kMaxPendingImages = 300;
+
         enum DecoderEvent {
             DecoderEventInit = 0,
             DecoderEventError = 1,
@@ -34,6 +37,11 @@ namespace ffmpeg {
         bool has_reported_error_;
         bool hardware_only_;
         bool hardware_lost_ = false;
+        bool software_only_ = false;
+        bool format_checked_ = false;
+        bool fell_back_ = false;
+        std::vector<webrtc::EncodedImage> pending_;
+        std::optional<Settings> settings_;
 
         void report_init();
 
@@ -54,6 +62,10 @@ namespace ffmpeg {
         int32_t receive(const webrtc::EncodedImage& input_image);
 
         [[nodiscard]] bool transfer_hardware_frame() const;
+
+        int32_t decode(const webrtc::EncodedImage& input_image);
+
+        int32_t fall_back_to_software(AVPixelFormat format);
 
         int32_t deliver_hardware_frame(const webrtc::EncodedImage& input_image, std::optional<int> qp);
 
