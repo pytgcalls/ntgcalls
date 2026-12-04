@@ -8,6 +8,9 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <vector>
+#include <api/video/i420_buffer.h>
+#include <api/video/video_frame_buffer.h>
 #include <api/video/video_rotation.h>
 #include <wrtc/utils/binary.hpp>
 
@@ -27,7 +30,8 @@ namespace ntgcalls::media::composer {
         };
 
         struct Tile {
-            bytes::binary frame;
+            webrtc::scoped_refptr<webrtc::VideoFrameBuffer> frame;
+            webrtc::VideoRotation rotation = webrtc::kVideoRotation_0;
             uint16_t width = 0;
             uint16_t height = 0;
             Rect from;
@@ -48,7 +52,13 @@ namespace ntgcalls::media::composer {
 
         bool expire(Clock::time_point now);
 
-        void draw(uint8_t* output, const Tile& tile, const Rect& area) const;
+        std::vector<std::pair<Tile, Rect>> snapshot();
+
+        void render(webrtc::I420Buffer& output);
+
+        void draw(webrtc::I420Buffer& output, const Tile& tile, const Rect& area) const;
+
+        [[nodiscard]] std::pair<int, int> fit(const Tile& tile, const Rect& area) const;
 
         [[nodiscard]] Rect cell(size_t index, size_t count) const;
 
@@ -60,16 +70,20 @@ namespace ntgcalls::media::composer {
 
         static int even(double value);
 
-        static bytes::binary rotate(const bytes::binary& frame, uint16_t width, uint16_t height, webrtc::VideoRotation rotation);
+        static const Rect& largest(const Tile& tile);
+
+        static webrtc::scoped_refptr<webrtc::I420BufferInterface> prepare(const Tile& tile, int width, int height);
 
     public:
         VideoComposer(uint16_t width, uint16_t height);
 
-        void update(int64_t ssrc, bytes::binary frame, uint16_t width, uint16_t height, webrtc::VideoRotation rotation);
+        void update(int64_t ssrc, const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& frame, webrtc::VideoRotation rotation);
 
         void remove(int64_t ssrc);
 
         bytes::unique_binary compose();
+
+        webrtc::scoped_refptr<webrtc::I420Buffer> compose_buffer();
 
         [[nodiscard]] size_t frame_size() const;
     };

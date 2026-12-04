@@ -5,7 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <ranges>
-#include <libyuv/rotate.h>
+#include <libyuv/convert.h>
+#include <libyuv/planar_functions.h>
 #include <libyuv/scale.h>
 #include <ntgcalls/media/composer/video_composer.hpp>
 #include <rtc_base/logging.h>
@@ -17,14 +18,13 @@ namespace ntgcalls::media::composer {
         return static_cast<size_t>(width_) * height_ * 3 / 2;
     }
 
-    void VideoComposer::update(const int64_t ssrc, bytes::binary frame, const uint16_t width, const uint16_t height, const webrtc::VideoRotation rotation) {
-        if (width == 0 || height == 0 || frame.size() < static_cast<size_t>(width) * height * 3 / 2) {
+    void VideoComposer::update(const int64_t ssrc, const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& frame, const webrtc::VideoRotation rotation) {
+        if (!frame || frame->width() <= 0 || frame->height() <= 0) {
             return;
         }
         const bool transposed = rotation == webrtc::kVideoRotation_90 || rotation == webrtc::kVideoRotation_270;
-        if (rotation != webrtc::kVideoRotation_0) {
-            frame = rotate(frame, width, height, rotation);
-        }
+        const auto width = static_cast<uint16_t>(frame->width());
+        const auto height = static_cast<uint16_t>(frame->height());
         const std::lock_guard lock(mutex_);
         const auto now = Clock::now();
         auto& tile = tiles_[ssrc];
@@ -32,7 +32,8 @@ namespace ntgcalls::media::composer {
         if (!tile.placed) {
             RTC_LOG(LS_INFO) << "Composing video " << ssrc << " " << width << "x" << height << " rotation " << static_cast<int>(rotation);
         }
-        tile.frame = std::move(frame);
+        tile.frame = frame;
+        tile.rotation = rotation;
         tile.width = transposed ? height : width;
         tile.height = transposed ? width : height;
         tile.last_seen = now;
@@ -51,23 +52,50 @@ namespace ntgcalls::media::composer {
     }
 
     bytes::unique_binary VideoComposer::compose() {
+        const auto buffer = compose_buffer();
+        const auto luma_size = static_cast<size_t>(width_) * height_;
+        auto output = bytes::make_unique_binary(frame_size());
+        libyuv::I420Copy(
+            buffer->DataY(), buffer->StrideY(),
+            buffer->DataU(), buffer->StrideU(),
+            buffer->DataV(), buffer->StrideV(),
+            output.get(), width_,
+            output.get() + luma_size, width_ / 2,
+            output.get() + luma_size + luma_size / 4, width_ / 2,
+            width_, height_
+        );
+        return output;
+    }
+
+    webrtc::scoped_refptr<webrtc::I420Buffer> VideoComposer::compose_buffer() {
+        auto buffer = webrtc::I420Buffer::Create(width_, height_);
+        render(*buffer);
+        return buffer;
+    }
+
+    void VideoComposer::render(webrtc::I420Buffer& output) {
+        libyuv::I420Rect(output.MutableDataY(), output.StrideY(), output.MutableDataU(), output.StrideU(), output.MutableDataV(), output.StrideV(), 0, 0, width_, height_, 0, 128, 128);
+        for (const auto& [tile, area] : snapshot()) {
+            draw(output, tile, area);
+        }
+    }
+
+    std::vector<std::pair<VideoComposer::Tile, VideoComposer::Rect>> VideoComposer::snapshot() {
         const std::lock_guard lock(mutex_);
         const auto now = Clock::now();
         if (expire(now)) {
             relayout(now);
         }
-        const auto luma_size = static_cast<size_t>(width_) * height_;
-        auto output = bytes::make_unique_binary(frame_size());
-        std::memset(output.get(), 0, luma_size);
-        std::memset(output.get() + luma_size, 128, luma_size / 2);
+        std::vector<std::pair<Tile, Rect>> tiles;
+        tiles.reserve(tiles_.size());
         for (const bool leaving : {true, false}) {
             for (const auto& tile : tiles_ | std::views::values) {
-                if (tile.leaving == leaving) {
-                    draw(output.get(), tile, current(tile, now));
+                if (tile.leaving == leaving && tile.frame) {
+                    tiles.emplace_back(tile, current(tile, now));
                 }
             }
         }
-        return output;
+        return tiles;
     }
 
     bool VideoComposer::expire(const Clock::time_point now) {
@@ -143,55 +171,48 @@ namespace ntgcalls::media::composer {
         return static_cast<int>(std::lround(value / 2)) * 2;
     }
 
-    bytes::binary VideoComposer::rotate(const bytes::binary& frame, const uint16_t width, const uint16_t height, const webrtc::VideoRotation rotation) {
-        const bool transposed = rotation == webrtc::kVideoRotation_90 || rotation == webrtc::kVideoRotation_270;
-        const int output_width = transposed ? height : width;
-        const auto luma_size = static_cast<size_t>(width) * height;
-        const auto chroma_width = (width + 1) / 2;
-        const auto chroma_size = static_cast<size_t>(chroma_width) * ((height + 1) / 2);
-        const auto output_chroma_width = (output_width + 1) / 2;
-        bytes::binary output(frame.size());
-        libyuv::I420Rotate(
-            frame.data(), width,
-            frame.data() + luma_size, chroma_width,
-            frame.data() + luma_size + chroma_size, chroma_width,
-            output.data(), output_width,
-            output.data() + luma_size, output_chroma_width,
-            output.data() + luma_size + chroma_size, output_chroma_width,
-            width, height,
-            static_cast<libyuv::RotationMode>(rotation)
-        );
-        return output;
+    const VideoComposer::Rect& VideoComposer::largest(const Tile& tile) {
+        return tile.to.width * tile.to.height >= tile.from.width * tile.from.height ? tile.to : tile.from;
     }
 
-    void VideoComposer::draw(uint8_t* output, const Tile& tile, const Rect& area) const {
+    std::pair<int, int> VideoComposer::fit(const Tile& tile, const Rect& area) const {
         const double scale = std::min(area.width / tile.width, area.height / tile.height);
-        const double fitted_width = tile.width * scale;
-        const double fitted_height = tile.height * scale;
+        return {std::min(even(tile.width * scale), static_cast<int>(width_)), std::min(even(tile.height * scale), static_cast<int>(height_))};
+    }
+
+    webrtc::scoped_refptr<webrtc::I420BufferInterface> VideoComposer::prepare(const Tile& tile, const int width, const int height) {
+        const bool transposed = tile.rotation == webrtc::kVideoRotation_90 || tile.rotation == webrtc::kVideoRotation_270;
+        const int source_width = transposed ? height : width;
+        const int source_height = transposed ? width : height;
+        auto scaled = tile.frame->width() == source_width && tile.frame->height() == source_height ? tile.frame->ToI420() : tile.frame->Scale(source_width, source_height)->ToI420();
+        if (!scaled || tile.rotation == webrtc::kVideoRotation_0) {
+            return scaled;
+        }
+        return webrtc::I420Buffer::Rotate(*scaled, tile.rotation);
+    }
+
+    void VideoComposer::draw(webrtc::I420Buffer& output, const Tile& tile, const Rect& area) const {
+        const auto [fitted_width, fitted_height] = fit(tile, area);
         const int x = std::clamp(even(area.x + (area.width - fitted_width) / 2), 0, static_cast<int>(width_));
         const int y = std::clamp(even(area.y + (area.height - fitted_height) / 2), 0, static_cast<int>(height_));
-        const int width = std::min(even(fitted_width), static_cast<int>(width_) - x);
-        const int height = std::min(even(fitted_height), static_cast<int>(height_) - y);
+        const int width = std::min(fitted_width, static_cast<int>(width_) - x);
+        const int height = std::min(fitted_height, static_cast<int>(height_) - y);
         if (width < 2 || height < 2) {
             return;
         }
-        const auto source_luma = static_cast<size_t>(tile.width) * tile.height;
-        const auto source_chroma_width = (tile.width + 1) / 2;
-        const auto source_chroma = static_cast<size_t>(source_chroma_width) * ((tile.height + 1) / 2);
-        const auto* source = tile.frame.data();
-        const auto output_luma = static_cast<size_t>(width_) * height_;
-        const auto output_chroma_width = width_ / 2;
-        auto* luma = output + static_cast<size_t>(y) * width_ + x;
-        auto* chroma_u = output + output_luma + static_cast<size_t>(y / 2) * output_chroma_width + x / 2;
-        auto* chroma_v = chroma_u + output_luma / 4;
+        const auto [target_width, target_height] = fit(tile, largest(tile));
+        const auto source = prepare(tile, std::max(target_width, 2), std::max(target_height, 2));
+        if (!source) {
+            return;
+        }
         libyuv::I420Scale(
-            source, tile.width,
-            source + source_luma, source_chroma_width,
-            source + source_luma + source_chroma, source_chroma_width,
-            tile.width, tile.height,
-            luma, width_,
-            chroma_u, output_chroma_width,
-            chroma_v, output_chroma_width,
+            source->DataY(), source->StrideY(),
+            source->DataU(), source->StrideU(),
+            source->DataV(), source->StrideV(),
+            source->width(), source->height(),
+            output.MutableDataY() + static_cast<size_t>(y) * output.StrideY() + x, output.StrideY(),
+            output.MutableDataU() + static_cast<size_t>(y / 2) * output.StrideU() + x / 2, output.StrideU(),
+            output.MutableDataV() + static_cast<size_t>(y / 2) * output.StrideV() + x / 2, output.StrideV(),
             width, height,
             libyuv::kFilterBox
         );

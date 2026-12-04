@@ -5,11 +5,11 @@
 #include <ranges>
 #include <api/video/encoded_image.h>
 #include <api/video/i420_buffer.h>
-#include <libyuv/planar_functions.h>
 #include <media/base/media_constants.h>
 #include <modules/video_coding/include/video_codec_interface.h>
 #include <modules/video_coding/include/video_error_codes.h>
 #include <ntgcalls/media/video_sink.hpp>
+#include <ntgcalls/media/composer/binary_frame_buffer.hpp>
 #include <ntgcalls/media/mixers/video_mixer.hpp>
 #include <rtc_base/logging.h>
 #include <rtc_base/time_utils.h>
@@ -120,24 +120,7 @@ namespace ntgcalls::media::mixers {
     }
 
     int32_t VideoMixer::Decoded(webrtc::VideoFrame& decoded_image) {
-        const auto buffer = decoded_image.video_frame_buffer()->ToI420();
-        const auto width = buffer->width();
-        const auto height = buffer->height();
-        const auto chroma_width = (width + 1) / 2;
-        const auto chroma_height = (height + 1) / 2;
-        const auto luma_size = static_cast<size_t>(width) * height;
-        const auto chroma_size = static_cast<size_t>(chroma_width) * chroma_height;
-        bytes::binary frame(luma_size + chroma_size * 2);
-        libyuv::I420Copy(
-            buffer->DataY(), buffer->StrideY(),
-            buffer->DataU(), buffer->StrideU(),
-            buffer->DataV(), buffer->StrideV(),
-            frame.data(), width,
-            frame.data() + luma_size, chroma_width,
-            frame.data() + luma_size + chroma_size, chroma_width,
-            width, height
-        );
-        composer_->update(decoding_ssrc_, std::move(frame), static_cast<uint16_t>(width), static_cast<uint16_t>(height), decoded_image.rotation());
+        composer_->update(decoding_ssrc_, decoded_image.video_frame_buffer(), decoded_image.rotation());
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
@@ -146,7 +129,7 @@ namespace ntgcalls::media::mixers {
             return;
         }
         for (auto& frame : frames) {
-            composer_->update(frame.ssrc, std::move(frame.data), frame.frame_data.width, frame.frame_data.height, frame.frame_data.rotation);
+            composer_->update(frame.ssrc, composer::BinaryFrameBuffer::create(std::move(frame.data), frame.frame_data.width, frame.frame_data.height), frame.frame_data.rotation);
         }
     }
 
@@ -173,16 +156,7 @@ namespace ntgcalls::media::mixers {
         if (!description) {
             return;
         }
-        const int width = description->width & ~1;
-        const int height = description->height & ~1;
-        const auto composed = composer_->compose();
-        const auto luma_size = static_cast<size_t>(width) * height;
-        const auto buffer = webrtc::I420Buffer::Copy(
-            width, height,
-            composed.get(), width,
-            composed.get() + luma_size, width / 2,
-            composed.get() + luma_size + luma_size / 4, width / 2
-        );
+        const auto buffer = composer_->compose_buffer();
         encode_timestamp_ += 90000 / std::max<int>(description->fps, 1);
         const auto frame = webrtc::VideoFrame::Builder()
                                .set_video_frame_buffer(buffer)
