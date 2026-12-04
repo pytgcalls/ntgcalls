@@ -337,8 +337,23 @@ namespace ffmpeg {
         return decoder->hardware_only_ ? AV_PIX_FMT_NONE : software;
     }
 
-    int32_t AvDecoder::deliver_hardware_frame(const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
+    bool AvDecoder::transfer_hardware_frame() const {
+        transfer_frame_->format = reinterpret_cast<AVHWFramesContext*>(av_frame_->hw_frames_ctx->data)->sw_format;
+        transfer_frame_->width = av_frame_->width;
+        transfer_frame_->height = av_frame_->height;
+        if (av_frame_get_buffer(transfer_frame_.get(), 0) < 0) {
+            av_frame_unref(transfer_frame_.get());
+            return false;
+        }
         if (av_hwframe_transfer_data(transfer_frame_.get(), av_frame_.get(), 0) < 0) {
+            av_frame_unref(transfer_frame_.get());
+            return false;
+        }
+        return true;
+    }
+
+    int32_t AvDecoder::deliver_hardware_frame(const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
+        if (!transfer_hardware_frame()) {
             av_frame_unref(av_frame_.get());
             report_error();
             return WEBRTC_VIDEO_CODEC_ERROR;

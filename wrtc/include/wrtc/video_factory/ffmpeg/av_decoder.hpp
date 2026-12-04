@@ -53,6 +53,8 @@ namespace ffmpeg {
 
         int32_t receive(const webrtc::EncodedImage& input_image);
 
+        [[nodiscard]] bool transfer_hardware_frame() const;
+
         int32_t deliver_hardware_frame(const webrtc::EncodedImage& input_image, std::optional<int> qp);
 
         void deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, std::optional<int> qp) const;
