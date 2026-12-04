@@ -389,15 +389,20 @@ namespace ffmpeg {
             key_frame = std::ranges::find(*frame_types, webrtc::VideoFrameType::kVideoFrameKey) != frame_types->end();
         }
         if (needs_reopen(aligned(frame.width()), aligned(frame.height()))) {
-            if (const int32_t result = open(aligned(frame.width()), aligned(frame.height())); result != WEBRTC_VIDEO_CODEC_OK) {
-                return result;
+            if (open(aligned(frame.width()), aligned(frame.height())) != WEBRTC_VIDEO_CODEC_OK) {
+                return fall_back_to_software();
             }
             key_frame = true;
         }
-        if (const int32_t result = send_frame(frame, key_frame); result != WEBRTC_VIDEO_CODEC_OK) {
-            return result;
+        if (send_frame(frame, key_frame) != WEBRTC_VIDEO_CODEC_OK || receive_packets() != WEBRTC_VIDEO_CODEC_OK) {
+            return fall_back_to_software();
         }
-        return receive_packets();
+        return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    int32_t HardwareEncoder::fall_back_to_software() const {
+        RTC_LOG(LS_WARNING) << "Hardware encoder " << codec_->name << " failed, encoding in software";
+        return WEBRTC_VIDEO_CODEC_FALLBACK_SOFTWARE;
     }
 
     void HardwareEncoder::SetRates(const RateControlParameters& parameters) {

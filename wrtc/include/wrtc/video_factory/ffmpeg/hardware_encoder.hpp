@@ -63,6 +63,8 @@ namespace ffmpeg {
 
         int32_t receive_packets();
 
+        [[nodiscard]] int32_t fall_back_to_software() const;
+
         [[nodiscard]] bool is_filler(uint8_t header) const;
 
         [[nodiscard]] webrtc::scoped_refptr<webrtc::EncodedImageBuffer> without_filler(std::span<const uint8_t> data) const;
