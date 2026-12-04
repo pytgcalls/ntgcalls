@@ -16,6 +16,7 @@
 #include <modules/video_coding/include/video_codec_interface.h>
 #include <modules/video_coding/include/video_error_codes.h>
 #include <modules/video_coding/svc/create_scalability_structure.h>
+#include <rtc_base/buffer.h>
 #include <rtc_base/logging.h>
 #include <wrtc/video_factory/codec_specific.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
@@ -318,17 +319,14 @@ namespace ffmpeg {
         if (codec_type_ != webrtc::kVideoCodecH264 && codec_type_ != webrtc::kVideoCodecH265) {
             return webrtc::EncodedImageBuffer::Create(data.data(), data.size());
         }
-        std::vector<uint8_t> output;
-        output.reserve(data.size());
+        auto output = webrtc::Buffer::CreateWithCapacity(data.size());
         for (const auto& [start_offset, payload_start_offset, payload_size] : webrtc::H264::FindNaluIndices(data)) {
             if (payload_size == 0 || is_filler(data[payload_start_offset])) {
                 continue;
             }
-            const auto begin = data.begin() + static_cast<std::ptrdiff_t>(start_offset);
-            const auto end = data.begin() + static_cast<std::ptrdiff_t>(payload_start_offset + payload_size);
-            output.insert(output.end(), begin, end);
+            output.AppendData(data.subspan(start_offset, payload_start_offset + payload_size - start_offset));
         }
-        return webrtc::EncodedImageBuffer::Create(output.data(), output.size());
+        return webrtc::EncodedImageBuffer::Create(std::move(output));
     }
 
     int32_t HardwareEncoder::receive_packets() {
