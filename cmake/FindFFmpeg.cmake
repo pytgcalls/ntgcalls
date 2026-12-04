@@ -9,6 +9,8 @@ set(AVCODEC_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avcodec${CMAKE_STATIC_LIBRARY_SUFF
 set(AVFORMAT_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avformat${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(AVUTIL_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avutil${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(SWRESAMPLE_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}swresample${CMAKE_STATIC_LIBRARY_SUFFIX})
+set(SWSCALE_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}swscale${CMAKE_STATIC_LIBRARY_SUFFIX})
+set(AVFILTER_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avfilter${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(VA_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}va${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(VA_DRM_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}va-drm${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(VDPAU_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}vdpau${CMAKE_STATIC_LIBRARY_SUFFIX})
@@ -126,5 +128,27 @@ if (NOT TARGET ffmpeg::swresample)
 
     if (IS_LINUX)
         set_target_properties(ffmpeg::swresample PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
+    endif ()
+endif ()
+
+if (NOT TARGET ffmpeg::swscale)
+    add_library(ffmpeg::swscale STATIC IMPORTED GLOBAL)
+    set_target_properties(ffmpeg::swscale PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_SRC}/include"
+            IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/${SWSCALE_LIB}")
+
+    if (IS_LINUX)
+        set_target_properties(ffmpeg::swscale PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
+    endif ()
+endif ()
+
+if (NOT TARGET ffmpeg::avfilter)
+    add_library(ffmpeg::avfilter STATIC IMPORTED GLOBAL)
+    set_target_properties(ffmpeg::avfilter PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_SRC}/include"
+            IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/${AVFILTER_LIB}")
+
+    if (IS_LINUX)
+        set_target_properties(ffmpeg::avfilter PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
     endif ()
 endif ()

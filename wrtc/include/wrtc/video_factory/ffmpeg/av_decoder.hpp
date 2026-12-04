@@ -13,11 +13,15 @@
 #include <wrtc/utils/binary.hpp>
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_downloader.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
+#include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 
 namespace ffmpeg {
 
     class AvDecoder final: public webrtc::VideoDecoder {
         static constexpr size_t kMaxPendingImages = 300;
+        static constexpr int kExtraHardwareFrames = 8;
 
         enum DecoderEvent {
             DecoderEventInit = 0,
@@ -29,9 +33,9 @@ namespace ffmpeg {
         std::unique_ptr<AVCodecContext, AVCodecContextDeleter> av_context_;
         std::unique_ptr<webrtc::BitstreamParser> bitstream_parser_;
         std::unique_ptr<AVFrame, AVFrameDeleter> av_frame_;
-        std::unique_ptr<AVFrame, AVFrameDeleter> transfer_frame_;
         AVPixelFormat hardware_format_ = AV_PIX_FMT_NONE;
         webrtc::VideoFrameBufferPool ffmpeg_buffer_pool_;
+        std::shared_ptr<HardwareDownloader> downloader_ = std::make_shared<HardwareDownloader>();
         webrtc::DecodedImageCallback* decoded_image_callback_;
         bool has_reported_init_;
         bool has_reported_error_;
@@ -61,15 +65,17 @@ namespace ffmpeg {
 
         int32_t receive(const webrtc::EncodedImage& input_image);
 
-        [[nodiscard]] bool transfer_hardware_frame() const;
+        [[nodiscard]] AVPixelFormat software_format() const;
 
         int32_t decode(const webrtc::EncodedImage& input_image);
 
         int32_t fall_back_to_software(AVPixelFormat format);
 
+        void prefetch(const webrtc::scoped_refptr<HardwareFrameBuffer>& buffer);
+
         int32_t deliver_hardware_frame(const webrtc::EncodedImage& input_image, std::optional<int> qp);
 
-        void deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, std::optional<int> qp) const;
+        void deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, std::optional<int> qp, bool tone_mapped) const;
 
         bool is_initialized() const;
 

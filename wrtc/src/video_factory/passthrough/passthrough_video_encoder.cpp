@@ -16,6 +16,7 @@
 #include <rtc_base/bitstream_reader.h>
 #include <rtc_base/logging.h>
 #include <wrtc/video_factory/codec_specific.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
 #include <wrtc/video_factory/passthrough/h264_profile.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
 
@@ -56,6 +57,7 @@ namespace wrtc::video_factory {
             decoder_codec_ = std::nullopt;
         }
         decoded_ = std::nullopt;
+        delayed_ = std::nullopt;
         pending_.clear();
         mode_ = Mode::Forward;
         return WEBRTC_VIDEO_CODEC_OK;
@@ -163,11 +165,21 @@ namespace wrtc::video_factory {
         callback_->OnEncodedImage(image, &info);
     }
 
-    void PassthroughVideoEncoder::encode(const webrtc::VideoFrame& input, const uint32_t rtp_timestamp, const bool keyframe) const {
+    void PassthroughVideoEncoder::prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
+#ifndef IS_ANDROID
+        if (const auto* hardware = dynamic_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get())) {
+            hardware->prepare(codec_settings_.width, codec_settings_.height);
+        }
+#endif
+    }
+
+    void PassthroughVideoEncoder::encode(const webrtc::VideoFrame& input, const uint32_t rtp_timestamp, const bool keyframe) {
         if (!decoded_) {
             return;
         }
-        auto buffer = decoded_->video_frame_buffer();
+        const auto delayed = std::exchange(delayed_, decoded_);
+        prepare(delayed_->video_frame_buffer());
+        auto buffer = (delayed ? *delayed : *decoded_).video_frame_buffer();
         if (buffer->width() != codec_settings_.width || buffer->height() != codec_settings_.height) {
             buffer = buffer->Scale(codec_settings_.width, codec_settings_.height);
         }

@@ -16,7 +16,7 @@ target_link_libraries(wrtc PUBLIC WebRTC::webrtc Boost::json)
 
 setup_platform_flags(wrtc ON)
 
-target_link_libraries(wrtc PUBLIC ffmpeg::avcodec ffmpeg::avformat ffmpeg::avutil ffmpeg::swresample)
+target_link_libraries(wrtc PUBLIC ffmpeg::avfilter ffmpeg::swscale ffmpeg::avformat ffmpeg::avcodec ffmpeg::swresample ffmpeg::avutil)
 
 if (NOT ANDROID)
     target_link_libraries(wrtc PRIVATE cisco::OpenH264)

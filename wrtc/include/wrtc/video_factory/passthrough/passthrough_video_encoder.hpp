@@ -41,6 +41,7 @@ namespace wrtc::video_factory {
         Mode mode_ = Mode::Forward;
         std::vector<utils::encoded::EncodedFrame> pending_;
         std::optional<webrtc::VideoFrame> decoded_;
+        std::optional<webrtc::VideoFrame> delayed_;
         uint32_t decode_timestamp_ = 0;
         int64_t window_start_us_ = -1;
         size_t window_bytes_ = 0;
@@ -72,7 +73,9 @@ namespace wrtc::video_factory {
 
         void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp);
 
-        void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe) const;
+        void prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const;
+
+        void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe);
 
         bool ensure_decoder(models::Codec codec);
 

@@ -16,6 +16,7 @@
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
 
 namespace ffmpeg {
 
@@ -48,6 +49,8 @@ namespace ffmpeg {
         int64_t bitrate_ = 0;
         int64_t opened_bitrate_ = 0;
         int64_t next_pts_ = 0;
+        HardwareScaler scaler_;
+        bool gpu_input_ = true;
 
         int32_t open(int width, int height);
 
@@ -58,6 +61,12 @@ namespace ffmpeg {
         [[nodiscard]] bool fill_frame(const webrtc::VideoFrame& frame) const;
 
         static int aligned(int size);
+
+        std::unique_ptr<AVFrame, AVFrameDeleter> gpu_frame(const webrtc::VideoFrame& frame);
+
+        [[nodiscard]] std::unique_ptr<AVFrame, AVFrameDeleter> cpu_frame(const webrtc::VideoFrame& frame) const;
+
+        int submit(AVFrame* input, int64_t pts, bool key_frame) const;
 
         int32_t send_frame(const webrtc::VideoFrame& frame, bool key_frame);
 

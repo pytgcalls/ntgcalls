@@ -22,6 +22,8 @@
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
+#include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 
 extern "C" {
 #include <libavutil/hwcontext.h>
@@ -213,6 +215,7 @@ namespace ffmpeg {
 
     int32_t HardwareEncoder::Release() {
         context_.reset();
+        scaler_.reset();
         device_.reset();
         HardwareDevice::collect();
         frame_.reset();
@@ -274,8 +277,62 @@ namespace ffmpeg {
         ) == 0;
     }
 
-    int32_t HardwareEncoder::send_frame(const webrtc::VideoFrame& frame, bool key_frame) {
+    std::unique_ptr<AVFrame, AVFrameDeleter> HardwareEncoder::gpu_frame(const webrtc::VideoFrame& frame) {
+        if (!gpu_input_ || !context_->hw_frames_ctx || !device_) {
+            return nullptr;
+        }
+        const auto* buffer = dynamic_cast<const HardwareFrameBuffer*>(frame.video_frame_buffer().get());
+        if (!buffer) {
+            return nullptr;
+        }
+        const AVFrame* source = buffer->frame();
+        if (ToneMapper::is_hdr(source) || !source->hw_frames_ctx || reinterpret_cast<const AVHWFramesContext*>(source->hw_frames_ctx->data)->device_ref->data != device_->data) {
+            return nullptr;
+        }
+        std::unique_ptr<AVFrame, AVFrameDeleter> output(av_frame_alloc());
+        if (!output || !scaler_.scale(source, context_->width, context_->height, AV_PIX_FMT_NV12, output.get())) {
+            gpu_input_ = false;
+            scaler_.reset();
+            return nullptr;
+        }
+        return output;
+    }
+
+    std::unique_ptr<AVFrame, AVFrameDeleter> HardwareEncoder::cpu_frame(const webrtc::VideoFrame& frame) const {
         if (!fill_frame(frame)) {
+            return nullptr;
+        }
+        std::unique_ptr<AVFrame, AVFrameDeleter> output(av_frame_alloc());
+        if (!output) {
+            return nullptr;
+        }
+        if (!context_->hw_frames_ctx) {
+            return av_frame_ref(output.get(), frame_.get()) < 0 ? nullptr : std::move(output);
+        }
+        if (av_hwframe_get_buffer(context_->hw_frames_ctx, output.get(), 0) < 0 || av_hwframe_transfer_data(output.get(), frame_.get(), 0) < 0) {
+            return nullptr;
+        }
+        return output;
+    }
+
+    int HardwareEncoder::submit(AVFrame* input, const int64_t pts, const bool key_frame) const {
+        input->pts = pts;
+        input->pict_type = key_frame ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
+        if (key_frame) {
+            input->flags |= AV_FRAME_FLAG_KEY;
+        } else {
+            input->flags &= ~AV_FRAME_FLAG_KEY;
+        }
+        return avcodec_send_frame(context_.get(), input);
+    }
+
+    int32_t HardwareEncoder::send_frame(const webrtc::VideoFrame& frame, bool key_frame) {
+        auto input = gpu_frame(frame);
+        const bool on_gpu = input != nullptr;
+        if (!input) {
+            input = cpu_frame(frame);
+        }
+        if (!input) {
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
         const int64_t pts = next_pts_++;
@@ -284,23 +341,16 @@ namespace ffmpeg {
             key_frame = layer_config.IsKeyframe();
             layer_configs_.emplace(pts, layer_config);
         }
-        frame_->pts = pts;
-        frame_->pict_type = key_frame ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
-        if (key_frame) {
-            frame_->flags |= AV_FRAME_FLAG_KEY;
-        } else {
-            frame_->flags &= ~AV_FRAME_FLAG_KEY;
-        }
-        const AVFrame* input = frame_.get();
-        const std::unique_ptr<AVFrame, AVFrameDeleter> hardware_frame(context_->hw_frames_ctx ? av_frame_alloc() : nullptr);
-        if (hardware_frame) {
-            if (av_hwframe_get_buffer(context_->hw_frames_ctx, hardware_frame.get(), 0) < 0 || av_hwframe_transfer_data(hardware_frame.get(), frame_.get(), 0) < 0 || av_frame_copy_props(hardware_frame.get(), frame_.get()) < 0) {
-                return WEBRTC_VIDEO_CODEC_ERROR;
-            }
-            input = hardware_frame.get();
-        }
         pending_frames_.emplace(pts, frame);
-        if (avcodec_send_frame(context_.get(), input) < 0) {
+        int result = submit(input.get(), pts, key_frame);
+        if (result < 0 && on_gpu) {
+            RTC_LOG(LS_WARNING) << codec_->name << " does not accept the scaled hardware frames, uploading them from memory";
+            gpu_input_ = false;
+            scaler_.reset();
+            input = cpu_frame(frame);
+            result = input ? submit(input.get(), pts, key_frame) : AVERROR(ENOMEM);
+        }
+        if (result < 0) {
             pending_frames_.erase(pts);
             layer_configs_.erase(pts);
             return WEBRTC_VIDEO_CODEC_ERROR;
