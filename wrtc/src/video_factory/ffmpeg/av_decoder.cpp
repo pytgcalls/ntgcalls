@@ -338,7 +338,11 @@ namespace ffmpeg {
     }
 
     bool AvDecoder::transfer_hardware_frame() const {
-        transfer_frame_->format = reinterpret_cast<AVHWFramesContext*>(av_frame_->hw_frames_ctx->data)->sw_format;
+        auto* frames = reinterpret_cast<AVHWFramesContext*>(av_frame_->hw_frames_ctx->data);
+        if (frames->device_ctx->type == AV_HWDEVICE_TYPE_AMF && av_context_->sw_pix_fmt != AV_PIX_FMT_NONE) {
+            frames->sw_format = av_context_->sw_pix_fmt;
+        }
+        transfer_frame_->format = frames->sw_format;
         transfer_frame_->width = av_frame_->width;
         transfer_frame_->height = av_frame_->height;
         if (av_frame_get_buffer(transfer_frame_.get(), 0) < 0) {
