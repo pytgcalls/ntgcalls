@@ -43,6 +43,20 @@ namespace wrtc::interfaces::media::channels {
         return preferences;
     }
 
+    std::vector<webrtc::RtpExtension> OutgoingVideoChannel::video_extensions(const std::vector<webrtc::RtpExtension>& extensions, const std::vector<webrtc::Codec>& codecs, const bool negotiated) {
+        if (negotiated || codecs.empty() || !absl::EqualsIgnoreCase(codecs.front().name, webrtc::kAv1CodecName)) {
+            return extensions;
+        }
+        if (std::ranges::any_of(extensions, [](const webrtc::RtpExtension& extension) {
+            return extension.uri == webrtc::RtpExtension::kDependencyDescriptorUri || extension.id == webrtc::RtpHeaderExtensionId(kDependencyDescriptorDefaultId);
+        })) {
+            return extensions;
+        }
+        auto result = extensions;
+        result.emplace_back(webrtc::RtpExtension::kDependencyDescriptorUri, webrtc::RtpHeaderExtensionId(kDependencyDescriptorDefaultId));
+        return result;
+    }
+
     OutgoingVideoChannel::OutgoingVideoChannel(
         webrtc::Call* call,
         ChannelManager* channel_manager,
@@ -103,8 +117,9 @@ namespace wrtc::interfaces::media::channels {
             }
         }
 
+        const auto rtp_extensions = video_extensions(media_content.rtp_extensions, codecs, negotiated);
         auto outgoing_video_description = std::make_unique<webrtc::VideoContentDescription>();
-        for (const auto& rtp_extension : media_content.rtp_extensions) {
+        for (const auto& rtp_extension : rtp_extensions) {
             outgoing_video_description->AddRtpHeaderExtension(rtp_extension);
         }
         outgoing_video_description->set_rtcp_mux(true);
@@ -126,7 +141,7 @@ namespace wrtc::interfaces::media::channels {
         outgoing_video_description->AddStream(video_send_stream_params);
 
         auto incoming_video_description = std::make_unique<webrtc::VideoContentDescription>();
-        for (const auto& rtp_extension : media_content.rtp_extensions) {
+        for (const auto& rtp_extension : rtp_extensions) {
             incoming_video_description->AddRtpHeaderExtension(webrtc::RtpExtension(rtp_extension.uri, rtp_extension.id));
         }
         incoming_video_description->set_rtcp_mux(true);

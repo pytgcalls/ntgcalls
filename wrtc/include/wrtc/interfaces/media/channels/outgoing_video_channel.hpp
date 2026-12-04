@@ -14,6 +14,8 @@
 
 namespace wrtc::interfaces::media::channels {
     class OutgoingVideoChannel {
+        static constexpr int kDependencyDescriptorDefaultId = 11;
+
         uint32_t ssrc_ = 0;
         std::unique_ptr<webrtc::BaseChannel> channel_;
         utils::SafeThread& network_thread_;
@@ -22,6 +24,8 @@ namespace wrtc::interfaces::media::channels {
         models::VideoEncoding encoding_;
         video_factory::PassthroughEncoderFactory* encoder_factory_;
         std::optional<uint64_t> queue_id_;
+
+        static std::vector<webrtc::RtpExtension> video_extensions(const std::vector<webrtc::RtpExtension>& extensions, const std::vector<webrtc::Codec>& codecs, bool negotiated);
 
         static std::vector<std::string> preferred_codecs(const models::VideoEncoding& encoding, const std::vector<webrtc::Codec>& codecs, const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping, bool encrypted, bool negotiated);
 

@@ -9,6 +9,7 @@
 #include <api/video_codecs/video_decoder.h>
 #include <api/video_codecs/video_decoder_factory.h>
 #include <api/video_codecs/video_encoder.h>
+#include <modules/video_coding/svc/scalable_video_controller.h>
 #include <wrtc/utils/encoded/encoded_queue.hpp>
 
 namespace wrtc::video_factory {
@@ -51,6 +52,7 @@ namespace wrtc::video_factory {
         std::string profile_issue_;
         bool forwarded_ = false;
         int64_t last_frame_us_ = 0;
+        std::unique_ptr<webrtc::ScalableVideoController> svc_controller_;
 
         [[nodiscard]] bool compatible(const utils::encoded::EncodedFrame& frame) const;
 
@@ -68,7 +70,7 @@ namespace wrtc::video_factory {
 
         static bool has_b_slices(const bytes::binary& payload);
 
-        void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp) const;
+        void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp);
 
         void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe) const;
 

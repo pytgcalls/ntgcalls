@@ -12,6 +12,7 @@
 #include <modules/video_coding/codecs/interface/common_constants.h>
 #include <modules/video_coding/include/video_codec_interface.h>
 #include <modules/video_coding/include/video_error_codes.h>
+#include <modules/video_coding/svc/create_scalability_structure.h>
 #include <rtc_base/bitstream_reader.h>
 #include <rtc_base/logging.h>
 #include <wrtc/video_factory/codec_specific.hpp>
@@ -29,6 +30,7 @@ namespace wrtc::video_factory {
     int PassthroughVideoEncoder::InitEncode(const webrtc::VideoCodec* codec_settings, const Settings& settings) {
         codec_settings_ = *codec_settings;
         settings_ = settings;
+        svc_controller_ = codec_ == models::Codec::AV1 ? webrtc::CreateScalabilityStructure(webrtc::ScalabilityMode::kL1T1) : nullptr;
         if (encoder_initialized_ && encoder_->InitEncode(&codec_settings_, settings) != WEBRTC_VIDEO_CODEC_OK) {
             encoder_initialized_ = false;
         }
@@ -139,7 +141,7 @@ namespace wrtc::video_factory {
         return !bitrate_low_ && !reordered_ && !rate_limited_ && profile_issue_.empty() && frame.frame_data.codec == codec_ && frame.frame_data.width == codec_settings_.width && frame.frame_data.height == codec_settings_.height;
     }
 
-    void PassthroughVideoEncoder::forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, const uint32_t rtp_timestamp) const {
+    void PassthroughVideoEncoder::forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, const uint32_t rtp_timestamp) {
         const bool keyframe = frame.frame_data.keyframe;
         webrtc::EncodedImage image;
         image.SetEncodedData(webrtc::EncodedImageBuffer::Create(frame.payload.data(), frame.payload.size()));
@@ -150,7 +152,14 @@ namespace wrtc::video_factory {
         image.capture_time_ms_ = input.render_time_ms();
         image.rotation_ = input.rotation();
         image.SetSimulcastIndex(static_cast<int>(top_layer()));
-        const auto info = CodecSpecific::info(codec_type(codec_), keyframe, frame.frame_data.width, frame.frame_data.height);
+        auto info = CodecSpecific::info(codec_type(codec_), keyframe, frame.frame_data.width, frame.frame_data.height);
+        if (svc_controller_) {
+            info.generic_frame_info = svc_controller_->OnEncodeDone(svc_controller_->NextFrameConfig(keyframe).front());
+            if (keyframe) {
+                info.template_structure = svc_controller_->DependencyStructure();
+            }
+            info.scalability_mode = webrtc::ScalabilityMode::kL1T1;
+        }
         callback_->OnEncodedImage(image, &info);
     }
 
