@@ -24,6 +24,7 @@ namespace ntgcalls::io {
         std::mutex muxer_mutex_;
         std::optional<Muxer> muxer_;
         bool failed_ = false;
+        bool finished_ = false;
         std::atomic<std::thread::id> ticking_thread_;
         std::vector<media::containers::MuxedChunk> idle_chunks_;
         Mixer mixer_;
@@ -32,7 +33,7 @@ namespace ntgcalls::io {
             media::containers::MuxedChunk chunk;
             {
                 const std::lock_guard lock(muxer_mutex_);
-                if (failed_) {
+                if (failed_ || finished_) {
                     return;
                 }
                 try {
@@ -129,6 +130,7 @@ namespace ntgcalls::io {
             media::containers::MuxedChunk chunk;
             {
                 const std::lock_guard lock(muxer_mutex_);
+                finished_ = true;
                 try {
                     if (muxer_) {
                         chunk = muxer_->finish();
