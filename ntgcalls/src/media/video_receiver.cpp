@@ -62,7 +62,8 @@ namespace ntgcalls::media {
                 const auto uv_scaled_size = chroma_width * chroma_height;
                 const auto total_size = y_scaled_size + uv_scaled_size * 2;
                 bytes::binary yuv(total_size);
-                const auto buffer = frame->video_frame_buffer()->ToI420();
+                const auto source = frame->video_frame_buffer();
+                const auto buffer = source->width() == new_width && source->height() == new_height ? source->ToI420() : source->Scale(new_width, new_height)->ToI420();
                 I420Scale(
                     buffer->DataY(), buffer->StrideY(),
                     buffer->DataU(), buffer->StrideU(),
