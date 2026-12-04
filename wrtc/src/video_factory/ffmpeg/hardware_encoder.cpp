@@ -103,10 +103,7 @@ namespace ffmpeg {
     }
 
     bool HardwareEncoder::attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
-        for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
-            if (!(config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX)) {
-                continue;
-            }
+        for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX)) {
             AVBufferRef* device_ref = nullptr;
             if (HardwareDevice::create(&device_ref, config->device_type) < 0) {
                 continue;

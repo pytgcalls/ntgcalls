@@ -7,6 +7,7 @@
 #ifndef IS_ANDROID
 #include <array>
 #include <initializer_list>
+#include <vector>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -30,12 +31,18 @@ namespace ffmpeg {
 
         static bool libraries_available(AVHWDeviceType type);
 
+        static size_t priority(AVHWDeviceType type);
+
+        static bool available(AVHWDeviceType type);
+
     public:
         static int create(AVBufferRef** device, AVHWDeviceType type);
 
-        static size_t priority(AVHWDeviceType type);
+        static std::vector<const AVCodecHWConfig*> configs(const AVCodec* codec, int methods);
 
         static size_t priority(const AVCodec* codec);
+
+        static bool usable(const AVCodec* codec);
     };
 
 } // ffmpeg

@@ -4,6 +4,8 @@
 
 #ifndef IS_ANDROID
 #include <algorithm>
+#include <map>
+#include <mutex>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #ifdef IS_LINUX
 #include <dlfcn.h>
@@ -36,12 +38,39 @@ namespace ffmpeg {
         return static_cast<size_t>(std::distance(kDevicePriority.begin(), std::ranges::find(kDevicePriority, type)));
     }
 
-    size_t HardwareDevice::priority(const AVCodec* codec) {
-        size_t best = kDevicePriority.size();
-        for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
-            best = std::min(best, priority(config->device_type));
+    bool HardwareDevice::available(const AVHWDeviceType type) {
+        static std::mutex mutex;
+        static std::map<AVHWDeviceType, bool> found;
+        const std::lock_guard lock(mutex);
+        if (const auto it = found.find(type); it != found.end()) {
+            return it->second;
         }
-        return best;
+        AVBufferRef* device = nullptr;
+        const bool result = create(&device, type) >= 0;
+        av_buffer_unref(&device);
+        return found[type] = result;
+    }
+
+    std::vector<const AVCodecHWConfig*> HardwareDevice::configs(const AVCodec* codec, const int methods) {
+        std::vector<const AVCodecHWConfig*> result;
+        for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
+            if (config->methods & methods && available(config->device_type)) {
+                result.push_back(config);
+            }
+        }
+        std::ranges::stable_sort(result, {}, [](const AVCodecHWConfig* config) {
+            return priority(config->device_type);
+        });
+        return result;
+    }
+
+    size_t HardwareDevice::priority(const AVCodec* codec) {
+        const auto found = configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX | AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX);
+        return found.empty() ? kDevicePriority.size() : priority(found.front()->device_type);
+    }
+
+    bool HardwareDevice::usable(const AVCodec* codec) {
+        return !configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX | AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX).empty();
     }
 
     int HardwareDevice::create(AVBufferRef** device, const AVHWDeviceType type) {

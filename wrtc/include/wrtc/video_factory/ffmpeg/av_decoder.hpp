@@ -47,8 +47,6 @@ namespace ffmpeg {
 
         static std::vector<const AVCodec*> candidates(AVCodecID id);
 
-        static bool device_available(const AVCodec* codec);
-
         bool open(const Settings& settings, const AVCodec* codec);
 
         void attach_hardware_device(const AVCodec* codec);
