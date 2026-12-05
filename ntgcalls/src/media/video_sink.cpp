@@ -33,6 +33,7 @@ namespace ntgcalls::media {
             description_ = desc ? std::make_shared<const VideoDescription>(*desc) : nullptr;
             source_frame_rate_ = 0;
             source_reordered_ = false;
+            set_source_color_space(webrtc::ColorSpace());
             clear();
             if (!desc) {
                 RTC_LOG(LS_INFO) << "VideoSink configuration cleared";
@@ -71,5 +72,18 @@ namespace ntgcalls::media {
 
     bool VideoSink::source_reordered() const {
         return source_reordered_;
+    }
+
+    void VideoSink::set_source_color_space(const webrtc::ColorSpace& color_space) {
+        const std::lock_guard lock(source_color_space_mutex_);
+        source_color_space_ = color_space;
+    }
+
+    std::optional<webrtc::ColorSpace> VideoSink::source_color_space() const {
+        const std::lock_guard lock(source_color_space_mutex_);
+        if (!source_color_space_ || (source_color_space_->primaries() == webrtc::ColorSpace::PrimaryID::kUnspecified && source_color_space_->transfer() == webrtc::ColorSpace::TransferID::kUnspecified)) {
+            return std::nullopt;
+        }
+        return source_color_space_;
     }
 } // ntgcalls::media

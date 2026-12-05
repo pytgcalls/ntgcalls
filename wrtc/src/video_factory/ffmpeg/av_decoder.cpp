@@ -456,6 +456,19 @@ namespace ffmpeg {
         return result;
     }
 
+    void AvDecoder::apply_color_space(const webrtc::EncodedImage& input_image) const {
+        const auto* color_space = input_image.ColorSpace();
+        if (!color_space) {
+            return;
+        }
+        if (color_space->primaries() != webrtc::ColorSpace::PrimaryID::kUnspecified) {
+            av_context_->color_primaries = static_cast<AVColorPrimaries>(color_space->primaries());
+        }
+        if (color_space->transfer() != webrtc::ColorSpace::TransferID::kUnspecified) {
+            av_context_->color_trc = static_cast<AVColorTransferCharacteristic>(color_space->transfer());
+        }
+    }
+
     int32_t AvDecoder::decode(const webrtc::EncodedImage& input_image) {
         if (!is_initialized()) {
             report_error();
@@ -473,6 +486,7 @@ namespace ffmpeg {
             report_error();
             return WEBRTC_VIDEO_CODEC_ERR_PARAMETER;
         }
+        apply_color_space(input_image);
 
         const std::unique_ptr<AVPacket, AVPacketDeleter> packet(av_packet_alloc());
         if (!packet) {

@@ -4,7 +4,6 @@
 
 #pragma once
 
-#ifndef IS_ANDROID
 #include <api/video/color_space.h>
 
 extern "C" {
@@ -13,7 +12,10 @@ extern "C" {
 
 namespace ffmpeg {
 
+    webrtc::ColorSpace extract_color_space(AVColorPrimaries color_primaries, AVColorTransferCharacteristic color_trc, AVColorSpace colorspace, AVColorRange color_range);
+
     webrtc::ColorSpace extract_color_space(const AVCodecContext* codec);
 
+    webrtc::ColorSpace extract_color_space(const AVCodecParameters* parameters);
+
 } // ffmpeg
-#endif

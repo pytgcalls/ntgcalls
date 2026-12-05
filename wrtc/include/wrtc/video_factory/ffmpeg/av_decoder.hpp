@@ -65,6 +65,8 @@ namespace ffmpeg {
 
         void attach_hardware_device(const AVCodec* codec);
 
+        void apply_color_space(const webrtc::EncodedImage& input_image) const;
+
         int32_t receive(const webrtc::EncodedImage& input_image);
 
         [[nodiscard]] AVPixelFormat software_format() const;

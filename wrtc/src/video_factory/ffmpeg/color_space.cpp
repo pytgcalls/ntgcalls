@@ -2,13 +2,12 @@
 // Created by Lauren on 06/11/24.
 //
 
-#ifndef IS_ANDROID
 #include <wrtc/video_factory/ffmpeg/color_space.hpp>
 
 namespace ffmpeg {
-    webrtc::ColorSpace extract_color_space(const AVCodecContext* codec) {
+    webrtc::ColorSpace extract_color_space(const AVColorPrimaries color_primaries, const AVColorTransferCharacteristic color_trc, const AVColorSpace colorspace, const AVColorRange color_range) {
         auto primaries = webrtc::ColorSpace::PrimaryID::kUnspecified;
-        switch (codec->color_primaries) {
+        switch (color_primaries) {
         case AVCOL_PRI_BT709:
             primaries = webrtc::ColorSpace::PrimaryID::kBT709;
             break;
@@ -50,7 +49,7 @@ namespace ffmpeg {
         }
 
         auto transfer = webrtc::ColorSpace::TransferID::kUnspecified;
-        switch (codec->color_trc) {
+        switch (color_trc) {
         case AVCOL_TRC_BT709:
             transfer = webrtc::ColorSpace::TransferID::kBT709;
             break;
@@ -107,7 +106,7 @@ namespace ffmpeg {
         }
 
         auto matrix = webrtc::ColorSpace::MatrixID::kUnspecified;
-        switch (codec->colorspace) {
+        switch (colorspace) {
         case AVCOL_SPC_RGB:
             matrix = webrtc::ColorSpace::MatrixID::kRGB;
             break;
@@ -148,7 +147,7 @@ namespace ffmpeg {
         }
 
         auto range = webrtc::ColorSpace::RangeID::kInvalid;
-        switch (codec->color_range) {
+        switch (color_range) {
         case AVCOL_RANGE_MPEG:
             range = webrtc::ColorSpace::RangeID::kLimited;
             break;
@@ -161,6 +160,12 @@ namespace ffmpeg {
         }
         return {primaries, transfer, matrix, range};
     }
-} // ffmpeg
 
-#endif
+    webrtc::ColorSpace extract_color_space(const AVCodecContext* codec) {
+        return extract_color_space(codec->color_primaries, codec->color_trc, codec->colorspace, codec->color_range);
+    }
+
+    webrtc::ColorSpace extract_color_space(const AVCodecParameters* parameters) {
+        return extract_color_space(parameters->color_primaries, parameters->color_trc, parameters->color_space, parameters->color_range);
+    }
+} // ffmpeg

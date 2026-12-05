@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <optional>
+#include <api/video/color_space.h>
 #include <wrtc/models/frame_data.hpp>
 #include <wrtc/utils/binary.hpp>
 
@@ -15,5 +17,6 @@ namespace wrtc::utils::encoded {
         bool shown = true;
         bool rate_limited = false;
         bool reordered = false;
+        std::optional<webrtc::ColorSpace> color_space;
     };
 } // wrtc::utils::encoded

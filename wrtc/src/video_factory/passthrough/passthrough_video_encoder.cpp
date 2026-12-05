@@ -370,6 +370,7 @@ namespace wrtc::video_factory {
         image._encodedWidth = frame.frame_data.width;
         image._encodedHeight = frame.frame_data.height;
         image._frameType = frame.frame_data.keyframe ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta;
+        image.SetColorSpace(frame.color_space);
         decode_timestamp_ += 3000;
         image.SetRtpTimestamp(decode_timestamp_);
         decoder_->Decode(image, 0);
