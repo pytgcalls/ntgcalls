@@ -286,7 +286,7 @@ namespace ffmpeg {
             return nullptr;
         }
         const AVFrame* source = buffer->frame();
-        if (ToneMapper::is_hdr(source) || !source->hw_frames_ctx || reinterpret_cast<const AVHWFramesContext*>(source->hw_frames_ctx->data)->device_ref->data != device_->data) {
+        if (ToneMapper::needs_mapping(source) || !source->hw_frames_ctx || reinterpret_cast<const AVHWFramesContext*>(source->hw_frames_ctx->data)->device_ref->data != device_->data) {
             return nullptr;
         }
         std::unique_ptr<AVFrame, AVFrameDeleter> output(av_frame_alloc());

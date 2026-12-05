@@ -397,10 +397,10 @@ namespace ffmpeg {
         }
         format_checked_ = true;
         pending_.clear();
-        if (ToneMapper::is_hdr(av_frame_.get())) {
+        if (ToneMapper::needs_mapping(av_frame_.get())) {
             prefetch(buffer);
         }
-        deliver(buffer, input_image, qp, ToneMapper::is_hdr(av_frame_.get()));
+        deliver(buffer, input_image, qp, ToneMapper::needs_mapping(av_frame_.get()));
         av_frame_unref(av_frame_.get());
         return WEBRTC_VIDEO_CODEC_OK;
     }
@@ -597,13 +597,13 @@ namespace ffmpeg {
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
 
-        const bool hdr = video_frame_buffer_type == webrtc::VideoFrameBuffer::Type::kI010 && ToneMapper::is_hdr(av_frame_.get());
-        if (hdr) {
+        const bool mapped = video_frame_buffer_type == webrtc::VideoFrameBuffer::Type::kI010 && ToneMapper::needs_mapping(av_frame_.get());
+        if (mapped) {
             if (auto buffer = HdrFrameBuffer::create(cropped_buffer, av_frame_.get(), downloader_)) {
                 cropped_buffer = std::move(buffer);
             }
         }
-        deliver(cropped_buffer, input_image, qp, hdr);
+        deliver(cropped_buffer, input_image, qp, mapped);
         av_frame_unref(av_frame_.get());
         input_frame = nullptr;
         return WEBRTC_VIDEO_CODEC_OK;

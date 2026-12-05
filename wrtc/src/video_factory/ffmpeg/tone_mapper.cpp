@@ -14,8 +14,8 @@ namespace ffmpeg {
         sws_free_context(&context_);
     }
 
-    bool ToneMapper::is_hdr(const AVFrame* frame) {
-        return frame->color_trc == AVCOL_TRC_SMPTE2084 || frame->color_trc == AVCOL_TRC_ARIB_STD_B67;
+    bool ToneMapper::needs_mapping(const AVFrame* frame) {
+        return frame->color_trc == AVCOL_TRC_SMPTE2084 || frame->color_trc == AVCOL_TRC_ARIB_STD_B67 || frame->color_primaries == AVCOL_PRI_BT2020 || frame->colorspace == AVCOL_SPC_BT2020_NCL || frame->colorspace == AVCOL_SPC_BT2020_CL;
     }
 
     void ToneMapper::prepare_output(AVFrame* output, const int width, const int height) {

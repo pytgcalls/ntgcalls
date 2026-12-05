@@ -42,7 +42,7 @@ namespace ffmpeg {
 
         ~ToneMapper();
 
-        static bool is_hdr(const AVFrame* frame);
+        static bool needs_mapping(const AVFrame* frame);
 
         webrtc::scoped_refptr<webrtc::I420Buffer> map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool);
     };
