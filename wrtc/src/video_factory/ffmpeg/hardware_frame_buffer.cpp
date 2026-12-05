@@ -4,7 +4,6 @@
 
 #ifndef IS_ANDROID
 #include <api/make_ref_counted.h>
-#include <api/video/i010_buffer.h>
 #include <api/video/i420_buffer.h>
 #include <libyuv/convert.h>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
@@ -60,8 +59,8 @@ namespace ffmpeg {
             return buffer;
         }
         if (frame->format == AV_PIX_FMT_P010LE) {
-            const auto buffer = webrtc::I010Buffer::Create(frame->width, frame->height);
-            libyuv::P010ToI010(
+            const auto buffer = webrtc::I420Buffer::Create(frame->width, frame->height);
+            libyuv::P010ToI420(
                 reinterpret_cast<const uint16_t*>(frame->data[0]), frame->linesize[0] / 2,
                 reinterpret_cast<const uint16_t*>(frame->data[1]), frame->linesize[1] / 2,
                 buffer->MutableDataY(), buffer->StrideY(),
