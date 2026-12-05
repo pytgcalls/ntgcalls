@@ -361,8 +361,9 @@ namespace ffmpeg {
         return frames->sw_format;
     }
 
-    int32_t AvDecoder::fall_back_to_software(const AVPixelFormat format) {
-        RTC_LOG(LS_WARNING) << "The hardware decoder outputs " << av_get_pix_fmt_name(format) << ", decoding " << webrtc::CodecTypeToPayloadString(codec_type_) << " in software";
+    int32_t AvDecoder::fall_back_to_software(const std::string& reason) {
+        RTC_LOG(LS_WARNING) << "The hardware decoder " << reason << ", decoding " << webrtc::CodecTypeToPayloadString(codec_type_) << " in software";
+        hardware_errors_ = 0;
         if (hardware_only_) {
             return WEBRTC_VIDEO_CODEC_FALLBACK_SOFTWARE;
         }
@@ -373,6 +374,17 @@ namespace ffmpeg {
         }
         fell_back_ = true;
         return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    int32_t AvDecoder::decoding_error(const char* call, const int result) {
+        char reason[AV_ERROR_MAX_STRING_SIZE] = {};
+        av_strerror(result, reason, sizeof(reason));
+        RTC_LOG(LS_ERROR) << call << " error: " << reason;
+        if (!software_only_ && av_context_->hw_device_ctx && ++hardware_errors_ >= kMaxHardwareErrors) {
+            return fall_back_to_software(std::string("keeps failing with ") + reason);
+        }
+        report_error();
+        return WEBRTC_VIDEO_CODEC_ERROR;
     }
 
     void AvDecoder::prefetch(const webrtc::scoped_refptr<HardwareFrameBuffer>& buffer) {
@@ -387,7 +399,7 @@ namespace ffmpeg {
     int32_t AvDecoder::deliver_hardware_frame(const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
         if (const AVPixelFormat format = software_format(); !HardwareFrameBuffer::supported(format)) {
             av_frame_unref(av_frame_.get());
-            return fall_back_to_software(format);
+            return fall_back_to_software(std::string("outputs ") + av_get_pix_fmt_name(format));
         }
         const auto buffer = HardwareFrameBuffer::create(av_frame_.get(), downloader_);
         if (!buffer) {
@@ -482,9 +494,7 @@ namespace ffmpeg {
             result = avcodec_send_packet(av_context_.get(), packet.get());
         }
         if (result < 0 && !(hardware_only_ && hardware_lost_)) {
-            RTC_LOG(LS_ERROR) << "avcodec_send_packet error: " << result;
-            report_error();
-            return WEBRTC_VIDEO_CODEC_ERROR;
+            return decoding_error("avcodec_send_packet", result);
         }
         return receive(input_image);
     }
@@ -500,10 +510,9 @@ namespace ffmpeg {
             return WEBRTC_VIDEO_CODEC_OK;
         }
         if (result < 0) {
-            RTC_LOG(LS_ERROR) << "avcodec_receive_frame error: " << result;
-            report_error();
-            return WEBRTC_VIDEO_CODEC_ERROR;
+            return decoding_error("avcodec_receive_frame", result);
         }
+        hardware_errors_ = 0;
         std::optional<int> qp;
         if (bitstream_parser_) {
             bitstream_parser_->ParseBitstream(input_image);

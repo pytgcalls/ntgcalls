@@ -21,6 +21,7 @@ namespace ffmpeg {
 
     class AvDecoder final: public webrtc::VideoDecoder {
         static constexpr size_t kMaxPendingImages = 300;
+        static constexpr size_t kMaxHardwareErrors = 5;
         static constexpr int kExtraHardwareFrames = 8;
 
         enum DecoderEvent {
@@ -44,6 +45,7 @@ namespace ffmpeg {
         bool software_only_ = false;
         bool format_checked_ = false;
         bool fell_back_ = false;
+        size_t hardware_errors_ = 0;
         std::vector<webrtc::EncodedImage> pending_;
         std::optional<Settings> settings_;
 
@@ -69,7 +71,9 @@ namespace ffmpeg {
 
         int32_t decode(const webrtc::EncodedImage& input_image);
 
-        int32_t fall_back_to_software(AVPixelFormat format);
+        int32_t fall_back_to_software(const std::string& reason);
+
+        int32_t decoding_error(const char* call, int result);
 
         void prefetch(const webrtc::scoped_refptr<HardwareFrameBuffer>& buffer);
 
