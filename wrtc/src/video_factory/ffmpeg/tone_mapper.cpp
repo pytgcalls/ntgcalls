@@ -3,6 +3,7 @@
 //
 
 #ifndef IS_ANDROID
+#include <libyuv/planar_functions.h>
 #include <rtc_base/logging.h>
 #include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 
@@ -73,7 +74,31 @@ namespace ffmpeg {
         warming_ = false;
     }
 
+    webrtc::scoped_refptr<webrtc::I420Buffer> ToneMapper::map_on_gpu(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool) {
+        const std::unique_ptr<AVFrame, AVFrameDeleter> output(av_frame_alloc());
+        if (!output || !placebo_.map(frame, output.get())) {
+            return nullptr;
+        }
+        auto buffer = pool.CreateI420Buffer(output->width, output->height);
+        if (!buffer) {
+            return nullptr;
+        }
+        libyuv::I420Copy(
+            output->data[0], output->linesize[0],
+            output->data[1], output->linesize[1],
+            output->data[2], output->linesize[2],
+            buffer->MutableDataY(), buffer->StrideY(),
+            buffer->MutableDataU(), buffer->StrideU(),
+            buffer->MutableDataV(), buffer->StrideV(),
+            output->width, output->height
+        );
+        return buffer;
+    }
+
     webrtc::scoped_refptr<webrtc::I420Buffer> ToneMapper::map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool) {
+        if (auto buffer = map_on_gpu(frame, pool)) {
+            return buffer;
+        }
         if (!ready(frame)) {
             return nullptr;
         }

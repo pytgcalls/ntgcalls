@@ -148,6 +148,16 @@ if (NOT TARGET ffmpeg::avfilter)
             INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_SRC}/include"
             IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/${AVFILTER_LIB}")
 
+    foreach (PLACEBO_LIB placebo glslang glslang-default-resource-limits SPIRV MachineIndependent OSDependent GenericCodeGen)
+        set(PLACEBO_LIB_PATH "${FFMPEG_LIB_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}${PLACEBO_LIB}${CMAKE_STATIC_LIBRARY_SUFFIX}")
+        if (EXISTS ${PLACEBO_LIB_PATH})
+            target_link_libraries(ffmpeg::avfilter INTERFACE ${PLACEBO_LIB_PATH})
+        endif ()
+    endforeach ()
+    if (WINDOWS AND EXISTS "${FFMPEG_LIB_DIR}/placebo.lib")
+        target_link_libraries(ffmpeg::avfilter INTERFACE shlwapi)
+    endif ()
+
     if (IS_LINUX)
         set_target_properties(ffmpeg::avfilter PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
     endif ()

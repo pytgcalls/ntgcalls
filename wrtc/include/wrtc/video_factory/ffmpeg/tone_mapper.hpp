@@ -11,6 +11,7 @@
 #include <api/video/i420_buffer.h>
 #include <common_video/include/video_frame_buffer_pool.h>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/placebo_mapper.hpp>
 extern "C" {
 #include <libavutil/frame.h>
 #include <libswscale/swscale.h>
@@ -19,6 +20,7 @@ extern "C" {
 namespace ffmpeg {
 
     class ToneMapper {
+        PlaceboMapper placebo_;
         SwsContext* context_ = nullptr;
         std::thread warmup_;
         std::atomic<bool> warming_ = false;
@@ -32,6 +34,8 @@ namespace ffmpeg {
         bool ready(const AVFrame* frame);
 
         void warm();
+
+        webrtc::scoped_refptr<webrtc::I420Buffer> map_on_gpu(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool);
 
     public:
         ToneMapper() = default;
