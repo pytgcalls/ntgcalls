@@ -3,6 +3,7 @@
 //
 
 #include <wrtc/video_factory/passthrough/passthrough_encoder_factory.hpp>
+#include <wrtc/video_factory/reporting_video_encoder.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
 
 namespace wrtc::video_factory {
@@ -21,9 +22,12 @@ namespace wrtc::video_factory {
         auto inner_format = format;
         inner_format.parameters.erase(kPassthroughParam);
         auto encoder = factory_->Create(env, inner_format);
-        if (!queue || !encoder) {
+        if (!encoder) {
             return encoder;
         }
-        return std::make_unique<PassthroughVideoEncoder>(env, std::move(queue), std::move(encoder), decoder_factory_, inner_format);
+        if (queue) {
+            encoder = std::make_unique<PassthroughVideoEncoder>(env, std::move(queue), std::move(encoder), decoder_factory_, inner_format);
+        }
+        return std::make_unique<ReportingVideoEncoder>(env, std::move(encoder), inner_format.name);
     }
 } // wrtc::video_factory

@@ -311,6 +311,18 @@ namespace ffmpeg {
         delete video_frame;
     }
 
+    webrtc::VideoDecoder::DecoderInfo AvDecoder::GetDecoderInfo() const {
+        DecoderInfo info;
+        if (!av_context_ || !av_context_->codec) {
+            info.implementation_name = "FFmpeg";
+            return info;
+        }
+        const auto* device = av_context_->hw_device_ctx ? reinterpret_cast<const AVHWDeviceContext*>(av_context_->hw_device_ctx->data) : nullptr;
+        info.is_hardware_accelerated = device && !hardware_lost_;
+        info.implementation_name = std::string("FFmpeg ") + av_context_->codec->name + (info.is_hardware_accelerated ? std::string(" with ") + av_hwdevice_get_type_name(device->type) : " in software");
+        return info;
+    }
+
     void AvDecoder::attach_hardware_device(const AVCodec* codec) {
         for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) {
             AVBufferRef* device = nullptr;

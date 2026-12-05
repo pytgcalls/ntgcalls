@@ -391,7 +391,7 @@ namespace wrtc::video_factory {
 
     webrtc::VideoEncoder::EncoderInfo PassthroughVideoEncoder::GetEncoderInfo() const {
         auto info = encoder_->GetEncoderInfo();
-        info.implementation_name = "PassthroughVideoEncoder";
+        info.implementation_name = mode_ == Mode::Forward ? "passthrough without re-encoding" : info.implementation_name;
         info.has_trusted_rate_controller = true;
         info.scaling_settings = ScalingSettings::kOff;
         info.requested_resolution_alignment = 1;
