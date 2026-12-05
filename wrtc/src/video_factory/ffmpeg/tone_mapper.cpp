@@ -46,6 +46,7 @@ namespace ffmpeg {
             }
             context_->intent = SWS_INTENT_PERCEPTUAL;
             context_->scaler = SWS_SCALE_BILINEAR;
+            context_->threads = 0;
         }
         warmup_input_.reset(av_frame_clone(frame));
         warmup_output_.reset(av_frame_alloc());
