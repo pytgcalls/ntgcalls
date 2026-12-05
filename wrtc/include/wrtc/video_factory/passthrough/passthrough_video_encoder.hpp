@@ -44,6 +44,7 @@ namespace wrtc::video_factory {
         std::optional<webrtc::VideoFrame> decoded_;
         std::optional<webrtc::VideoFrame> delayed_;
         uint32_t decode_timestamp_ = 0;
+        std::optional<uint32_t> last_rtp_timestamp_;
         int64_t window_start_us_ = -1;
         size_t window_bytes_ = 0;
         double source_bps_ = 0;
@@ -88,6 +89,8 @@ namespace wrtc::video_factory {
         void track_bitrate(size_t bytes, int64_t timestamp_us);
 
         void skip_backlog(std::vector<utils::encoded::EncodedFrame>& frames, int64_t timestamp_us);
+
+        uint32_t next_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
 
         void update_bitrate_state(double available_bps, int64_t timestamp_us);
 

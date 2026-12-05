@@ -2,6 +2,7 @@
 // Created by Lauren on 20/11/26.
 //
 
+#include <algorithm>
 #include <utility>
 #include <api/video/encoded_image.h>
 #include <common_video/h264/h264_common.h>
@@ -83,7 +84,7 @@ namespace wrtc::video_factory {
             detect_reordering(encoded);
             detect_profile(encoded);
             rate_limited_ |= encoded.rate_limited || !encoded.shown;
-            const auto rtp_timestamp = frame.rtp_timestamp() - static_cast<uint32_t>(frames.size() - 1 - i);
+            const auto rtp_timestamp = next_rtp_timestamp(encoded, frame);
             const bool keyframe = encoded.frame_data.keyframe;
             track_bitrate(encoded.payload.size(), frame.timestamp_us());
             if (keyframe) {
@@ -162,6 +163,16 @@ namespace wrtc::video_factory {
             RTC_LOG(LS_WARNING) << "Encoding is slower than the source, skipping to the latest keyframe to keep up";
             skipped_ = true;
         }
+    }
+
+    uint32_t PassthroughVideoEncoder::next_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input) {
+        const int64_t offset_ms = encoded.frame_data.absolute_capture_timestamp_ms - input.render_time_ms();
+        uint32_t timestamp = input.rtp_timestamp() + static_cast<uint32_t>(offset_ms * 90);
+        if (last_rtp_timestamp_ && static_cast<int32_t>(timestamp - *last_rtp_timestamp_) <= 0) {
+            timestamp = *last_rtp_timestamp_ + 1;
+        }
+        last_rtp_timestamp_ = timestamp;
+        return timestamp;
     }
 
     bool PassthroughVideoEncoder::compatible(const utils::encoded::EncodedFrame& frame) const {
