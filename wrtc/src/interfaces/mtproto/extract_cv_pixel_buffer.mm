@@ -10,7 +10,12 @@ namespace wrtc::interfaces::mtproto {
 
     webrtc::scoped_refptr<webrtc::VideoFrameBuffer> extract_cv_pixel_buffer(void* data) {
         auto pixel_buffer = (CVPixelBufferRef) (void*) data;
-        return webrtc::make_ref_counted<webrtc::ObjCFrameBuffer>([[RTCCVPixelBuffer alloc] initWithPixelBuffer:pixel_buffer]);
+        RTCCVPixelBuffer* wrapped = [[RTCCVPixelBuffer alloc] initWithPixelBuffer:pixel_buffer];
+        auto buffer = webrtc::make_ref_counted<webrtc::ObjCFrameBuffer>(wrapped);
+#if !__has_feature(objc_arc)
+        [wrapped release];
+#endif
+        return buffer;
     }
 
 } // wrtc::interfaces::mtproto
