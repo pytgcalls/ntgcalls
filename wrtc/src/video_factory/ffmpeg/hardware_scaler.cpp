@@ -5,6 +5,7 @@
 #ifndef IS_ANDROID
 #include <rtc_base/logging.h>
 #include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
+#include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 extern "C" {
 #include <libavfilter/buffersink.h>
 #include <libavfilter/buffersrc.h>
@@ -32,12 +33,16 @@ namespace ffmpeg {
         }
     }
 
-    std::string HardwareScaler::arguments(const AVHWDeviceType type, const int width, const int height, const AVPixelFormat format) {
+    bool HardwareScaler::converts_colors(const AVFrame* frame) {
+        return frame->hw_frames_ctx && reinterpret_cast<const AVHWFramesContext*>(frame->hw_frames_ctx->data)->device_ctx->type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX && ToneMapper::needs_mapping(frame);
+    }
+
+    std::string HardwareScaler::arguments(const AVHWDeviceType type, const int width, const int height, const AVPixelFormat format, const bool colors) {
         const std::string size = type == AV_HWDEVICE_TYPE_D3D11VA
             ? "width=" + std::to_string(width) + ":height=" + std::to_string(height)
             : "w=" + std::to_string(width) + ":h=" + std::to_string(height);
         if (type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX) {
-            return size;
+            return colors ? size + ":color_primaries=bt709:color_transfer=bt709:color_matrix=bt709" : size;
         }
         return size + ":format=" + av_get_pix_fmt_name(format);
     }
@@ -76,7 +81,7 @@ namespace ffmpeg {
         av_free(parameters);
         if (result < 0 ||
             avfilter_init_dict(source_, nullptr) < 0 ||
-            avfilter_init_str(scaler, arguments(frames->device_ctx->type, width, height, format).c_str()) < 0 ||
+            avfilter_init_str(scaler, arguments(frames->device_ctx->type, width, height, format, converts_colors(frame)).c_str()) < 0 ||
             avfilter_init_dict(sink_, nullptr) < 0 ||
             avfilter_link(source_, 0, scaler, 0) < 0 ||
             avfilter_link(scaler, 0, sink_, 0) < 0 ||
@@ -91,6 +96,7 @@ namespace ffmpeg {
         width_ = width;
         height_ = height;
         format_ = format;
+        colors_ = converts_colors(frame);
         RTC_LOG(LS_INFO) << "Scaling the " << av_hwdevice_get_type_name(frames->device_ctx->type) << " frames to " << width << "x" << height << " with " << name;
         return true;
     }
@@ -99,14 +105,22 @@ namespace ffmpeg {
         if (!frame->hw_frames_ctx) {
             return false;
         }
-        const bool configured = graph_ && frames_ == frame->hw_frames_ctx->data && source_width_ == frame->width && source_height_ == frame->height && width_ == width && height_ == height && format_ == format;
+        const bool configured = graph_ && frames_ == frame->hw_frames_ctx->data && source_width_ == frame->width && source_height_ == frame->height && width_ == width && height_ == height && format_ == format && colors_ == converts_colors(frame);
         if (!configured && !configure(frame, width, height, format)) {
             return false;
         }
         if (av_buffersrc_add_frame_flags(source_, const_cast<AVFrame*>(frame), AV_BUFFERSRC_FLAG_KEEP_REF) < 0) {
             return false;
         }
-        return av_buffersink_get_frame(sink_, output) >= 0;
+        if (av_buffersink_get_frame(sink_, output) < 0) {
+            return false;
+        }
+        if (colors_) {
+            output->color_primaries = AVCOL_PRI_BT709;
+            output->color_trc = AVCOL_TRC_BT709;
+            output->colorspace = AVCOL_SPC_BT709;
+        }
+        return true;
     }
 
     void HardwareScaler::reset() {
@@ -119,6 +133,7 @@ namespace ffmpeg {
         width_ = 0;
         height_ = 0;
         format_ = AV_PIX_FMT_NONE;
+        colors_ = false;
     }
 } // ffmpeg
 #endif

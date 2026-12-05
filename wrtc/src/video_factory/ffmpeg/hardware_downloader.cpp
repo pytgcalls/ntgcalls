@@ -59,7 +59,7 @@ namespace ffmpeg {
     }
 
     bool HardwareDownloader::scale(const AVFrame* frame, const int width, const int height, AVFrame* output) {
-        if (!gpu_scaling_ || (width >= frame->width && height >= frame->height)) {
+        if (!gpu_scaling_ || (width >= frame->width && height >= frame->height && !HardwareScaler::converts_colors(frame))) {
             return false;
         }
         if (scaler_.scale(frame, width, height, ToneMapper::needs_mapping(frame) ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12, output)) {
@@ -83,7 +83,6 @@ namespace ffmpeg {
         const std::lock_guard lock(mutex_);
         width_ = width;
         height_ = height;
-        const bool mapped = ToneMapper::needs_mapping(frame);
         const std::unique_ptr<AVFrame, AVFrameDeleter> rescaled(av_frame_alloc());
         const std::unique_ptr<AVFrame, AVFrameDeleter> software(av_frame_alloc());
         if (!rescaled || !software) {
@@ -99,7 +98,7 @@ namespace ffmpeg {
             return nullptr;
         }
         webrtc::scoped_refptr<webrtc::VideoFrameBuffer> buffer;
-        if (mapped && av_frame_copy_props(software.get(), frame) >= 0) {
+        if (ToneMapper::needs_mapping(source) && av_frame_copy_props(software.get(), source) >= 0) {
             buffer = tone_mapper_.map(software.get(), pool_);
         }
         if (!buffer) {

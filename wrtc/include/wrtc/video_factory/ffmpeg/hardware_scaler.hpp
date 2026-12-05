@@ -25,13 +25,16 @@ namespace ffmpeg {
         int width_ = 0;
         int height_ = 0;
         AVPixelFormat format_ = AV_PIX_FMT_NONE;
+        bool colors_ = false;
 
-        static std::string arguments(AVHWDeviceType type, int width, int height, AVPixelFormat format);
+        static std::string arguments(AVHWDeviceType type, int width, int height, AVPixelFormat format, bool colors);
 
         bool configure(const AVFrame* frame, int width, int height, AVPixelFormat format);
 
     public:
         static const char* filter_name(AVHWDeviceType type);
+
+        static bool converts_colors(const AVFrame* frame);
 
         bool scale(const AVFrame* frame, int width, int height, AVPixelFormat format, AVFrame* output);
 
