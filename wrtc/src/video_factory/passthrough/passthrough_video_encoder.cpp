@@ -77,6 +77,7 @@ namespace wrtc::video_factory {
         while (auto encoded = queue_->pop()) {
             frames.push_back(std::move(*encoded));
         }
+        skip_backlog(frames, frame.timestamp_us());
         for (size_t i = 0; i < frames.size(); i++) {
             auto& encoded = frames[i];
             detect_reordering(encoded);
@@ -137,6 +138,30 @@ namespace wrtc::video_factory {
             key_requested = false;
         }
         return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    void PassthroughVideoEncoder::skip_backlog(std::vector<utils::encoded::EncodedFrame>& frames, const int64_t timestamp_us) {
+        if (mode_ != Mode::Encode || frames.size() <= kMaxBacklogFrames) {
+            return;
+        }
+        size_t keyframe = 0;
+        for (size_t i = frames.size() - 1; i > 0; i--) {
+            if (frames[i].frame_data.keyframe) {
+                keyframe = i;
+                break;
+            }
+        }
+        if (keyframe == 0) {
+            return;
+        }
+        for (size_t i = 0; i < keyframe; i++) {
+            track_bitrate(frames[i].payload.size(), timestamp_us);
+        }
+        frames.erase(frames.begin(), frames.begin() + static_cast<std::ptrdiff_t>(keyframe));
+        if (!skipped_) {
+            RTC_LOG(LS_WARNING) << "Encoding is slower than the source, skipping to the latest keyframe to keep up";
+            skipped_ = true;
+        }
     }
 
     bool PassthroughVideoEncoder::compatible(const utils::encoded::EncodedFrame& frame) const {

@@ -15,6 +15,7 @@
 namespace wrtc::video_factory {
     class PassthroughVideoEncoder final: public webrtc::VideoEncoder, public webrtc::DecodedImageCallback {
         static constexpr size_t kMaxPendingFrames = 900;
+        static constexpr size_t kMaxBacklogFrames = 60;
         static constexpr double kLowBitrateRatio = 0.8;
         static constexpr double kRecoveredBitrateRatio = 1.1;
         static constexpr int64_t kBitrateWindowUs = 2000000;
@@ -52,6 +53,7 @@ namespace wrtc::video_factory {
         bool rate_limited_ = false;
         std::string profile_issue_;
         bool forwarded_ = false;
+        bool skipped_ = false;
         int64_t last_frame_us_ = 0;
         std::unique_ptr<webrtc::ScalableVideoController> svc_controller_;
 
@@ -84,6 +86,8 @@ namespace wrtc::video_factory {
         void decode(const utils::encoded::EncodedFrame& frame);
 
         void track_bitrate(size_t bytes, int64_t timestamp_us);
+
+        void skip_backlog(std::vector<utils::encoded::EncodedFrame>& frames, int64_t timestamp_us);
 
         void update_bitrate_state(double available_bps, int64_t timestamp_us);
 
