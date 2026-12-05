@@ -35,7 +35,7 @@ namespace ffmpeg {
 
         void warm();
 
-        webrtc::scoped_refptr<webrtc::I420Buffer> map_on_gpu(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool);
+        webrtc::scoped_refptr<webrtc::I420BufferInterface> map_on_gpu(const AVFrame* frame);
 
     public:
         ToneMapper() = default;
@@ -50,7 +50,7 @@ namespace ffmpeg {
 
         static bool needs_mapping(const AVFrame* frame);
 
-        webrtc::scoped_refptr<webrtc::I420Buffer> map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool);
+        webrtc::scoped_refptr<webrtc::I420BufferInterface> map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool);
     };
 
 } // ffmpeg
