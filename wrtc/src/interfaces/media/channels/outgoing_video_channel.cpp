@@ -10,15 +10,10 @@
 #include <wrtc/interfaces/native_connection.hpp>
 #include <wrtc/interfaces/media/channels/outgoing_video_channel.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
-#ifndef IS_ANDROID
-#include <wrtc/video_factory/ffmpeg/codec_type.hpp>
-#include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
-#endif
 
 constexpr std::array kGroupPassthroughCodecs = {
     wrtc::models::Codec::VP8,
     wrtc::models::Codec::H264,
-    wrtc::models::Codec::AV1,
 };
 
 namespace wrtc::interfaces::media::channels {
@@ -33,11 +28,6 @@ namespace wrtc::interfaces::media::channels {
                 }
             }
         }
-#ifndef IS_ANDROID
-        if (ffmpeg::HardwareEncoder::find(ffmpeg::codec_id(webrtc::kVideoCodecAV1))) {
-            preferences.emplace_back(webrtc::kAv1CodecName);
-        }
-#endif
         preferences.emplace_back(webrtc::kH265CodecName);
         preferences.emplace_back(webrtc::kH264CodecName);
         return preferences;
