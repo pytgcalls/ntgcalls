@@ -54,7 +54,7 @@ namespace ffmpeg {
         parameters->format = frame->format;
         parameters->width = frame->width;
         parameters->height = frame->height;
-        parameters->time_base = {1, 90000};
+        parameters->time_base = {1, 1};
         parameters->sample_aspect_ratio = {1, 1};
         parameters->color_space = frame->colorspace;
         parameters->color_range = frame->color_range;
