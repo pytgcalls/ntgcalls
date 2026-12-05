@@ -203,7 +203,7 @@ namespace wrtc::video_factory {
 
     void PassthroughVideoEncoder::prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
 #ifndef IS_ANDROID
-        if (const auto* hardware = dynamic_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get())) {
+        if (const auto* hardware = dynamic_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get()); hardware && !(hardware->converts_on_gpu() && encoder_->GetEncoderInfo().supports_native_handle)) {
             hardware->prepare(codec_settings_.width, codec_settings_.height);
         }
 #endif

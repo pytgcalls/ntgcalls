@@ -78,7 +78,11 @@ namespace ffmpeg {
 
         [[nodiscard]] webrtc::scoped_refptr<webrtc::EncodedImageBuffer> without_filler(std::span<const uint8_t> data) const;
 
-        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
+        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, bool hardware_frames);
+
+        static std::unique_ptr<AVCodecContext, AVCodecContextDeleter> create_context(const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
+
+        static bool prefers_hardware_frames(const AVCodec* codec);
 
         static bool attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
 

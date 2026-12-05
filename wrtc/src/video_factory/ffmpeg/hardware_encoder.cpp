@@ -23,7 +23,6 @@
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
-#include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 
 extern "C" {
 #include <libavutil/hwcontext.h>
@@ -86,9 +85,34 @@ namespace ffmpeg {
     }
 
     bool HardwareEncoder::probe(const AVCodec* codec) {
-        const std::unique_ptr<AVCodecContext, AVCodecContextDeleter> context(avcodec_alloc_context3(codec));
         std::unique_ptr<AVBufferRef, AVBufferDeleter> device;
-        return context && open_context(context.get(), codec, kProbeWidth, kProbeHeight, kProbeFramerate, kProbeBitrate, device);
+        return create_context(codec, kProbeWidth, kProbeHeight, kProbeFramerate, kProbeBitrate, device) != nullptr;
+    }
+
+    bool HardwareEncoder::prefers_hardware_frames(const AVCodec* codec) {
+        for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX)) {
+            if (config->device_type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX || config->device_type == AV_HWDEVICE_TYPE_CUDA) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::unique_ptr<AVCodecContext, AVCodecContextDeleter> HardwareEncoder::create_context(const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
+        for (const bool hardware_frames : {true, false}) {
+            if (hardware_frames && !prefers_hardware_frames(codec)) {
+                continue;
+            }
+            std::unique_ptr<AVCodecContext, AVCodecContextDeleter> context(avcodec_alloc_context3(codec));
+            if (!context) {
+                break;
+            }
+            if (open_context(context.get(), codec, width, height, framerate, bitrate, device, hardware_frames)) {
+                return context;
+            }
+            device.reset();
+        }
+        return nullptr;
     }
 
     AVPixelFormat HardwareEncoder::software_format(const AVCodec* codec) {
@@ -149,7 +173,7 @@ namespace ffmpeg {
         }
     }
 
-    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
+    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const bool hardware_frames) {
         context->width = width;
         context->height = height;
         context->time_base = {.num = 1, .den = framerate};
@@ -159,7 +183,11 @@ namespace ffmpeg {
         context->bit_rate = bitrate;
         context->rc_max_rate = bitrate;
         context->rc_buffer_size = static_cast<int>(bitrate);
-        if (const AVPixelFormat format = software_format(codec); format != AV_PIX_FMT_NONE) {
+        if (hardware_frames) {
+            if (!attach_hardware_frames(context, codec, device)) {
+                return false;
+            }
+        } else if (const AVPixelFormat format = software_format(codec); format != AV_PIX_FMT_NONE) {
             context->pix_fmt = format;
         } else if (!attach_hardware_frames(context, codec, device)) {
             return false;
@@ -170,9 +198,9 @@ namespace ffmpeg {
     }
 
     int32_t HardwareEncoder::open(const int width, const int height) {
-        context_.reset(avcodec_alloc_context3(codec_));
         opened_bitrate_ = bitrate_;
-        if (!context_ || !open_context(context_.get(), codec_, width, height, framerate_, bitrate_, device_)) {
+        context_ = create_context(codec_, width, height, framerate_, bitrate_, device_);
+        if (!context_) {
             RTC_LOG(LS_ERROR) << "Unable to open " << codec_->name << " at " << width << "x" << height;
             context_.reset();
             device_.reset();
@@ -286,7 +314,7 @@ namespace ffmpeg {
             return nullptr;
         }
         const AVFrame* source = buffer->frame();
-        if ((ToneMapper::needs_mapping(source) && !HardwareScaler::converts_colors(source)) || !source->hw_frames_ctx || reinterpret_cast<const AVHWFramesContext*>(source->hw_frames_ctx->data)->device_ref->data != device_->data) {
+        if (!buffer->converts_on_gpu() || !source->hw_frames_ctx || reinterpret_cast<const AVHWFramesContext*>(source->hw_frames_ctx->data)->device_ref->data != device_->data) {
             return nullptr;
         }
         std::unique_ptr<AVFrame, AVFrameDeleter> output(av_frame_alloc());
@@ -469,7 +497,7 @@ namespace ffmpeg {
 
     webrtc::VideoEncoder::EncoderInfo HardwareEncoder::GetEncoderInfo() const {
         EncoderInfo info;
-        info.supports_native_handle = false;
+        info.supports_native_handle = gpu_input_ && context_ && context_->hw_frames_ctx;
         info.implementation_name = std::string("FFmpeg ") + (codec_ ? codec_->name : "none");
         info.scaling_settings = bitstream_parser_ ? ScalingSettings(kLowQpThreshold, kHighQpThreshold) : ScalingSettings(ScalingSettings::kOff);
         info.is_hardware_accelerated = true;

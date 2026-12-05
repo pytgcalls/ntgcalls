@@ -9,6 +9,8 @@
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_downloader.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
+#include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 extern "C" {
 #include <libavutil/hwcontext.h>
 }
@@ -102,6 +104,10 @@ namespace ffmpeg {
 
     void HardwareFrameBuffer::prescale(const int width, const int height) const {
         frame_->prescale(*downloader_, width, height);
+    }
+
+    bool HardwareFrameBuffer::converts_on_gpu() const {
+        return !ToneMapper::needs_mapping(frame()) || HardwareScaler::converts_colors(frame());
     }
 
     void HardwareFrameBuffer::prepare(const int width, const int height) const {

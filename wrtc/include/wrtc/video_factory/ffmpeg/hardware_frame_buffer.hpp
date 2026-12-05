@@ -45,6 +45,8 @@ namespace ffmpeg {
 
         [[nodiscard]] const AVFrame* frame() const;
 
+        [[nodiscard]] bool converts_on_gpu() const;
+
         void prescale(int width, int height) const;
 
         void prepare(int width, int height) const;
