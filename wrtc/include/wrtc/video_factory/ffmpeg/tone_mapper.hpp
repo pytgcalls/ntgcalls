@@ -50,6 +50,8 @@ namespace ffmpeg {
 
         static bool needs_mapping(const AVFrame* frame);
 
+        static void mark_sdr(AVFrame* frame);
+
         webrtc::scoped_refptr<webrtc::I420BufferInterface> map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool);
     };
 

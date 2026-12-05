@@ -8,6 +8,9 @@
 #include <memory>
 #include <string>
 #include <wrtc/video_factory/ffmpeg/av_filter_graph_deleter.hpp>
+#ifdef IS_MACOS
+#include <wrtc/video_factory/ffmpeg/core_image_mapper.hpp>
+#endif
 extern "C" {
 #include <libavutil/frame.h>
 #include <libavutil/hwcontext.h>
@@ -26,6 +29,9 @@ namespace ffmpeg {
         int height_ = 0;
         AVPixelFormat format_ = AV_PIX_FMT_NONE;
         bool colors_ = false;
+#ifdef IS_MACOS
+        CoreImageMapper mapper_;
+#endif
 
         static std::string arguments(AVHWDeviceType type, int width, int height, AVPixelFormat format, bool colors);
 

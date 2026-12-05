@@ -27,11 +27,15 @@ namespace ffmpeg {
         output->format = AV_PIX_FMT_YUV420P;
         output->width = width;
         output->height = height;
-        output->color_primaries = AVCOL_PRI_BT709;
-        output->color_trc = AVCOL_TRC_BT709;
-        output->colorspace = AVCOL_SPC_BT709;
-        output->color_range = AVCOL_RANGE_MPEG;
-        output->chroma_location = AVCHROMA_LOC_LEFT;
+        mark_sdr(output);
+    }
+
+    void ToneMapper::mark_sdr(AVFrame* frame) {
+        frame->color_primaries = AVCOL_PRI_BT709;
+        frame->color_trc = AVCOL_TRC_BT709;
+        frame->colorspace = AVCOL_SPC_BT709;
+        frame->color_range = AVCOL_RANGE_MPEG;
+        frame->chroma_location = AVCHROMA_LOC_LEFT;
     }
 
     bool ToneMapper::ready(const AVFrame* frame) {

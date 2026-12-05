@@ -119,6 +119,11 @@ namespace ffmpeg {
         if (!frame->hw_frames_ctx) {
             return false;
         }
+#ifdef IS_MACOS
+        if (format == AV_PIX_FMT_NV12 && mapper_.map(frame, width, height, output)) {
+            return true;
+        }
+#endif
         const bool configured = graph_ && frames_ == frame->hw_frames_ctx->data && source_width_ == frame->width && source_height_ == frame->height && width_ == width && height_ == height && format_ == format && colors_ == converts_colors(frame);
         if (!configured && !configure(frame, width, height, format)) {
             return false;
@@ -130,9 +135,7 @@ namespace ffmpeg {
             return false;
         }
         if (colors_) {
-            output->color_primaries = AVCOL_PRI_BT709;
-            output->color_trc = AVCOL_TRC_BT709;
-            output->colorspace = AVCOL_SPC_BT709;
+            ToneMapper::mark_sdr(output);
         }
         return true;
     }
@@ -148,6 +151,9 @@ namespace ffmpeg {
         height_ = 0;
         format_ = AV_PIX_FMT_NONE;
         colors_ = false;
+#ifdef IS_MACOS
+        mapper_.reset();
+#endif
     }
 } // ffmpeg
 #endif
