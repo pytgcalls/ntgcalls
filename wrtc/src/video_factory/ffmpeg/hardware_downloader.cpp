@@ -62,7 +62,7 @@ namespace ffmpeg {
         if (!gpu_scaling_ || (width >= frame->width && height >= frame->height && !HardwareScaler::converts_colors(frame))) {
             return false;
         }
-        if (scaler_.scale(frame, width, height, ToneMapper::needs_mapping(frame) ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12, output)) {
+        if (scaler_.scale(frame, width, height, ToneMapper::needs_mapping(frame) && !HardwareScaler::converts_colors(frame) ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12, output)) {
             return true;
         }
         gpu_scaling_ = false;

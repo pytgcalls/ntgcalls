@@ -34,17 +34,31 @@ namespace ffmpeg {
     }
 
     bool HardwareScaler::converts_colors(const AVFrame* frame) {
-        return frame->hw_frames_ctx && reinterpret_cast<const AVHWFramesContext*>(frame->hw_frames_ctx->data)->device_ctx->type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX && ToneMapper::needs_mapping(frame);
+        if (!frame->hw_frames_ctx || !ToneMapper::needs_mapping(frame)) {
+            return false;
+        }
+        switch (reinterpret_cast<const AVHWFramesContext*>(frame->hw_frames_ctx->data)->device_ctx->type) {
+        case AV_HWDEVICE_TYPE_VIDEOTOOLBOX:
+            return true;
+        case AV_HWDEVICE_TYPE_VAAPI:
+            return !ToneMapper::is_hdr(frame);
+        default:
+            return false;
+        }
     }
 
     std::string HardwareScaler::arguments(const AVHWDeviceType type, const int width, const int height, const AVPixelFormat format, const bool colors) {
         const std::string size = type == AV_HWDEVICE_TYPE_D3D11VA
             ? "width=" + std::to_string(width) + ":height=" + std::to_string(height)
             : "w=" + std::to_string(width) + ":h=" + std::to_string(height);
+        const std::string output = ":format=" + std::string(av_get_pix_fmt_name(format));
         if (type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX) {
-            return colors ? size + ":color_primaries=bt709:color_transfer=bt709:color_matrix=bt709" : size;
+            return colors ? size + output + ":color_primaries=bt709:color_transfer=bt709:color_matrix=bt709" : size;
         }
-        return size + ":format=" + av_get_pix_fmt_name(format);
+        if (type == AV_HWDEVICE_TYPE_VAAPI && colors) {
+            return size + output + ":out_color_matrix=bt709:out_color_primaries=bt709:out_color_transfer=bt709:out_range=tv";
+        }
+        return size + output;
     }
 
     bool HardwareScaler::configure(const AVFrame* frame, const int width, const int height, const AVPixelFormat format) {
@@ -52,7 +66,7 @@ namespace ffmpeg {
         const auto* frames = reinterpret_cast<const AVHWFramesContext*>(frame->hw_frames_ctx->data);
         const char* name = filter_name(frames->device_ctx->type);
         const AVFilter* filter = name ? avfilter_get_by_name(name) : nullptr;
-        if (!filter || (frames->device_ctx->type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX && frames->sw_format != format)) {
+        if (!filter || (frames->device_ctx->type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX && frames->sw_format != format && !converts_colors(frame))) {
             return false;
         }
         graph_.reset(avfilter_graph_alloc());
