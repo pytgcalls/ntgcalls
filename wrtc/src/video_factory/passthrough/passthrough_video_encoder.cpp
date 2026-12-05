@@ -214,6 +214,7 @@ namespace wrtc::video_factory {
             return;
         }
         const auto delayed = std::exchange(delayed_, decoded_);
+        const auto delayed_rtp_timestamp = std::exchange(delayed_rtp_timestamp_, rtp_timestamp);
         prepare(delayed_->video_frame_buffer());
         auto buffer = (delayed ? *delayed : *decoded_).video_frame_buffer();
         if (buffer->width() != codec_settings_.width || buffer->height() != codec_settings_.height) {
@@ -221,7 +222,7 @@ namespace wrtc::video_factory {
         }
         const auto frame = webrtc::VideoFrame::Builder()
                                .set_video_frame_buffer(buffer)
-                               .set_rtp_timestamp(rtp_timestamp)
+                               .set_rtp_timestamp(delayed ? delayed_rtp_timestamp : rtp_timestamp)
                                .set_timestamp_us(input.timestamp_us())
                                .set_rotation(input.rotation())
                                .build();

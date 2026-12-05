@@ -43,6 +43,7 @@ namespace wrtc::video_factory {
         std::vector<utils::encoded::EncodedFrame> pending_;
         std::optional<webrtc::VideoFrame> decoded_;
         std::optional<webrtc::VideoFrame> delayed_;
+        uint32_t delayed_rtp_timestamp_ = 0;
         uint32_t decode_timestamp_ = 0;
         std::optional<uint32_t> last_rtp_timestamp_;
         int64_t window_start_us_ = -1;
