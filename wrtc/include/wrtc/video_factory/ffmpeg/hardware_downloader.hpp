@@ -22,6 +22,7 @@ namespace ffmpeg {
 
     class HardwareDownloader {
         std::mutex mutex_;
+        std::mutex scaler_mutex_;
         HardwareScaler scaler_;
         ToneMapper tone_mapper_;
         webrtc::VideoFrameBufferPool pool_;

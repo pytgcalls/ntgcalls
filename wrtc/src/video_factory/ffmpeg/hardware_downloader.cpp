@@ -59,6 +59,7 @@ namespace ffmpeg {
     }
 
     bool HardwareDownloader::scale(const AVFrame* frame, const int width, const int height, AVFrame* output) {
+        const std::lock_guard lock(scaler_mutex_);
         if (!gpu_scaling_ || (width >= frame->width && height >= frame->height && !HardwareScaler::converts_colors(frame))) {
             return false;
         }
@@ -71,7 +72,6 @@ namespace ffmpeg {
     }
 
     std::unique_ptr<AVFrame, AVFrameDeleter> HardwareDownloader::prescale(const AVFrame* frame, const int width, const int height) {
-        const std::lock_guard lock(mutex_);
         std::unique_ptr<AVFrame, AVFrameDeleter> scaled(av_frame_alloc());
         if (!scaled || !scale(frame, width, height, scaled.get())) {
             return nullptr;
