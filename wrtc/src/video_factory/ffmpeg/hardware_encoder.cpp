@@ -91,7 +91,7 @@ namespace ffmpeg {
 
     bool HardwareEncoder::prefers_hardware_frames(const AVCodec* codec) {
         for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX)) {
-            if (config->device_type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX || config->device_type == AV_HWDEVICE_TYPE_CUDA) {
+            if (HardwareScaler::filter_name(config->device_type)) {
                 return true;
             }
         }
