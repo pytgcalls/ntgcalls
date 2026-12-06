@@ -11,11 +11,12 @@
 #include <api/video_codecs/video_encoder.h>
 #include <modules/video_coding/svc/scalable_video_controller.h>
 #include <wrtc/utils/encoded/encoded_queue.hpp>
+#include <wrtc/video_factory/passthrough/threaded_decoder.hpp>
 
 namespace wrtc::video_factory {
-    class PassthroughVideoEncoder final: public webrtc::VideoEncoder, public webrtc::DecodedImageCallback {
+    class PassthroughVideoEncoder final: public webrtc::VideoEncoder {
         static constexpr size_t kMaxPendingFrames = 900;
-        static constexpr size_t kMaxBacklogFrames = 60;
+        static constexpr size_t kMaxBacklogFrames = ThreadedDecoder::kMaxQueuedFrames;
         static constexpr double kLowBitrateRatio = 0.8;
         static constexpr double kRecoveredBitrateRatio = 1.1;
         static constexpr int64_t kBitrateWindowUs = 2000000;
@@ -30,7 +31,7 @@ namespace wrtc::video_factory {
         std::shared_ptr<utils::encoded::EncodedQueue> queue_;
         std::unique_ptr<VideoEncoder> encoder_;
         webrtc::VideoDecoderFactory* decoder_factory_;
-        std::unique_ptr<webrtc::VideoDecoder> decoder_;
+        ThreadedDecoder decoder_;
         std::optional<models::Codec> decoder_codec_;
         webrtc::SdpVideoFormat format_;
         models::Codec codec_;
@@ -56,6 +57,7 @@ namespace wrtc::video_factory {
         std::string profile_issue_;
         bool forwarded_ = false;
         bool skipped_ = false;
+        bool pipelined_ = true;
         int64_t last_frame_us_ = 0;
         std::unique_ptr<webrtc::ScalableVideoController> svc_controller_;
 
@@ -77,7 +79,11 @@ namespace wrtc::video_factory {
 
         void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp);
 
+        [[nodiscard]] bool downloads(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const;
+
         void prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const;
+
+        void encode_ready(const webrtc::VideoFrame& frame, bool key_requested);
 
         void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe);
 
@@ -85,11 +91,13 @@ namespace wrtc::video_factory {
 
         bool ensure_encoder();
 
-        void decode(const utils::encoded::EncodedFrame& frame);
+        void decode(const utils::encoded::EncodedFrame& frame, std::optional<DecodeTarget> target);
 
         void track_bitrate(size_t bytes, int64_t timestamp_us);
 
         void skip_backlog(std::vector<utils::encoded::EncodedFrame>& frames, int64_t timestamp_us);
+
+        void warn_skipped();
 
         uint32_t next_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
 
@@ -125,7 +133,5 @@ namespace wrtc::video_factory {
         void OnLossNotification(const LossNotification& loss_notification) override;
 
         [[nodiscard]] EncoderInfo GetEncoderInfo() const override;
-
-        int32_t Decoded(webrtc::VideoFrame& decoded_image) override;
     };
 } // wrtc::video_factory

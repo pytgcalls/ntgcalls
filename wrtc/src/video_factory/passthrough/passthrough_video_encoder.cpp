@@ -52,11 +52,9 @@ namespace wrtc::video_factory {
             encoder_->Release();
             encoder_initialized_ = false;
         }
-        if (decoder_) {
-            decoder_->Release();
-            decoder_ = nullptr;
-            decoder_codec_ = std::nullopt;
-        }
+        decoder_.reset(nullptr);
+        decoder_codec_ = std::nullopt;
+        pipelined_ = true;
         decoded_ = std::nullopt;
         delayed_ = std::nullopt;
         pending_.clear();
@@ -92,6 +90,7 @@ namespace wrtc::video_factory {
             }
             if (mode_ == Mode::Encode && keyframe && compatible(encoded)) {
                 mode_ = Mode::Forward;
+                decoder_.clear();
                 RTC_LOG(LS_INFO) << "Source keyframe reached, forwarding the encoded video again";
             }
             if (mode_ == Mode::Forward) {
@@ -117,27 +116,26 @@ namespace wrtc::video_factory {
                     RTC_LOG(LS_INFO) << "Encoding the video until the next usable source keyframe, " << incompatibility(pending_.back(), key_requested);
                 }
                 const bool shown = pending_.back().shown;
-                for (const auto& pending : pending_) {
-                    decode(pending);
+                for (size_t j = 0; j < pending_.size(); j++) {
+                    decode(pending_[j], shown && j + 1 == pending_.size() ? std::optional<DecodeTarget>({rtp_timestamp, true}) : std::nullopt);
                 }
                 pending_.clear();
                 mode_ = Mode::Encode;
-                if (shown) {
-                    encode(frame, rtp_timestamp, true);
-                }
                 key_requested = !shown;
                 continue;
             }
             if (!ensure_decoder(encoded.frame_data.codec)) {
                 continue;
             }
-            decode(encoded);
-            if (!encoded.shown) {
-                continue;
+            decode(encoded, encoded.shown ? std::optional<DecodeTarget>({rtp_timestamp, key_requested}) : std::nullopt);
+            if (encoded.shown) {
+                key_requested = false;
             }
-            encode(frame, rtp_timestamp, key_requested);
-            key_requested = false;
+            if (!pipelined_) {
+                encode_ready(frame, key_requested);
+            }
         }
+        encode_ready(frame, key_requested);
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
@@ -159,6 +157,10 @@ namespace wrtc::video_factory {
             track_bitrate(frames[i].payload.size(), timestamp_us);
         }
         frames.erase(frames.begin(), frames.begin() + static_cast<std::ptrdiff_t>(keyframe));
+        warn_skipped();
+    }
+
+    void PassthroughVideoEncoder::warn_skipped() {
         if (!skipped_) {
             RTC_LOG(LS_WARNING) << "Encoding is slower than the source, skipping to the latest keyframe to keep up";
             skipped_ = true;
@@ -201,12 +203,29 @@ namespace wrtc::video_factory {
         callback_->OnEncodedImage(image, &info);
     }
 
+    bool PassthroughVideoEncoder::downloads(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
+#ifndef IS_ANDROID
+        const auto* hardware = dynamic_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get());
+        return hardware && !(hardware->converts_on_gpu() && encoder_->GetEncoderInfo().supports_native_handle);
+#else
+        return false;
+#endif
+    }
+
     void PassthroughVideoEncoder::prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
 #ifndef IS_ANDROID
-        if (const auto* hardware = dynamic_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get()); hardware && !(hardware->converts_on_gpu() && encoder_->GetEncoderInfo().supports_native_handle)) {
-            hardware->prepare(codec_settings_.width, codec_settings_.height);
+        if (downloads(buffer)) {
+            static_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get())->prepare(codec_settings_.width, codec_settings_.height);
         }
 #endif
+    }
+
+    void PassthroughVideoEncoder::encode_ready(const webrtc::VideoFrame& frame, const bool key_requested) {
+        while (auto output = decoder_.next()) {
+            pipelined_ = !downloads(output->frame.video_frame_buffer());
+            decoded_ = std::move(output->frame);
+            encode(frame, output->target.rtp_timestamp, output->target.keyframe || key_requested);
+        }
     }
 
     void PassthroughVideoEncoder::encode(const webrtc::VideoFrame& input, const uint32_t rtp_timestamp, const bool keyframe) {
@@ -231,15 +250,13 @@ namespace wrtc::video_factory {
     }
 
     bool PassthroughVideoEncoder::ensure_decoder(const models::Codec codec) {
-        if (decoder_ && decoder_codec_ == codec) {
+        if (decoder_codec_ == codec && decoder_.active()) {
             return true;
         }
-        if (decoder_) {
-            decoder_->Release();
-        }
-        decoder_ = decoder_factory_->Create(env_, webrtc::SdpVideoFormat(codec_name(codec)));
+        auto decoder = decoder_factory_->Create(env_, webrtc::SdpVideoFormat(codec_name(codec)));
         decoder_codec_ = codec;
-        if (!decoder_) {
+        if (!decoder) {
+            decoder_.reset(nullptr);
             RTC_LOG(LS_ERROR) << "No decoder available for the source video";
             return false;
         }
@@ -247,11 +264,11 @@ namespace wrtc::video_factory {
         settings.set_codec_type(codec_type(codec));
         settings.set_number_of_cores(1);
         settings.set_max_render_resolution({codec_settings_.width, codec_settings_.height});
-        if (!decoder_->Configure(settings)) {
-            decoder_ = nullptr;
+        if (!decoder->Configure(settings)) {
+            decoder_.reset(nullptr);
             return false;
         }
-        decoder_->RegisterDecodeCompleteCallback(this);
+        decoder_.reset(std::move(decoder));
         return true;
     }
 
@@ -364,7 +381,7 @@ namespace wrtc::video_factory {
         return false;
     }
 
-    void PassthroughVideoEncoder::decode(const utils::encoded::EncodedFrame& frame) {
+    void PassthroughVideoEncoder::decode(const utils::encoded::EncodedFrame& frame, const std::optional<DecodeTarget> target) {
         webrtc::EncodedImage image;
         image.SetEncodedData(webrtc::EncodedImageBuffer::Create(frame.payload.data(), frame.payload.size()));
         image._encodedWidth = frame.frame_data.width;
@@ -373,7 +390,9 @@ namespace wrtc::video_factory {
         image.SetColorSpace(frame.color_space);
         decode_timestamp_ += 3000;
         image.SetRtpTimestamp(decode_timestamp_);
-        decoder_->Decode(image, 0);
+        if (decoder_.decode({std::move(image), target})) {
+            warn_skipped();
+        }
     }
 
     void PassthroughVideoEncoder::track_bitrate(const size_t bytes, const int64_t timestamp_us) {
@@ -435,11 +454,6 @@ namespace wrtc::video_factory {
         info.requested_resolution_alignment = 1;
         info.apply_alignment_to_all_simulcast_layers = false;
         return info;
-    }
-
-    int32_t PassthroughVideoEncoder::Decoded(webrtc::VideoFrame& decoded_image) {
-        decoded_ = decoded_image;
-        return WEBRTC_VIDEO_CODEC_OK;
     }
 
     size_t PassthroughVideoEncoder::top_layer() const {
