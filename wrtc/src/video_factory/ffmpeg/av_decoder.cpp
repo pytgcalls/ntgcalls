@@ -21,6 +21,7 @@
 #include <wrtc/video_factory/ffmpeg/color_space.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
 #include <wrtc/video_factory/ffmpeg/hdr_frame_buffer.hpp>
 
 extern "C" {
@@ -409,7 +410,7 @@ namespace ffmpeg {
         }
         format_checked_ = true;
         pending_.clear();
-        if (ToneMapper::needs_mapping(av_frame_.get())) {
+        if (ToneMapper::needs_mapping(av_frame_.get()) && !HardwareScaler::converts_colors(av_frame_.get())) {
             prefetch(buffer);
         }
         deliver(buffer, input_image, qp, ToneMapper::needs_mapping(av_frame_.get()));

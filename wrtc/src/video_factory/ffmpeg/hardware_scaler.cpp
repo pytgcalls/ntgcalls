@@ -39,6 +39,7 @@ namespace ffmpeg {
         }
         switch (reinterpret_cast<const AVHWFramesContext*>(frame->hw_frames_ctx->data)->device_ctx->type) {
         case AV_HWDEVICE_TYPE_VIDEOTOOLBOX:
+        case AV_HWDEVICE_TYPE_AMF:
             return true;
         case AV_HWDEVICE_TYPE_VAAPI:
             return !ToneMapper::is_hdr(frame);
@@ -57,6 +58,9 @@ namespace ffmpeg {
         }
         if (type == AV_HWDEVICE_TYPE_VAAPI && colors) {
             return size + output + ":out_color_matrix=bt709:out_color_primaries=bt709:out_color_transfer=bt709:out_range=tv";
+        }
+        if (type == AV_HWDEVICE_TYPE_AMF && colors) {
+            return size + output + ":color_profile=bt709:out_primaries=bt709:out_trc=bt709:out_color_range=studio";
         }
         return size + output;
     }
