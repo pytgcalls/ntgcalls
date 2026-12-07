@@ -36,6 +36,6 @@ namespace wrtc::video_factory {
     void VideoReport::log(const double seconds, const std::optional<uint32_t> allowed_bps) const {
         const double mbps = static_cast<double>(bytes_) * 8.0 / seconds / 1000000.0;
         const auto bitrate = allowed_bps ? std::format("{:.2f} Mbps of {:.2f} Mbps allowed", mbps, static_cast<double>(*allowed_bps) / 1000000.0) : std::format("{:.2f} Mbps", mbps);
-        RTC_LOG(LS_INFO) << std::format("{} {} {}x{} at {:.1f} fps, {}, {} {}", action_, codec_, width_, height_, static_cast<double>(frames_) / seconds, bitrate, role_, source_);
+        RTC_LOG(LS_VERBOSE) << std::format("{} {} {}x{} at {:.1f} fps, {}, {} {}", action_, codec_, width_, height_, static_cast<double>(frames_) / seconds, bitrate, role_, source_);
     }
 } // wrtc::video_factory
