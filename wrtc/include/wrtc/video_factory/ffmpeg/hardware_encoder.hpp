@@ -34,6 +34,7 @@ namespace ffmpeg {
         static constexpr uint8_t kH265FillerType = 38;
         static constexpr int kResolutionAlignment = 8;
         static constexpr double kReopenBitrateRatio = 1.25;
+        static constexpr int64_t kFramerateWindowUs = 2000000;
 
         const AVCodec* codec_;
         webrtc::VideoCodecType codec_type_;
@@ -49,6 +50,10 @@ namespace ffmpeg {
         webrtc::EncodedImageCallback* callback_ = nullptr;
         webrtc::EncodedImage encoded_image_;
         int framerate_ = 0;
+        int opened_framerate_ = 0;
+        int measured_framerate_ = 0;
+        int window_frames_ = 0;
+        int64_t window_start_us_ = -1;
         int64_t bitrate_ = 0;
         int64_t opened_bitrate_ = 0;
         int64_t next_pts_ = 0;
@@ -58,6 +63,12 @@ namespace ffmpeg {
         int32_t open(int width, int height);
 
         [[nodiscard]] bool needs_reopen(int width, int height) const;
+
+        static bool outside_ratio(double value, double reference, double ratio);
+
+        void measure_framerate();
+
+        [[nodiscard]] int effective_framerate() const;
 
         static bool follows_bitrate(const AVCodec* codec);
 

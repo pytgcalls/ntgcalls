@@ -18,6 +18,7 @@
 #include <modules/video_coding/svc/create_scalability_structure.h>
 #include <rtc_base/buffer.h>
 #include <rtc_base/logging.h>
+#include <rtc_base/time_utils.h>
 #include <wrtc/video_factory/codec_specific.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
@@ -199,7 +200,8 @@ namespace ffmpeg {
 
     int32_t HardwareEncoder::open(const int width, const int height) {
         opened_bitrate_ = bitrate_;
-        context_ = create_context(codec_, width, height, framerate_, bitrate_, device_, adapter_);
+        opened_framerate_ = effective_framerate();
+        context_ = create_context(codec_, width, height, opened_framerate_, bitrate_, device_, adapter_);
         if (!context_) {
             RTC_LOG(LS_ERROR) << "Unable to open " << codec_->name << " at " << width << "x" << height;
             context_.reset();
@@ -255,6 +257,8 @@ namespace ffmpeg {
         pending_frames_.clear();
         layer_configs_.clear();
         svc_controller_.reset();
+        measured_framerate_ = 0;
+        window_start_us_ = -1;
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
@@ -267,11 +271,38 @@ namespace ffmpeg {
         if (width != context_->width || height != context_->height) {
             return true;
         }
+        if (opened_framerate_ > 0 && outside_ratio(effective_framerate(), opened_framerate_, kReopenBitrateRatio)) {
+            return true;
+        }
         if (follows_bitrate(codec_) || opened_bitrate_ <= 0) {
             return false;
         }
-        const double ratio = static_cast<double>(bitrate_) / static_cast<double>(opened_bitrate_);
-        return ratio > kReopenBitrateRatio || ratio < 1 / kReopenBitrateRatio;
+        return outside_ratio(static_cast<double>(bitrate_), static_cast<double>(opened_bitrate_), kReopenBitrateRatio);
+    }
+
+    bool HardwareEncoder::outside_ratio(const double value, const double reference, const double ratio) {
+        return value > reference * ratio || value < reference / ratio;
+    }
+
+    void HardwareEncoder::measure_framerate() {
+        const int64_t now = webrtc::TimeMicros();
+        if (window_start_us_ < 0) {
+            window_start_us_ = now;
+            window_frames_ = 0;
+        }
+        window_frames_++;
+        if (const int64_t elapsed = now - window_start_us_; elapsed >= kFramerateWindowUs) {
+            measured_framerate_ = static_cast<int>(std::lround(static_cast<double>(window_frames_) * 1000000 / static_cast<double>(elapsed)));
+            window_start_us_ = now;
+            window_frames_ = 0;
+        }
+    }
+
+    int HardwareEncoder::effective_framerate() const {
+        if (measured_framerate_ <= 0 || framerate_ <= 0) {
+            return framerate_;
+        }
+        return std::min(measured_framerate_, framerate_);
     }
 
     int HardwareEncoder::aligned(const int size) {
@@ -469,6 +500,7 @@ namespace ffmpeg {
         if (frame_types) {
             key_frame = std::ranges::find(*frame_types, webrtc::VideoFrameType::kVideoFrameKey) != frame_types->end();
         }
+        measure_framerate();
         if (needs_reopen(aligned(frame.width()), aligned(frame.height()))) {
             if (open(aligned(frame.width()), aligned(frame.height())) != WEBRTC_VIDEO_CODEC_OK) {
                 return fall_back_to_software();
