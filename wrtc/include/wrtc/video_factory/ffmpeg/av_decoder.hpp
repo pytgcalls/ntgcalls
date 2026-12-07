@@ -5,6 +5,7 @@
 #pragma once
 
 #ifndef IS_ANDROID
+#include <deque>
 #include <optional>
 #include <vector>
 #include <api/video_codecs/bitstream_parser.h>
@@ -23,6 +24,7 @@ namespace ffmpeg {
 
     class AvDecoder final: public webrtc::VideoDecoder {
         static constexpr size_t kMaxPendingImages = 300;
+        static constexpr size_t kMaxQueuedTimestamps = 32;
         static constexpr size_t kMaxHardwareErrors = 5;
         static constexpr int kExtraHardwareFrames = 8;
 
@@ -48,6 +50,8 @@ namespace ffmpeg {
         bool hardware_lost_ = false;
         bool software_only_;
         bool format_checked_ = false;
+        std::deque<uint32_t> timestamps_;
+        uint32_t output_timestamp_ = 0;
         bool fell_back_ = false;
         size_t hardware_errors_ = 0;
         std::vector<webrtc::EncodedImage> pending_;
@@ -74,6 +78,10 @@ namespace ffmpeg {
         void apply_color_space(const webrtc::EncodedImage& input_image) const;
 
         int32_t receive(const webrtc::EncodedImage& input_image);
+
+        void queue_timestamp(uint32_t timestamp);
+
+        uint32_t next_timestamp(uint32_t fallback);
 
         bool discard_colors() const;
 

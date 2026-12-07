@@ -160,6 +160,7 @@ namespace ffmpeg {
     int32_t AvDecoder::Release() {
         av_context_.reset();
         av_frame_.reset();
+        timestamps_.clear();
         HardwareDevice::collect();
         hardware_format_ = AV_PIX_FMT_NONE;
         return WEBRTC_VIDEO_CODEC_OK;
@@ -453,7 +454,7 @@ namespace ffmpeg {
         }
         auto decoded_frame = webrtc::VideoFrame::Builder()
                                  .set_video_frame_buffer(buffer)
-                                 .set_rtp_timestamp(av_frame_->pts == AV_NOPTS_VALUE ? input_image.RtpTimestamp() : static_cast<uint32_t>(av_frame_->pts))
+                                 .set_rtp_timestamp(output_timestamp_)
                                  .set_color_space(color_space)
                                  .build();
         decoded_image_callback_->Decoded(decoded_frame, std::nullopt, qp);
@@ -529,7 +530,6 @@ namespace ffmpeg {
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
         packet->size = static_cast<int>(input_image.size());
-        packet->pts = input_image.RtpTimestamp();
         int result = avcodec_send_packet(av_context_.get(), packet.get());
         if (result == AVERROR(EAGAIN)) {
             if (const int32_t drained = receive(input_image); drained != WEBRTC_VIDEO_CODEC_OK) {
@@ -540,7 +540,27 @@ namespace ffmpeg {
         if (result < 0 && !(hardware_only_ && hardware_lost_)) {
             return decoding_error("avcodec_send_packet", result);
         }
+        if (result >= 0) {
+            queue_timestamp(input_image.RtpTimestamp());
+        }
         return receive(input_image);
+    }
+
+    void AvDecoder::queue_timestamp(const uint32_t timestamp) {
+        const auto position = std::ranges::find_if(timestamps_, [timestamp](const uint32_t queued) { return static_cast<int32_t>(queued - timestamp) > 0; });
+        timestamps_.insert(position, timestamp);
+        if (timestamps_.size() > kMaxQueuedTimestamps) {
+            timestamps_.pop_front();
+        }
+    }
+
+    uint32_t AvDecoder::next_timestamp(const uint32_t fallback) {
+        if (timestamps_.empty()) {
+            return fallback;
+        }
+        const uint32_t timestamp = timestamps_.front();
+        timestamps_.pop_front();
+        return timestamp;
     }
 
     int32_t AvDecoder::receive(const webrtc::EncodedImage& input_image) {
@@ -557,6 +577,7 @@ namespace ffmpeg {
             return decoding_error("avcodec_receive_frame", result);
         }
         hardware_errors_ = 0;
+        output_timestamp_ = next_timestamp(input_image.RtpTimestamp());
         const bool discarded = discard_colors();
         std::optional<int> qp;
         if (bitstream_parser_) {
