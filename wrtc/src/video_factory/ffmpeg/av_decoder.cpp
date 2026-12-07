@@ -453,7 +453,7 @@ namespace ffmpeg {
         }
         auto decoded_frame = webrtc::VideoFrame::Builder()
                                  .set_video_frame_buffer(buffer)
-                                 .set_rtp_timestamp(input_image.RtpTimestamp())
+                                 .set_rtp_timestamp(av_frame_->pts == AV_NOPTS_VALUE ? input_image.RtpTimestamp() : static_cast<uint32_t>(av_frame_->pts))
                                  .set_color_space(color_space)
                                  .build();
         decoded_image_callback_->Decoded(decoded_frame, std::nullopt, qp);
@@ -529,6 +529,7 @@ namespace ffmpeg {
             return WEBRTC_VIDEO_CODEC_ERROR;
         }
         packet->size = static_cast<int>(input_image.size());
+        packet->pts = input_image.RtpTimestamp();
         int result = avcodec_send_packet(av_context_.get(), packet.get());
         if (result == AVERROR(EAGAIN)) {
             if (const int32_t drained = receive(input_image); drained != WEBRTC_VIDEO_CODEC_OK) {

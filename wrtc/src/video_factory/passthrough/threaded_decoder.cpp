@@ -2,6 +2,7 @@
 // Created by Lauren on 06/12/26.
 //
 
+#include <algorithm>
 #include <utility>
 #include <modules/video_coding/include/video_error_codes.h>
 #include <wrtc/video_factory/passthrough/threaded_decoder.hpp>
@@ -43,9 +44,12 @@ namespace wrtc::video_factory {
         }
         bool keyframe = false;
         for (const auto& dropped : jobs_) {
-            keyframe |= dropped.target && dropped.target->keyframe;
-            awaited_ -= dropped.target ? 1 : 0;
+            if (dropped.target) {
+                keyframe |= dropped.target->keyframe;
+                remove_target(dropped.image.RtpTimestamp());
+            }
         }
+        queued_ -= jobs_.size();
         jobs_.clear();
         if (job.target) {
             job.target->keyframe |= keyframe;
@@ -53,12 +57,30 @@ namespace wrtc::video_factory {
         return true;
     }
 
+    void ThreadedDecoder::add_target(const uint32_t timestamp, const DecodeTarget target) {
+        targets_.emplace_back(timestamp, target);
+        if (targets_.size() > kMaxTargets) {
+            const bool keyframe = targets_.front().second.keyframe;
+            targets_.pop_front();
+            targets_.front().second.keyframe |= keyframe;
+        }
+    }
+
+    void ThreadedDecoder::remove_target(const uint32_t timestamp) {
+        if (const auto target = std::ranges::find(targets_, timestamp, &std::pair<uint32_t, DecodeTarget>::first); target != targets_.end()) {
+            targets_.erase(target);
+        }
+    }
+
     bool ThreadedDecoder::decode(DecodeJob job) {
         bool skipped;
         {
             const std::lock_guard lock(queue_mutex_);
             skipped = drop_jobs(job);
-            awaited_ += job.target ? 1 : 0;
+            if (job.target) {
+                add_target(job.image.RtpTimestamp(), *job.target);
+            }
+            queued_++;
             jobs_.push_back(std::move(job));
             if (worker_.empty()) {
                 worker_ = webrtc::PlatformThread::SpawnJoinable([this] { run(); }, "ThreadedDecoder", webrtc::ThreadAttributes().SetPriority(webrtc::ThreadPriority::kRealtime));
@@ -70,7 +92,7 @@ namespace wrtc::video_factory {
 
     std::optional<DecodedOutput> ThreadedDecoder::next() {
         std::unique_lock lock(queue_mutex_);
-        while (running_ && outputs_.empty() && awaited_ > 0) {
+        while (running_ && outputs_.empty() && queued_ > 0) {
             ready_.wait(lock);
         }
         if (outputs_.empty()) {
@@ -86,35 +108,25 @@ namespace wrtc::video_factory {
             const std::lock_guard lock(queue_mutex_);
             jobs_.clear();
             outputs_.clear();
-            awaited_ = 0;
+            targets_.clear();
+            queued_ = 0;
             generation_++;
         }
         ready_.notify_all();
     }
 
-    void ThreadedDecoder::deliver(const std::optional<DecodeTarget>& target, const uint64_t generation, const bool decoded) {
-        {
-            const std::lock_guard lock(queue_mutex_);
-            if (!target || generation != generation_) {
-                return;
-            }
-            awaited_--;
-            if (decoded) {
-                outputs_.push_back({*decoded_, *target});
-            }
-            if (outputs_.size() > kMaxReadyFrames) {
-                const bool keyframe = outputs_.front().target.keyframe;
-                outputs_.pop_front();
-                outputs_.front().target.keyframe |= keyframe;
-            }
+    void ThreadedDecoder::push_output(const webrtc::VideoFrame& frame, const DecodeTarget target) {
+        outputs_.push_back({frame, target});
+        if (outputs_.size() > kMaxReadyFrames) {
+            const bool keyframe = outputs_.front().target.keyframe;
+            outputs_.pop_front();
+            outputs_.front().target.keyframe |= keyframe;
         }
-        ready_.notify_all();
     }
 
     void ThreadedDecoder::run() {
         while (true) {
             DecodeJob job;
-            uint64_t generation;
             {
                 std::unique_lock lock(queue_mutex_);
                 while (running_ && jobs_.empty()) {
@@ -125,19 +137,36 @@ namespace wrtc::video_factory {
                 }
                 job = std::move(jobs_.front());
                 jobs_.pop_front();
-                generation = generation_;
+                decoding_generation_ = generation_;
             }
-            const std::lock_guard decoder_lock(decoder_mutex_);
-            decoded_ = std::nullopt;
-            if (decoder_) {
-                decoder_->Decode(job.image, 0);
+            {
+                const std::lock_guard decoder_lock(decoder_mutex_);
+                if (decoder_) {
+                    decoder_->Decode(job.image, 0);
+                }
             }
-            deliver(job.target, generation, decoded_.has_value());
+            {
+                const std::lock_guard lock(queue_mutex_);
+                if (decoding_generation_ == generation_) {
+                    queued_--;
+                }
+            }
+            ready_.notify_all();
         }
     }
 
     int32_t ThreadedDecoder::Decoded(webrtc::VideoFrame& decoded_image) {
-        decoded_ = decoded_image;
+        const std::lock_guard lock(queue_mutex_);
+        if (decoding_generation_ != generation_) {
+            return WEBRTC_VIDEO_CODEC_OK;
+        }
+        const auto target = std::ranges::find(targets_, decoded_image.rtp_timestamp(), &std::pair<uint32_t, DecodeTarget>::first);
+        if (target == targets_.end()) {
+            return WEBRTC_VIDEO_CODEC_OK;
+        }
+        const DecodeTarget found = target->second;
+        targets_.erase(target);
+        push_output(decoded_image, found);
         return WEBRTC_VIDEO_CODEC_OK;
     }
 } // wrtc::video_factory

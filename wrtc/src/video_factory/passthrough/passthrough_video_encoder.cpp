@@ -58,6 +58,7 @@ namespace wrtc::video_factory {
         pipelined_ = true;
         decoded_ = std::nullopt;
         prepared_.clear();
+        newest_target_ = std::nullopt;
         pending_.clear();
         mode_ = Mode::Forward;
         return WEBRTC_VIDEO_CODEC_OK;
@@ -84,7 +85,7 @@ namespace wrtc::video_factory {
             detect_reordering(encoded);
             detect_profile(encoded);
             rate_limited_ |= encoded.rate_limited || !encoded.shown;
-            const auto rtp_timestamp = next_rtp_timestamp(encoded, frame);
+            const auto rtp_timestamp = source_rtp_timestamp(encoded, frame);
             const bool keyframe = encoded.frame_data.keyframe;
             track_bitrate(encoded.payload.size(), frame.timestamp_us());
             if (keyframe) {
@@ -94,6 +95,7 @@ namespace wrtc::video_factory {
                 mode_ = Mode::Forward;
                 decoder_.clear();
                 prepared_.clear();
+                newest_target_ = std::nullopt;
                 RTC_LOG(LS_INFO) << "Source keyframe reached, forwarding the encoded video again";
             }
             if (mode_ == Mode::Forward) {
@@ -102,7 +104,7 @@ namespace wrtc::video_factory {
                         RTC_LOG(LS_INFO) << "Forwarding the encoded " << codec_name(codec_) << " video without re-encoding it";
                         forwarded_ = true;
                     }
-                    forward(encoded, frame, rtp_timestamp);
+                    forward(encoded, frame, monotonic(rtp_timestamp));
                     key_requested = false;
                     if (pending_.size() < kMaxPendingFrames) {
                         pending_.push_back(std::move(encoded));
@@ -127,7 +129,7 @@ namespace wrtc::video_factory {
                 key_requested = !shown;
                 continue;
             }
-            if (!ensure_decoder(encoded.frame_data.codec)) {
+            if (!ensure_decoder(encoded.frame_data.codec) || (i != latest && !reordered_ && !referenced(encoded))) {
                 continue;
             }
             decode(encoded, i == latest ? std::optional<DecodeTarget>({rtp_timestamp, key_requested}) : std::nullopt);
@@ -179,9 +181,12 @@ namespace wrtc::video_factory {
         }
     }
 
-    uint32_t PassthroughVideoEncoder::next_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input) {
+    uint32_t PassthroughVideoEncoder::source_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input) {
         const int64_t offset_ms = encoded.frame_data.absolute_capture_timestamp_ms - input.render_time_ms();
-        uint32_t timestamp = input.rtp_timestamp() + static_cast<uint32_t>(offset_ms * 90);
+        return input.rtp_timestamp() + static_cast<uint32_t>(offset_ms * 90);
+    }
+
+    uint32_t PassthroughVideoEncoder::monotonic(uint32_t timestamp) {
         if (last_rtp_timestamp_ && static_cast<int32_t>(timestamp - *last_rtp_timestamp_) <= 0) {
             timestamp = *last_rtp_timestamp_ + 1;
         }
@@ -234,9 +239,14 @@ namespace wrtc::video_factory {
 
     void PassthroughVideoEncoder::encode_ready(const webrtc::VideoFrame& frame, const bool key_requested) {
         while (auto output = decoder_.next()) {
+            if (newest_target_ && static_cast<int32_t>(output->target.rtp_timestamp - *newest_target_) <= 0) {
+                late_keyframe_ |= output->target.keyframe;
+                continue;
+            }
+            newest_target_ = output->target.rtp_timestamp;
             pipelined_ = !downloads(output->frame.video_frame_buffer());
             decoded_ = std::move(output->frame);
-            encode(frame, output->target.rtp_timestamp, output->target.keyframe || key_requested);
+            encode(frame, output->target.rtp_timestamp, output->target.keyframe || key_requested || std::exchange(late_keyframe_, false));
         }
     }
 
@@ -261,7 +271,7 @@ namespace wrtc::video_factory {
         }
         const auto frame = webrtc::VideoFrame::Builder()
                                .set_video_frame_buffer(buffer)
-                               .set_rtp_timestamp(output.target.rtp_timestamp)
+                               .set_rtp_timestamp(monotonic(output.target.rtp_timestamp))
                                .set_timestamp_us(input.timestamp_us())
                                .set_rotation(input.rotation())
                                .build();
@@ -401,6 +411,65 @@ namespace wrtc::video_factory {
             }
         }
         return false;
+    }
+
+    bool PassthroughVideoEncoder::h264_referenced(const bytes::binary& payload) {
+        bool slices = false;
+        for (const auto& index : webrtc::H264::FindNaluIndices(payload)) {
+            if (index.payload_size == 0) {
+                continue;
+            }
+            const uint8_t header = payload[index.payload_start_offset];
+            const auto type = webrtc::H264::ParseNaluType(header);
+            if (type == webrtc::H264::NaluType::kSps || type == webrtc::H264::NaluType::kPps) {
+                return true;
+            }
+            if (type == webrtc::H264::NaluType::kSlice || type == webrtc::H264::NaluType::kIdr) {
+                if (header & 0x60) {
+                    return true;
+                }
+                slices = true;
+            }
+        }
+        return !slices;
+    }
+
+    bool PassthroughVideoEncoder::h265_referenced(const bytes::binary& payload) {
+        bool slices = false;
+        for (const auto& index : webrtc::H265::FindNaluIndices(payload)) {
+            if (index.payload_size <= webrtc::H265::kNaluHeaderSize) {
+                continue;
+            }
+            const uint8_t* nalu = payload.data() + index.payload_start_offset;
+            const auto type = webrtc::H265::ParseNaluType(nalu[0]);
+            if (type == webrtc::H265::NaluType::kSps) {
+                if (const auto sps = webrtc::H265SpsParser::ParseSps(std::span(nalu + webrtc::H265::kNaluHeaderSize, index.payload_size - webrtc::H265::kNaluHeaderSize))) {
+                    top_temporal_layer_ = sps->sps_max_sub_layers_minus1;
+                }
+                return true;
+            }
+            if (type == webrtc::H265::NaluType::kVps || type == webrtc::H265::NaluType::kPps) {
+                return true;
+            }
+            if (type < webrtc::H265::NaluType::kVps) {
+                const uint32_t temporal_layer = (nalu[1] & 0x07) - 1;
+                if (type >= webrtc::H265::NaluType::kBlaWLp || type % 2 || temporal_layer != top_temporal_layer_) {
+                    return true;
+                }
+                slices = true;
+            }
+        }
+        return !slices;
+    }
+
+    bool PassthroughVideoEncoder::referenced(const utils::encoded::EncodedFrame& frame) {
+        if (frame.frame_data.codec == models::Codec::H264) {
+            return h264_referenced(frame.payload);
+        }
+        if (frame.frame_data.codec == models::Codec::H265) {
+            return h265_referenced(frame.payload);
+        }
+        return true;
     }
 
     void PassthroughVideoEncoder::decode(const utils::encoded::EncodedFrame& frame, const std::optional<DecodeTarget> target) {

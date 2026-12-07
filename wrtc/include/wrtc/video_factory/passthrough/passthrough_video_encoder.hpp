@@ -48,6 +48,9 @@ namespace wrtc::video_factory {
         std::deque<DecodedOutput> prepared_;
         uint32_t decode_timestamp_ = 0;
         std::optional<uint32_t> last_rtp_timestamp_;
+        std::optional<uint32_t> top_temporal_layer_;
+        std::optional<uint32_t> newest_target_;
+        bool late_keyframe_ = false;
         int64_t window_start_us_ = -1;
         size_t window_bytes_ = 0;
         double source_bps_ = 0;
@@ -78,6 +81,12 @@ namespace wrtc::video_factory {
 
         static bool has_b_slices(const bytes::binary& payload);
 
+        static bool h264_referenced(const bytes::binary& payload);
+
+        bool h265_referenced(const bytes::binary& payload);
+
+        bool referenced(const utils::encoded::EncodedFrame& frame);
+
         void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp);
 
         [[nodiscard]] bool downloads(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const;
@@ -104,7 +113,9 @@ namespace wrtc::video_factory {
 
         void warn_skipped();
 
-        uint32_t next_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
+        static uint32_t source_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
+
+        uint32_t monotonic(uint32_t timestamp);
 
         void update_bitrate_state(double available_bps, int64_t timestamp_us);
 

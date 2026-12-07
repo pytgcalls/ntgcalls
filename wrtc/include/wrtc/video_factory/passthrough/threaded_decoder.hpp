@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <api/video_codecs/video_decoder.h>
 #include <rtc_base/platform_thread.h>
 #include <wrtc/video_factory/passthrough/decode_job.hpp>
@@ -17,24 +18,30 @@
 namespace wrtc::video_factory {
     class ThreadedDecoder final: public webrtc::DecodedImageCallback {
         static constexpr size_t kMaxReadyFrames = 2;
+        static constexpr size_t kMaxTargets = 16;
 
         std::mutex decoder_mutex_;
         std::unique_ptr<webrtc::VideoDecoder> decoder_;
-        std::optional<webrtc::VideoFrame> decoded_;
         std::mutex queue_mutex_;
         std::condition_variable condition_;
         std::condition_variable ready_;
         std::deque<DecodeJob> jobs_;
         std::deque<DecodedOutput> outputs_;
+        std::deque<std::pair<uint32_t, DecodeTarget>> targets_;
         uint64_t generation_ = 0;
-        size_t awaited_ = 0;
+        uint64_t decoding_generation_ = 0;
+        size_t queued_ = 0;
         bool active_ = false;
         bool running_ = true;
         webrtc::PlatformThread worker_;
 
         bool drop_jobs(DecodeJob& job);
 
-        void deliver(const std::optional<DecodeTarget>& target, uint64_t generation, bool decoded);
+        void add_target(uint32_t timestamp, DecodeTarget target);
+
+        void remove_target(uint32_t timestamp);
+
+        void push_output(const webrtc::VideoFrame& frame, DecodeTarget target);
 
         void run();
 
