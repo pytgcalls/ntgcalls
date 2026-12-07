@@ -10,6 +10,7 @@
 #include <api/video_codecs/bitstream_parser.h>
 #include <api/video_codecs/video_decoder.h>
 #include <common_video/include/video_frame_buffer_pool.h>
+#include <wrtc/models/video_acceleration.hpp>
 #include <wrtc/utils/binary.hpp>
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
@@ -36,13 +37,14 @@ namespace ffmpeg {
         std::unique_ptr<AVFrame, AVFrameDeleter> av_frame_;
         AVPixelFormat hardware_format_ = AV_PIX_FMT_NONE;
         webrtc::VideoFrameBufferPool ffmpeg_buffer_pool_;
-        std::shared_ptr<HardwareDownloader> downloader_ = std::make_shared<HardwareDownloader>();
+        wrtc::models::HdrMapping hdr_;
+        std::shared_ptr<HardwareDownloader> downloader_;
         webrtc::DecodedImageCallback* decoded_image_callback_;
         bool has_reported_init_;
         bool has_reported_error_;
         bool hardware_only_;
         bool hardware_lost_ = false;
-        bool software_only_ = false;
+        bool software_only_;
         bool format_checked_ = false;
         bool fell_back_ = false;
         size_t hardware_errors_ = 0;
@@ -69,6 +71,8 @@ namespace ffmpeg {
 
         int32_t receive(const webrtc::EncodedImage& input_image);
 
+        bool discard_colors() const;
+
         [[nodiscard]] AVPixelFormat software_format() const;
 
         int32_t decode(const webrtc::EncodedImage& input_image);
@@ -79,14 +83,14 @@ namespace ffmpeg {
 
         void prefetch(const webrtc::scoped_refptr<HardwareFrameBuffer>& buffer);
 
-        int32_t deliver_hardware_frame(const webrtc::EncodedImage& input_image, std::optional<int> qp);
+        int32_t deliver_hardware_frame(const webrtc::EncodedImage& input_image, std::optional<int> qp, bool discarded);
 
         void deliver(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer, const webrtc::EncodedImage& input_image, std::optional<int> qp, bool tone_mapped) const;
 
         bool is_initialized() const;
 
     public:
-        explicit AvDecoder(webrtc::VideoCodecType codec_type, bool hardware_only = false);
+        AvDecoder(webrtc::VideoCodecType codec_type, const wrtc::models::VideoAcceleration& acceleration, bool hardware_only = false);
 
         static bool hardware_available(AVCodecID id);
 

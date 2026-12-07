@@ -12,6 +12,7 @@
 #include <media/base/media_constants.h>
 #include <modules/video_coding/codecs/interface/common_constants.h>
 #include <modules/video_coding/include/video_codec_interface.h>
+#include <wrtc/models/video_acceleration.hpp>
 #include <modules/video_coding/include/video_error_codes.h>
 #include <modules/video_coding/svc/create_scalability_structure.h>
 #include <rtc_base/bitstream_reader.h>
@@ -253,7 +254,9 @@ namespace wrtc::video_factory {
         if (decoder_codec_ == codec && decoder_.active()) {
             return true;
         }
-        auto decoder = decoder_factory_->Create(env_, webrtc::SdpVideoFormat(codec_name(codec)));
+        webrtc::SdpVideoFormat format(codec_name(codec));
+        models::VideoAcceleration::from(format_.parameters).apply(format.parameters);
+        auto decoder = decoder_factory_->Create(env_, format);
         decoder_codec_ = codec;
         if (!decoder) {
             decoder_.reset(nullptr);

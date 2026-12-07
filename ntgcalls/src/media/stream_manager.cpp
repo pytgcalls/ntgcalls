@@ -226,7 +226,7 @@ namespace ntgcalls::media {
                 codec = containers::LibAvProbe::video_codec(description.input);
             }
         }
-        return {.passthrough = passthrough, .codec = codec};
+        return {.passthrough = passthrough, .codec = codec, .acceleration = description.acceleration()};
     }
 
     void StreamManager::update_encoding(const StreamId& id) {
@@ -712,6 +712,7 @@ namespace ntgcalls::media {
         } else {
             if constexpr (std::is_same_v<DescriptionType, VideoDescription>) {
                 dynamic_cast<VideoReceiver*>(streams_[id].get())->set_encoded(desc.is_encoded());
+                dynamic_cast<VideoReceiver*>(streams_[id].get())->set_acceleration(desc.acceleration());
             }
             if (!is_external) {
                 replace_writer(device, MediaSourceFactory::from_output(desc, streams_[id].get()));

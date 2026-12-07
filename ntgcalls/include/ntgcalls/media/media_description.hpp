@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <wrtc/models/video_acceleration.hpp>
 
 namespace ntgcalls::media {
     class BaseMediaDescription {
@@ -79,9 +80,16 @@ namespace ntgcalls::media {
         int16_t width, height;
         uint8_t fps;
         std::optional<Format> format;
+        std::optional<std::string> decoder;
+        std::optional<std::string> encoder;
+        std::optional<wrtc::models::HdrMapping> hdr;
 
-        VideoDescription(const MediaSource media_source, const int16_t width, const int16_t height, const uint8_t fps, const std::string& input, const bool keep_open, const std::optional<Format>& format = std::nullopt):
-        BaseMediaDescription(input, media_source, keep_open), width(width), height(height), fps(fps), format(format) {}
+        VideoDescription(const MediaSource media_source, const int16_t width, const int16_t height, const uint8_t fps, const std::string& input, const bool keep_open, const std::optional<Format>& format = std::nullopt, const std::optional<std::string>& decoder = std::nullopt, const std::optional<std::string>& encoder = std::nullopt, const std::optional<wrtc::models::HdrMapping>& hdr = std::nullopt):
+        BaseMediaDescription(input, media_source, keep_open), width(width), height(height), fps(fps), format(format), decoder(decoder), encoder(encoder), hdr(hdr) {}
+
+        [[nodiscard]] wrtc::models::VideoAcceleration acceleration() const {
+            return {.decoder = decoder, .encoder = encoder, .hdr = hdr.value_or(wrtc::models::HdrMapping::Auto)};
+        }
 
         [[nodiscard]] Format effective_format() const override {
             return format.value_or(Format::Auto);
@@ -97,6 +105,9 @@ namespace ntgcalls::media {
                lhs.height == rhs.height &&
                lhs.fps == rhs.fps &&
                lhs.format == rhs.format &&
+               lhs.decoder == rhs.decoder &&
+               lhs.encoder == rhs.encoder &&
+               lhs.hdr == rhs.hdr &&
                lhs.input == rhs.input &&
                lhs.media_source == rhs.media_source;
     }

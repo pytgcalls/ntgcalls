@@ -42,7 +42,7 @@ namespace ffmpeg {
         void run();
 
     public:
-        HardwareDownloader() = default;
+        explicit HardwareDownloader(wrtc::models::HdrMapping mapping);
 
         HardwareDownloader(const HardwareDownloader&) = delete;
 
@@ -57,6 +57,8 @@ namespace ffmpeg {
         std::unique_ptr<AVFrame, AVFrameDeleter> prescale(const AVFrame* frame, int width, int height);
 
         webrtc::scoped_refptr<webrtc::I420BufferInterface> download(const AVFrame* frame, const AVFrame* scaled, int width, int height);
+
+        [[nodiscard]] bool converts_colors(const AVFrame* frame) const;
 
         [[nodiscard]] int width() const;
 

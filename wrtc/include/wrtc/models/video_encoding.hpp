@@ -6,12 +6,14 @@
 #include <memory>
 #include <optional>
 #include <wrtc/models/codec.hpp>
+#include <wrtc/models/video_acceleration.hpp>
 #include <wrtc/utils/encoded/encoded_queue.hpp>
 
 namespace wrtc::models {
     struct VideoEncoding {
         std::shared_ptr<utils::encoded::EncodedQueue> passthrough;
         std::optional<Codec> codec;
+        VideoAcceleration acceleration;
 
         bool operator==(const VideoEncoding& rhs) const = default;
     };

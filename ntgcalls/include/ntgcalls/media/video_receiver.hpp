@@ -22,6 +22,8 @@ namespace ntgcalls::media {
 
         void set_encoded(bool encoded) const;
 
+        void set_acceleration(const wrtc::models::VideoAcceleration& acceleration) const;
+
         void on_frame(const std::function<void(uint32_t, bytes::binary, wrtc::models::FrameData)>& callback);
 
         void on_source_removed(const std::function<void(uint32_t)>& callback);

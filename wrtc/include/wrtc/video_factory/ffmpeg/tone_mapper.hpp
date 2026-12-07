@@ -10,6 +10,7 @@
 #include <thread>
 #include <api/video/i420_buffer.h>
 #include <common_video/include/video_frame_buffer_pool.h>
+#include <wrtc/models/hdr_mapping.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/placebo_mapper.hpp>
 extern "C" {
@@ -20,6 +21,7 @@ extern "C" {
 namespace ffmpeg {
 
     class ToneMapper {
+        wrtc::models::HdrMapping mapping_;
         PlaceboMapper placebo_;
         SwsContext* context_ = nullptr;
         std::thread warmup_;
@@ -38,7 +40,7 @@ namespace ffmpeg {
         webrtc::scoped_refptr<webrtc::I420BufferInterface> map_on_gpu(const AVFrame* frame);
 
     public:
-        ToneMapper() = default;
+        explicit ToneMapper(wrtc::models::HdrMapping mapping);
 
         ToneMapper(const ToneMapper&) = delete;
 
@@ -49,6 +51,8 @@ namespace ffmpeg {
         static bool is_hdr(const AVFrame* frame);
 
         static bool needs_mapping(const AVFrame* frame);
+
+        static void mark_bt709(AVFrame* frame);
 
         static void mark_sdr(AVFrame* frame);
 

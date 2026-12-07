@@ -7,6 +7,7 @@
 #ifndef IS_ANDROID
 #include <memory>
 #include <string>
+#include <wrtc/models/hdr_mapping.hpp>
 #include <wrtc/video_factory/ffmpeg/av_filter_graph_deleter.hpp>
 #ifdef IS_MACOS
 #include <wrtc/video_factory/ffmpeg/core_image_mapper.hpp>
@@ -19,6 +20,7 @@ extern "C" {
 namespace ffmpeg {
 
     class HardwareScaler {
+        wrtc::models::HdrMapping mapping_;
         std::unique_ptr<AVFilterGraph, AVFilterGraphDeleter> graph_;
         AVFilterContext* source_ = nullptr;
         AVFilterContext* sink_ = nullptr;
@@ -38,9 +40,11 @@ namespace ffmpeg {
         bool configure(const AVFrame* frame, int width, int height, AVPixelFormat format);
 
     public:
+        explicit HardwareScaler(wrtc::models::HdrMapping mapping = wrtc::models::HdrMapping::Auto);
+
         static const char* filter_name(AVHWDeviceType type);
 
-        static bool converts_colors(const AVFrame* frame);
+        [[nodiscard]] bool converts_colors(const AVFrame* frame) const;
 
         bool scale(const AVFrame* frame, int width, int height, AVPixelFormat format, AVFrame* output);
 

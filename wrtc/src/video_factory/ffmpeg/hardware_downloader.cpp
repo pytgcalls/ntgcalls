@@ -10,6 +10,8 @@
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
 
 namespace ffmpeg {
+    HardwareDownloader::HardwareDownloader(const wrtc::models::HdrMapping mapping): scaler_(mapping), tone_mapper_(mapping) {}
+
     HardwareDownloader::~HardwareDownloader() {
         {
             const std::lock_guard lock(queue_mutex_);
@@ -60,10 +62,10 @@ namespace ffmpeg {
 
     bool HardwareDownloader::scale(const AVFrame* frame, const int width, const int height, AVFrame* output) {
         const std::lock_guard lock(scaler_mutex_);
-        if (!gpu_scaling_ || (width >= frame->width && height >= frame->height && !HardwareScaler::converts_colors(frame))) {
+        if (!gpu_scaling_ || (width >= frame->width && height >= frame->height && !scaler_.converts_colors(frame))) {
             return false;
         }
-        if (scaler_.scale(frame, width, height, ToneMapper::needs_mapping(frame) && !HardwareScaler::converts_colors(frame) ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12, output)) {
+        if (scaler_.scale(frame, width, height, ToneMapper::needs_mapping(frame) && !scaler_.converts_colors(frame) ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12, output)) {
             return true;
         }
         gpu_scaling_ = false;
@@ -143,6 +145,10 @@ namespace ffmpeg {
             return mapped;
         }
         return scaled->ToI420();
+    }
+
+    bool HardwareDownloader::converts_colors(const AVFrame* frame) const {
+        return scaler_.converts_colors(frame);
     }
 
     int HardwareDownloader::width() const {

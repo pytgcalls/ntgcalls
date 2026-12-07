@@ -90,6 +90,7 @@ namespace wrtc::interfaces::media::channels {
                 }
                 codec.SetParam(video_factory::PassthroughEncoderFactory::kPassthroughParam, std::to_string(*queue_id_));
             }
+            encoding.acceleration.apply(codec.params);
             unsorted_codecs.push_back(std::move(codec));
         }
         const auto codec_preferences = preferred_codecs(encoding, unsorted_codecs, payload_type_mapping, encryptor != nullptr, negotiated);

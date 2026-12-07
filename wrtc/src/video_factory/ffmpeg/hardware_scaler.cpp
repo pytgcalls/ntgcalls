@@ -14,6 +14,8 @@ extern "C" {
 }
 
 namespace ffmpeg {
+    HardwareScaler::HardwareScaler(const wrtc::models::HdrMapping mapping): mapping_(mapping) {}
+
     const char* HardwareScaler::filter_name(const AVHWDeviceType type) {
         switch (type) {
         case AV_HWDEVICE_TYPE_VAAPI:
@@ -33,8 +35,8 @@ namespace ffmpeg {
         }
     }
 
-    bool HardwareScaler::converts_colors(const AVFrame* frame) {
-        if (!frame->hw_frames_ctx || !ToneMapper::needs_mapping(frame)) {
+    bool HardwareScaler::converts_colors(const AVFrame* frame) const {
+        if (mapping_ != wrtc::models::HdrMapping::Auto || !frame->hw_frames_ctx || !ToneMapper::needs_mapping(frame)) {
             return false;
         }
         switch (reinterpret_cast<const AVHWFramesContext*>(frame->hw_frames_ctx->data)->device_ctx->type) {
@@ -124,7 +126,7 @@ namespace ffmpeg {
             return false;
         }
 #ifdef IS_MACOS
-        if (format == AV_PIX_FMT_NV12 && mapper_.map(frame, width, height, output)) {
+        if (format == AV_PIX_FMT_NV12 && mapping_ == wrtc::models::HdrMapping::Auto && mapper_.map(frame, width, height, output)) {
             return true;
         }
 #endif

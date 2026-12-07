@@ -29,6 +29,10 @@ namespace ntgcalls::media {
         sink_->set_encoded(encoded);
     }
 
+    void VideoReceiver::set_acceleration(const wrtc::models::VideoAcceleration& acceleration) const {
+        sink_->set_acceleration(acceleration);
+    }
+
     void VideoReceiver::open() {
         sink_ = std::make_shared<wrtc::interfaces::media::RemoteVideoSink>(
             [this, weak = weak_from_this()](const uint32_t ssrc, const std::unique_ptr<webrtc::VideoFrame>& frame) {

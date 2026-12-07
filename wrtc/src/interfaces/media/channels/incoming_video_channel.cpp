@@ -31,6 +31,11 @@ namespace wrtc::interfaces::media::channels {
             for (auto& codec : codecs) {
                 codec.SetParam(video_factory::PassthroughDecoderFactory::kPassthroughParam, std::to_string(*queue_id_));
             }
+        } else if (remote_video) {
+            const auto acceleration = remote_video->acceleration();
+            for (auto& codec : codecs) {
+                acceleration.apply(codec.params);
+            }
         }
         const uint32_t mid = random_id_generator->GenerateId();
         const auto stream_id = "video" + std::to_string(mid);

@@ -21,7 +21,6 @@
 #include <wrtc/video_factory/ffmpeg/color_space.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
-#include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
 #include <wrtc/video_factory/ffmpeg/hdr_frame_buffer.hpp>
 
 extern "C" {
@@ -44,13 +43,16 @@ constexpr size_t kUPlaneIndex = 1;
 constexpr size_t kVPlaneIndex = 2;
 
 namespace ffmpeg {
-    AvDecoder::AvDecoder(const webrtc::VideoCodecType codec_type, const bool hardware_only): codec_type_(codec_type),
+    AvDecoder::AvDecoder(const webrtc::VideoCodecType codec_type, const wrtc::models::VideoAcceleration& acceleration, const bool hardware_only): codec_type_(codec_type),
                                 bitstream_parser_(create_bitstream_parser(codec_type)),
                                 ffmpeg_buffer_pool_(true),
+                                hdr_(acceleration.hdr),
+                                downloader_(std::make_shared<HardwareDownloader>(acceleration.hdr)),
                                 decoded_image_callback_(nullptr),
                                 has_reported_init_(false),
                                 has_reported_error_(false),
-                                hardware_only_(hardware_only) {}
+                                hardware_only_(hardware_only),
+                                software_only_(acceleration.software_decoding()) {}
 
     AvDecoder::~AvDecoder() {
         Release();
@@ -397,7 +399,15 @@ namespace ffmpeg {
         buffer->prescale(width, height);
     }
 
-    int32_t AvDecoder::deliver_hardware_frame(const webrtc::EncodedImage& input_image, const std::optional<int> qp) {
+    bool AvDecoder::discard_colors() const {
+        if (hdr_ != wrtc::models::HdrMapping::Off || !ToneMapper::needs_mapping(av_frame_.get())) {
+            return false;
+        }
+        ToneMapper::mark_bt709(av_frame_.get());
+        return true;
+    }
+
+    int32_t AvDecoder::deliver_hardware_frame(const webrtc::EncodedImage& input_image, const std::optional<int> qp, const bool discarded) {
         if (const AVPixelFormat format = software_format(); !HardwareFrameBuffer::supported(format)) {
             av_frame_unref(av_frame_.get());
             return fall_back_to_software(std::string("outputs ") + av_get_pix_fmt_name(format));
@@ -410,10 +420,10 @@ namespace ffmpeg {
         }
         format_checked_ = true;
         pending_.clear();
-        if (ToneMapper::needs_mapping(av_frame_.get()) && !HardwareScaler::converts_colors(av_frame_.get())) {
+        if (ToneMapper::needs_mapping(av_frame_.get()) && !downloader_->converts_colors(av_frame_.get())) {
             prefetch(buffer);
         }
-        deliver(buffer, input_image, qp, ToneMapper::needs_mapping(av_frame_.get()));
+        deliver(buffer, input_image, qp, discarded || ToneMapper::needs_mapping(av_frame_.get()));
         av_frame_unref(av_frame_.get());
         return WEBRTC_VIDEO_CODEC_OK;
     }
@@ -528,13 +538,14 @@ namespace ffmpeg {
             return decoding_error("avcodec_receive_frame", result);
         }
         hardware_errors_ = 0;
+        const bool discarded = discard_colors();
         std::optional<int> qp;
         if (bitstream_parser_) {
             bitstream_parser_->ParseBitstream(input_image);
             qp = bitstream_parser_->GetLastSliceQp();
         }
         if (av_frame_->format == hardware_format_) {
-            return deliver_hardware_frame(input_image, qp);
+            return deliver_hardware_frame(input_image, qp, discarded);
         }
 
         const auto* input_frame = static_cast<webrtc::VideoFrame*>(av_buffer_get_opaque(av_frame_->buf[0]));
@@ -627,7 +638,7 @@ namespace ffmpeg {
                 cropped_buffer = std::move(buffer);
             }
         }
-        deliver(cropped_buffer, input_image, qp, mapped);
+        deliver(cropped_buffer, input_image, qp, discarded || mapped);
         av_frame_unref(av_frame_.get());
         input_frame = nullptr;
         return WEBRTC_VIDEO_CODEC_OK;

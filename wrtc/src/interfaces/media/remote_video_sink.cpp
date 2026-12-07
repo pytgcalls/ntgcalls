@@ -32,4 +32,14 @@ namespace wrtc::interfaces::media {
     bool RemoteVideoSink::encoded() const {
         return encoded_;
     }
+
+    void RemoteVideoSink::set_acceleration(const models::VideoAcceleration& acceleration) {
+        const std::lock_guard lock(acceleration_mutex_);
+        acceleration_ = acceleration;
+    }
+
+    models::VideoAcceleration RemoteVideoSink::acceleration() const {
+        const std::lock_guard lock(acceleration_mutex_);
+        return acceleration_;
+    }
 } // wrtc::interfaces::media

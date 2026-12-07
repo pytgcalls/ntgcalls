@@ -8,6 +8,8 @@
 #include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 
 namespace ffmpeg {
+    ToneMapper::ToneMapper(const wrtc::models::HdrMapping mapping): mapping_(mapping) {}
+
     ToneMapper::~ToneMapper() {
         if (warmup_.joinable()) {
             warmup_.join();
@@ -30,10 +32,14 @@ namespace ffmpeg {
         mark_sdr(output);
     }
 
-    void ToneMapper::mark_sdr(AVFrame* frame) {
+    void ToneMapper::mark_bt709(AVFrame* frame) {
         frame->color_primaries = AVCOL_PRI_BT709;
         frame->color_trc = AVCOL_TRC_BT709;
         frame->colorspace = AVCOL_SPC_BT709;
+    }
+
+    void ToneMapper::mark_sdr(AVFrame* frame) {
+        mark_bt709(frame);
         frame->color_range = AVCOL_RANGE_MPEG;
         frame->chroma_location = AVCHROMA_LOC_LEFT;
     }
@@ -98,8 +104,10 @@ namespace ffmpeg {
     }
 
     webrtc::scoped_refptr<webrtc::I420BufferInterface> ToneMapper::map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool) {
-        if (auto buffer = map_on_gpu(frame)) {
-            return buffer;
+        if (mapping_ == wrtc::models::HdrMapping::Auto) {
+            if (auto buffer = map_on_gpu(frame)) {
+                return buffer;
+            }
         }
         if (!ready(frame)) {
             return nullptr;

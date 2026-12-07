@@ -53,8 +53,12 @@ namespace ffmpeg {
                 }
                 return std::vector{format};
             },
-            [codec_type, software = std::move(software)](const auto&) {
-                return webrtc::CreateVideoDecoderSoftwareFallbackWrapper(webrtc::CreateEnvironment(), software(), std::make_unique<AvDecoder>(codec_type, true));
+            [codec_type, software = std::move(software)](const webrtc::SdpVideoFormat& sdp_format) -> std::unique_ptr<webrtc::VideoDecoder> {
+                const auto acceleration = wrtc::models::VideoAcceleration::from(sdp_format.parameters);
+                if (acceleration.software_decoding()) {
+                    return software();
+                }
+                return webrtc::CreateVideoDecoderSoftwareFallbackWrapper(webrtc::CreateEnvironment(), software(), std::make_unique<AvDecoder>(codec_type, acceleration, true));
             }
         );
     }
@@ -74,8 +78,8 @@ namespace ffmpeg {
         for (const auto codec_type : {webrtc::kVideoCodecH265, webrtc::kVideoCodecH264}) {
             decoders.emplace_back(
                 codec_type,
-                [codec_type](const auto&) {
-                    return std::make_unique<AvDecoder>(codec_type);
+                [codec_type](const webrtc::SdpVideoFormat& format) {
+                    return std::make_unique<AvDecoder>(codec_type, wrtc::models::VideoAcceleration::from(format.parameters));
                 }
             );
         }
