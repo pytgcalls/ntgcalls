@@ -39,6 +39,34 @@ class TestStatic(unittest.TestCase):
         video = ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 1280, 720, 30, 'input.mkv', False, format=ntgcalls.Format.I420)
         self.assertEqual((video.width, video.height, video.fps), (1280, 720, 30))
         self.assertEqual(video.format, ntgcalls.Format.I420)
+        self.assertIsNone(video.decoder)
+        self.assertIsNone(video.encoder)
+        self.assertIsNone(video.hdr)
+
+    def test_video_acceleration(self):
+        video = ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 3840, 2160, 30, 'input.mkv', False, decoder='vaapi:0', encoder='software', hdr=ntgcalls.HdrMapping.CPU)
+        self.assertEqual((video.decoder, video.encoder), ('vaapi:0', 'software'))
+        self.assertEqual(video.hdr, ntgcalls.HdrMapping.CPU)
+
+
+class TestGpus(unittest.IsolatedAsyncioTestCase):
+    async def test_software_listed_last(self):
+        gpus = await ntgcalls.NTgCalls.get_gpus()
+        self.assertGreater(len(gpus), 0)
+        software = gpus[-1]
+        self.assertTrue(software.is_software)
+        self.assertEqual(software.id, 'software')
+        self.assertTrue(software.name)
+        self.assertIn('VP8', software.decoders)
+        self.assertIn('VP8', software.encoders)
+        self.assertIn('H264', software.encoders)
+
+    async def test_gpu_ids(self):
+        for gpu in (await ntgcalls.NTgCalls.get_gpus())[:-1]:
+            self.assertFalse(gpu.is_software)
+            self.assertRegex(gpu.id, r'^[a-z0-9]+:\d+$')
+            self.assertIsInstance(gpu.name, str)
+            self.assertTrue(gpu.decoders or gpu.encoders)
 
 
 class TestMediaInfo(unittest.IsolatedAsyncioTestCase):
