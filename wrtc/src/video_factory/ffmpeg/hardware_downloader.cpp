@@ -10,27 +10,30 @@
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
 
 namespace ffmpeg {
-    HardwareDownloader::HardwareDownloader(const wrtc::models::HdrMapping mapping): scaler_(mapping), tone_mapper_(mapping) {}
+    HardwareDownloader::HardwareDownloader(const wrtc::models::HdrMapping mapping): mapping_(mapping), scaler_(mapping) {}
 
     HardwareDownloader::~HardwareDownloader() {
         {
             const std::lock_guard lock(queue_mutex_);
             running_ = false;
         }
-        condition_.notify_one();
-        if (worker_.joinable()) {
-            worker_.join();
+        condition_.notify_all();
+        for (auto& worker : workers_) {
+            worker.join();
         }
     }
 
     void HardwareDownloader::prepare(const std::shared_ptr<HardwareFrame>& frame, const int width, const int height) {
         {
             const std::lock_guard lock(queue_mutex_);
-            pending_ = frame;
+            pending_.push_back(frame);
+            if (pending_.size() > kWorkers) {
+                pending_.pop_front();
+            }
             pending_width_ = width;
             pending_height_ = height;
-            if (!worker_.joinable()) {
-                worker_ = std::thread(&HardwareDownloader::run, this);
+            if (workers_.size() < kWorkers) {
+                workers_.emplace_back(&HardwareDownloader::run, this);
             }
         }
         condition_.notify_one();
@@ -43,14 +46,14 @@ namespace ffmpeg {
             int height;
             {
                 std::unique_lock lock(queue_mutex_);
-                while (running_ && pending_.expired()) {
+                while (running_ && pending_.empty()) {
                     condition_.wait(lock);
                 }
                 if (!running_) {
                     return;
                 }
-                frame = pending_.lock();
-                pending_.reset();
+                frame = pending_.front().lock();
+                pending_.pop_front();
                 width = pending_width_;
                 height = pending_height_;
             }
@@ -73,6 +76,28 @@ namespace ffmpeg {
         return false;
     }
 
+    std::unique_ptr<ToneMapper> HardwareDownloader::acquire_mapper() {
+        const std::lock_guard lock(mappers_mutex_);
+        if (mappers_.empty()) {
+            return std::make_unique<ToneMapper>(mapping_);
+        }
+        auto mapper = std::move(mappers_.back());
+        mappers_.pop_back();
+        return mapper;
+    }
+
+    void HardwareDownloader::release_mapper(std::unique_ptr<ToneMapper> mapper) {
+        const std::lock_guard lock(mappers_mutex_);
+        mappers_.push_back(std::move(mapper));
+    }
+
+    webrtc::scoped_refptr<webrtc::I420BufferInterface> HardwareDownloader::map(const AVFrame* frame) {
+        auto mapper = acquire_mapper();
+        auto buffer = mapper->map(frame);
+        release_mapper(std::move(mapper));
+        return buffer;
+    }
+
     std::unique_ptr<AVFrame, AVFrameDeleter> HardwareDownloader::prescale(const AVFrame* frame, const int width, const int height) {
         std::unique_ptr<AVFrame, AVFrameDeleter> scaled(av_frame_alloc());
         if (!scaled || !scale(frame, width, height, scaled.get())) {
@@ -82,7 +107,6 @@ namespace ffmpeg {
     }
 
     webrtc::scoped_refptr<webrtc::I420BufferInterface> HardwareDownloader::download(const AVFrame* frame, const AVFrame* scaled, const int width, const int height) {
-        const std::lock_guard lock(mutex_);
         width_ = width;
         height_ = height;
         const std::unique_ptr<AVFrame, AVFrameDeleter> rescaled(av_frame_alloc());
@@ -101,7 +125,7 @@ namespace ffmpeg {
         }
         webrtc::scoped_refptr<webrtc::VideoFrameBuffer> buffer;
         if (ToneMapper::needs_mapping(source) && av_frame_copy_props(software.get(), source) >= 0) {
-            buffer = tone_mapper_.map(software.get(), pool_);
+            buffer = map(software.get());
         }
         if (!buffer) {
             buffer = HardwareFrameBuffer::convert(software.get());
@@ -140,8 +164,7 @@ namespace ffmpeg {
         frame->linesize[0] = buffer->StrideY() * 2;
         frame->linesize[1] = buffer->StrideU() * 2;
         frame->linesize[2] = buffer->StrideV() * 2;
-        const std::lock_guard lock(mutex_);
-        if (const auto mapped = tone_mapper_.map(frame.get(), pool_)) {
+        if (const auto mapped = map(frame.get())) {
             return mapped;
         }
         return scaled->ToI420();

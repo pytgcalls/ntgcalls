@@ -103,7 +103,7 @@ namespace ffmpeg {
         );
     }
 
-    webrtc::scoped_refptr<webrtc::I420BufferInterface> ToneMapper::map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool) {
+    webrtc::scoped_refptr<webrtc::I420BufferInterface> ToneMapper::map(const AVFrame* frame) {
         if (mapping_ == wrtc::models::HdrMapping::Auto) {
             if (auto buffer = map_on_gpu(frame)) {
                 return buffer;
@@ -112,7 +112,7 @@ namespace ffmpeg {
         if (!ready(frame)) {
             return nullptr;
         }
-        auto buffer = pool.CreateI420Buffer(frame->width, frame->height);
+        auto buffer = pool_.CreateI420Buffer(frame->width, frame->height);
         const std::unique_ptr<AVFrame, AVFrameDeleter> output(av_frame_alloc());
         if (!buffer || !output) {
             return nullptr;

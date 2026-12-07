@@ -7,11 +7,12 @@
 #ifndef IS_ANDROID
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <vector>
 #include <api/video/video_frame_buffer.h>
-#include <common_video/include/video_frame_buffer_pool.h>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
 #include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
@@ -21,23 +22,31 @@ namespace ffmpeg {
     class HardwareFrame;
 
     class HardwareDownloader {
-        std::mutex mutex_;
+        static constexpr size_t kWorkers = 2;
+
+        wrtc::models::HdrMapping mapping_;
         std::mutex scaler_mutex_;
         HardwareScaler scaler_;
-        ToneMapper tone_mapper_;
-        webrtc::VideoFrameBufferPool pool_;
         bool gpu_scaling_ = true;
+        std::mutex mappers_mutex_;
+        std::vector<std::unique_ptr<ToneMapper>> mappers_;
         std::atomic<int> width_ = 0;
         std::atomic<int> height_ = 0;
         std::mutex queue_mutex_;
         std::condition_variable condition_;
-        std::weak_ptr<HardwareFrame> pending_;
+        std::deque<std::weak_ptr<HardwareFrame>> pending_;
         int pending_width_ = 0;
         int pending_height_ = 0;
         bool running_ = true;
-        std::thread worker_;
+        std::vector<std::thread> workers_;
 
         bool scale(const AVFrame* frame, int width, int height, AVFrame* output);
+
+        std::unique_ptr<ToneMapper> acquire_mapper();
+
+        void release_mapper(std::unique_ptr<ToneMapper> mapper);
+
+        webrtc::scoped_refptr<webrtc::I420BufferInterface> map(const AVFrame* frame);
 
         void run();
 

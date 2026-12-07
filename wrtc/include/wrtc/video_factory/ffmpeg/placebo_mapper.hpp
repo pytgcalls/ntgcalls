@@ -31,6 +31,8 @@ namespace ffmpeg {
 
         void reset();
 
+        bool push(const AVFrame* frame, int64_t pts) const;
+
     public:
         bool map(const AVFrame* frame, AVFrame* output);
     };

@@ -23,6 +23,7 @@ namespace ffmpeg {
     class ToneMapper {
         wrtc::models::HdrMapping mapping_;
         PlaceboMapper placebo_;
+        webrtc::VideoFrameBufferPool pool_;
         SwsContext* context_ = nullptr;
         std::thread warmup_;
         std::atomic<bool> warming_ = false;
@@ -56,7 +57,7 @@ namespace ffmpeg {
 
         static void mark_sdr(AVFrame* frame);
 
-        webrtc::scoped_refptr<webrtc::I420BufferInterface> map(const AVFrame* frame, webrtc::VideoFrameBufferPool& pool);
+        webrtc::scoped_refptr<webrtc::I420BufferInterface> map(const AVFrame* frame);
     };
 
 } // ffmpeg

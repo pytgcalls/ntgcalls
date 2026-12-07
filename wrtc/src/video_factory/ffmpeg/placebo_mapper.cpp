@@ -54,7 +54,7 @@ namespace ffmpeg {
         parameters->format = frame->format;
         parameters->width = frame->width;
         parameters->height = frame->height;
-        parameters->time_base = {1, 1};
+        parameters->time_base = {1, 2};
         parameters->sample_aspect_ratio = {1, 1};
         parameters->color_space = frame->colorspace;
         parameters->color_range = frame->color_range;
@@ -62,7 +62,7 @@ namespace ffmpeg {
         av_free(parameters);
         if (result < 0 ||
             avfilter_init_dict(source_, nullptr) < 0 ||
-            avfilter_init_str(placebo, "format=yuv420p:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv") < 0 ||
+            avfilter_init_str(placebo, "format=yuv420p:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:peak_detect=0:fps=1") < 0 ||
             avfilter_init_str(sink_, "pixel_formats=yuv420p") < 0 ||
             avfilter_link(source_, 0, placebo, 0) < 0 ||
             avfilter_link(placebo, 0, sink_, 0) < 0 ||
@@ -85,6 +85,17 @@ namespace ffmpeg {
         width_ = 0;
         height_ = 0;
         format_ = AV_PIX_FMT_NONE;
+        pts_ = 0;
+    }
+
+    bool PlaceboMapper::push(const AVFrame* frame, const int64_t pts) const {
+        const std::unique_ptr<AVFrame, AVFrameDeleter> input(av_frame_clone(frame));
+        if (!input) {
+            return false;
+        }
+        input->pts = pts;
+        input->duration = 1;
+        return av_buffersrc_add_frame(source_, input.get()) >= 0;
     }
 
     bool PlaceboMapper::map(const AVFrame* frame, AVFrame* output) {
@@ -96,12 +107,8 @@ namespace ffmpeg {
             unavailable_ = true;
             return false;
         }
-        const std::unique_ptr<AVFrame, AVFrameDeleter> input(av_frame_clone(frame));
-        if (!input) {
-            return false;
-        }
-        input->pts = pts_++;
-        if (av_buffersrc_add_frame(source_, input.get()) < 0) {
+        const int64_t pts = pts_++ * 2;
+        if (!push(frame, pts) || !push(frame, pts + 1)) {
             return false;
         }
         return av_buffersink_get_frame(sink_, output) >= 0;

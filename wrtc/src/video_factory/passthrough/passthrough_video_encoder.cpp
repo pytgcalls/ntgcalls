@@ -57,7 +57,7 @@ namespace wrtc::video_factory {
         decoder_codec_ = std::nullopt;
         pipelined_ = true;
         decoded_ = std::nullopt;
-        delayed_ = std::nullopt;
+        prepared_.clear();
         pending_.clear();
         mode_ = Mode::Forward;
         return WEBRTC_VIDEO_CODEC_OK;
@@ -93,6 +93,7 @@ namespace wrtc::video_factory {
             if (mode_ == Mode::Encode && keyframe && compatible(encoded)) {
                 mode_ = Mode::Forward;
                 decoder_.clear();
+                prepared_.clear();
                 RTC_LOG(LS_INFO) << "Source keyframe reached, forwarding the encoded video again";
             }
             if (mode_ == Mode::Forward) {
@@ -243,20 +244,28 @@ namespace wrtc::video_factory {
         if (!decoded_) {
             return;
         }
-        const auto delayed = std::exchange(delayed_, decoded_);
-        const auto delayed_rtp_timestamp = std::exchange(delayed_rtp_timestamp_, rtp_timestamp);
-        prepare(delayed_->video_frame_buffer());
-        auto buffer = (delayed ? *delayed : *decoded_).video_frame_buffer();
+        const auto buffer = decoded_->video_frame_buffer();
+        prepare(buffer);
+        prepared_.push_back({*decoded_, {rtp_timestamp, keyframe}});
+        const size_t depth = downloads(buffer) ? kPreparedFrames : 0;
+        while (prepared_.size() > depth) {
+            encode_prepared(input, prepared_.front());
+            prepared_.pop_front();
+        }
+    }
+
+    void PassthroughVideoEncoder::encode_prepared(const webrtc::VideoFrame& input, const DecodedOutput& output) {
+        auto buffer = output.frame.video_frame_buffer();
         if (buffer->width() != codec_settings_.width || buffer->height() != codec_settings_.height) {
             buffer = buffer->Scale(codec_settings_.width, codec_settings_.height);
         }
         const auto frame = webrtc::VideoFrame::Builder()
                                .set_video_frame_buffer(buffer)
-                               .set_rtp_timestamp(delayed ? delayed_rtp_timestamp : rtp_timestamp)
+                               .set_rtp_timestamp(output.target.rtp_timestamp)
                                .set_timestamp_us(input.timestamp_us())
                                .set_rotation(input.rotation())
                                .build();
-        const std::vector types(std::max<size_t>(codec_settings_.numberOfSimulcastStreams, 1), keyframe ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta);
+        const std::vector types(std::max<size_t>(codec_settings_.numberOfSimulcastStreams, 1), output.target.keyframe ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta);
         encoder_->Encode(frame, &types);
     }
 

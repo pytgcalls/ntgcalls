@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <deque>
 #include <api/environment/environment.h>
 #include <api/video_codecs/sdp_video_format.h>
 #include <api/video_codecs/video_decoder.h>
@@ -17,6 +18,7 @@ namespace wrtc::video_factory {
     class PassthroughVideoEncoder final: public webrtc::VideoEncoder {
         static constexpr size_t kMaxPendingFrames = 900;
         static constexpr size_t kMaxBacklogFrames = ThreadedDecoder::kMaxQueuedFrames;
+        static constexpr size_t kPreparedFrames = 2;
         static constexpr double kLowBitrateRatio = 0.8;
         static constexpr double kRecoveredBitrateRatio = 1.1;
         static constexpr int64_t kBitrateWindowUs = 2000000;
@@ -43,8 +45,7 @@ namespace wrtc::video_factory {
         Mode mode_ = Mode::Forward;
         std::vector<utils::encoded::EncodedFrame> pending_;
         std::optional<webrtc::VideoFrame> decoded_;
-        std::optional<webrtc::VideoFrame> delayed_;
-        uint32_t delayed_rtp_timestamp_ = 0;
+        std::deque<DecodedOutput> prepared_;
         uint32_t decode_timestamp_ = 0;
         std::optional<uint32_t> last_rtp_timestamp_;
         int64_t window_start_us_ = -1;
@@ -86,6 +87,8 @@ namespace wrtc::video_factory {
         void encode_ready(const webrtc::VideoFrame& frame, bool key_requested);
 
         void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe);
+
+        void encode_prepared(const webrtc::VideoFrame& input, const DecodedOutput& output);
 
         bool ensure_decoder(models::Codec codec);
 
