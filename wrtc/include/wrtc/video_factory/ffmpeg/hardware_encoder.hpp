@@ -6,6 +6,7 @@
 
 #ifndef IS_ANDROID
 #include <map>
+#include <optional>
 #include <span>
 #include <api/video/encoded_image.h>
 #include <api/video/video_frame.h>
@@ -16,6 +17,7 @@
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_packet_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_adapter.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
 
 namespace ffmpeg {
@@ -35,6 +37,7 @@ namespace ffmpeg {
 
         const AVCodec* codec_;
         webrtc::VideoCodecType codec_type_;
+        std::optional<HardwareAdapter> adapter_;
         std::unique_ptr<webrtc::BitstreamParser> bitstream_parser_;
         std::unique_ptr<AVCodecContext, AVCodecContextDeleter> context_;
         std::unique_ptr<AVBufferRef, AVBufferDeleter> device_;
@@ -78,13 +81,13 @@ namespace ffmpeg {
 
         [[nodiscard]] webrtc::scoped_refptr<webrtc::EncodedImageBuffer> without_filler(std::span<const uint8_t> data) const;
 
-        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, bool hardware_frames);
+        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, bool hardware_frames, const std::optional<HardwareAdapter>& adapter);
 
-        static std::unique_ptr<AVCodecContext, AVCodecContextDeleter> create_context(const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
+        static std::unique_ptr<AVCodecContext, AVCodecContextDeleter> create_context(const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter);
 
         static bool prefers_hardware_frames(const AVCodec* codec);
 
-        static bool attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device);
+        static bool attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter);
 
         static AVPixelFormat software_format(const AVCodec* codec);
 
@@ -92,14 +95,14 @@ namespace ffmpeg {
 
         static void set_profile(AVCodecContext* context);
 
-        static bool probe(const AVCodec* codec);
+        static bool probe(const AVCodec* codec, const std::optional<HardwareAdapter>& adapter);
 
     public:
-        HardwareEncoder(const AVCodec* codec, webrtc::VideoCodecType codec_type);
+        HardwareEncoder(const AVCodec* codec, webrtc::VideoCodecType codec_type, const std::optional<HardwareAdapter>& adapter);
 
         ~HardwareEncoder() override;
 
-        static const AVCodec* find(AVCodecID codec_id);
+        static const AVCodec* find(AVCodecID codec_id, const std::optional<HardwareAdapter>& adapter = std::nullopt);
 
         int32_t InitEncode(const webrtc::VideoCodec* codec_settings, const Settings& settings) override;
 

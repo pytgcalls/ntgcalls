@@ -21,6 +21,10 @@ namespace wrtc::video_factory {
         std::unique_ptr<VideoEncoderFactory> create_video_encoder_factory();
 
         std::unique_ptr<VideoDecoderFactory> create_video_decoder_factory();
+
+        static void add_software_encoders(std::vector<VideoEncoderConfig>& encoders);
+
+        static void add_software_decoders(std::vector<VideoDecoderConfig>& decoders);
     };
 
 } // wrtc::video_factory

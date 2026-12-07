@@ -18,6 +18,8 @@ namespace ffmpeg {
 
     void add_decoders(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders);
 
+    void add_software_decoders(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders);
+
 } // ffmpeg
 
 #endif

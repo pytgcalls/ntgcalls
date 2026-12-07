@@ -47,6 +47,7 @@ namespace ffmpeg {
                                 bitstream_parser_(create_bitstream_parser(codec_type)),
                                 ffmpeg_buffer_pool_(true),
                                 hdr_(acceleration.hdr),
+                                adapter_(HardwareAdapter::parse(acceleration.decoder)),
                                 downloader_(std::make_shared<HardwareDownloader>(acceleration.hdr)),
                                 decoded_image_callback_(nullptr),
                                 has_reported_init_(false),
@@ -70,7 +71,7 @@ namespace ffmpeg {
         }
         settings_ = settings;
         RTC_DCHECK(!av_context_);
-        const auto codecs = candidates(codec_id(codec_type_));
+        const auto codecs = candidates(codec_id(codec_type_), adapter_);
         if (std::ranges::none_of(codecs, [this, &settings](const AVCodec* codec) { return open(settings, codec); })) {
             if (codecs.empty()) {
                 RTC_LOG(LS_ERROR) << "FFmpeg decoder not found for " << webrtc::CodecTypeToPayloadString(codec_type_);
@@ -90,15 +91,15 @@ namespace ffmpeg {
         return true;
     }
 
-    std::vector<const AVCodec*> AvDecoder::candidates(const AVCodecID id) {
+    std::vector<const AVCodec*> AvDecoder::candidates(const AVCodecID id, const std::optional<HardwareAdapter>& adapter) {
         std::vector<const AVCodec*> codecs;
         for (const AVCodec* codec : {avcodec_find_decoder_by_name((std::string(avcodec_get_name(id)) + "_amf").c_str()), avcodec_find_decoder(id)}) {
             if (codec) {
                 codecs.push_back(codec);
             }
         }
-        std::ranges::stable_sort(codecs, {}, [](const AVCodec* codec) {
-            return HardwareDevice::priority(codec);
+        std::ranges::stable_sort(codecs, {}, [&adapter](const AVCodec* codec) {
+            return std::pair(adapter && HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX, adapter).empty(), HardwareDevice::priority(codec));
         });
         return codecs;
     }
@@ -110,7 +111,13 @@ namespace ffmpeg {
         if (const auto it = available.find(id); it != available.end()) {
             return it->second;
         }
-        return available[id] = std::ranges::any_of(candidates(id), HardwareDevice::usable);
+        return available[id] = std::ranges::any_of(candidates(id, std::nullopt), HardwareDevice::usable);
+    }
+
+    bool AvDecoder::supports(const AVCodecID id, const HardwareAdapter& adapter) {
+        return std::ranges::any_of(candidates(id, adapter), [&adapter](const AVCodec* codec) {
+            return !HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX, adapter).empty();
+        });
     }
 
     bool AvDecoder::open(const Settings& settings, const AVCodec* codec) {
@@ -326,19 +333,30 @@ namespace ffmpeg {
         return info;
     }
 
-    void AvDecoder::attach_hardware_device(const AVCodec* codec) {
-        for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) {
+    bool AvDecoder::attach(const AVCodec* codec, const std::optional<HardwareAdapter>& adapter) {
+        for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX, adapter)) {
             AVBufferRef* device = nullptr;
-            if (HardwareDevice::create(&device, config->device_type) < 0) {
+            if (HardwareDevice::create(&device, config->device_type, adapter) < 0) {
                 continue;
             }
             av_context_->hw_device_ctx = device;
             av_context_->extra_hw_frames = kExtraHardwareFrames;
             av_context_->get_format = av_get_format;
             hardware_format_ = config->pix_fmt;
-            RTC_LOG(LS_INFO) << "Hardware decoding " << codec->name << " with " << av_hwdevice_get_type_name(config->device_type);
+            RTC_LOG(LS_INFO) << "Hardware decoding " << codec->name << " with " << (adapter ? adapter->id() : av_hwdevice_get_type_name(config->device_type));
+            return true;
+        }
+        return false;
+    }
+
+    void AvDecoder::attach_hardware_device(const AVCodec* codec) {
+        if (adapter_ && attach(codec, adapter_)) {
             return;
         }
+        if (adapter_) {
+            RTC_LOG(LS_WARNING) << "The GPU " << adapter_->id() << " can't decode with " << codec->name << ", choosing one automatically";
+        }
+        attach(codec, std::nullopt);
     }
 
     AVPixelFormat AvDecoder::av_get_format(AVCodecContext* context, const AVPixelFormat* formats) {

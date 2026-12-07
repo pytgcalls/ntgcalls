@@ -4,9 +4,12 @@
 
 #ifndef IS_ANDROID
 #include <algorithm>
+#include <wrtc/video_factory/ffmpeg/cuda_devices.hpp>
+#include <wrtc/video_factory/ffmpeg/dxgi_adapters.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_device.hpp>
 #ifdef IS_LINUX
 #include <dlfcn.h>
+#include <filesystem>
 #endif
 
 namespace ffmpeg {
@@ -36,7 +39,16 @@ namespace ffmpeg {
         return static_cast<size_t>(std::distance(kDevicePriority.begin(), std::ranges::find(kDevicePriority, type)));
     }
 
+    bool HardwareDevice::superseded(const AVHWDeviceType type) {
+        return type == AV_HWDEVICE_TYPE_VDPAU && std::ranges::any_of(kDevicePriority, [](const AVHWDeviceType other) {
+            return other != AV_HWDEVICE_TYPE_VDPAU && available(other);
+        });
+    }
+
     bool HardwareDevice::available(const AVHWDeviceType type) {
+        if (superseded(type)) {
+            return false;
+        }
         static std::mutex mutex;
         static std::map<AVHWDeviceType, bool> found;
         const std::lock_guard lock(mutex);
@@ -50,10 +62,10 @@ namespace ffmpeg {
         return found[type] = result;
     }
 
-    std::vector<const AVCodecHWConfig*> HardwareDevice::configs(const AVCodec* codec, const int methods) {
+    std::vector<const AVCodecHWConfig*> HardwareDevice::configs(const AVCodec* codec, const int methods, const std::optional<HardwareAdapter>& adapter) {
         std::vector<const AVCodecHWConfig*> result;
         for (int i = 0; const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i); i++) {
-            if (config->methods & methods && available(config->device_type)) {
+            if (config->methods & methods && (adapter ? adapter->type == config->device_type : available(config->device_type))) {
                 result.push_back(config);
             }
         }
@@ -77,26 +89,108 @@ namespace ffmpeg {
         return *mutex;
     }
 
-    std::map<AVHWDeviceType, AVBufferRef*>& HardwareDevice::devices() {
-        static auto* shared = new std::map<AVHWDeviceType, AVBufferRef*>;
+    std::map<HardwareAdapter, AVBufferRef*>& HardwareDevice::devices() {
+        static auto* shared = new std::map<HardwareAdapter, AVBufferRef*>;
         return *shared;
     }
 
-    int HardwareDevice::create(AVBufferRef** device, const AVHWDeviceType type) {
+    std::vector<std::string> HardwareDevice::render_nodes() {
+        std::vector<std::string> nodes;
+#ifdef IS_LINUX
+        for (std::error_code error; const auto& entry : std::filesystem::directory_iterator("/dev/dri", error)) {
+            if (entry.path().filename().string().starts_with("renderD")) {
+                nodes.push_back(entry.path().string());
+            }
+        }
+        std::ranges::sort(nodes);
+#endif
+        return nodes;
+    }
+
+    bool HardwareDevice::exists(const HardwareAdapter& adapter) {
+        if (adapter.index == 0) {
+            return true;
+        }
+        switch (adapter.type) {
+#ifdef IS_WINDOWS
+        case AV_HWDEVICE_TYPE_D3D11VA:
+        case AV_HWDEVICE_TYPE_D3D12VA:
+        case AV_HWDEVICE_TYPE_AMF: {
+            const auto names = DxgiAdapters::names();
+            return static_cast<size_t>(adapter.index) < names.size() && names[adapter.index];
+        }
+#endif
+        case AV_HWDEVICE_TYPE_VAAPI:
+            return static_cast<size_t>(adapter.index) < render_nodes().size();
+        case AV_HWDEVICE_TYPE_CUDA:
+            return static_cast<size_t>(adapter.index) < CudaDevices::names().size();
+        default:
+            return false;
+        }
+    }
+
+    int HardwareDevice::open(AVBufferRef** device, const HardwareAdapter& adapter) {
+        if (!exists(adapter)) {
+            return AVERROR(ENODEV);
+        }
+        if (adapter.index == 0) {
+            return av_hwdevice_ctx_create(device, adapter.type, nullptr, nullptr, 0);
+        }
+        switch (adapter.type) {
+        case AV_HWDEVICE_TYPE_CUDA:
+        case AV_HWDEVICE_TYPE_D3D11VA:
+        case AV_HWDEVICE_TYPE_D3D12VA:
+            return av_hwdevice_ctx_create(device, adapter.type, std::to_string(adapter.index).c_str(), nullptr, 0);
+        case AV_HWDEVICE_TYPE_VAAPI:
+            return av_hwdevice_ctx_create(device, adapter.type, render_nodes()[adapter.index].c_str(), nullptr, 0);
+        case AV_HWDEVICE_TYPE_AMF: {
+            AVBufferRef* d3d11 = nullptr;
+            if (const int result = open(&d3d11, {.type = AV_HWDEVICE_TYPE_D3D11VA, .index = adapter.index}); result < 0) {
+                return result;
+            }
+            const int result = av_hwdevice_ctx_create_derived(device, adapter.type, d3d11, 0);
+            av_buffer_unref(&d3d11);
+            return result;
+        }
+        default:
+            return AVERROR(ENODEV);
+        }
+    }
+
+    int HardwareDevice::create(AVBufferRef** device, const AVHWDeviceType type, const std::optional<HardwareAdapter>& adapter) {
+        const HardwareAdapter key = adapter && adapter->type == type ? *adapter : HardwareAdapter{.type = type};
         const std::lock_guard lock(devices_mutex());
         auto& shared = devices();
-        if (const auto it = shared.find(type); it == shared.end()) {
+        if (const auto it = shared.find(key); it == shared.end()) {
             if (!libraries_available(type)) {
                 return AVERROR(ENOSYS);
             }
             AVBufferRef* created = nullptr;
-            if (const int result = av_hwdevice_ctx_create(&created, type, nullptr, nullptr, 0); result < 0) {
+            if (const int result = open(&created, key); result < 0) {
                 return result;
             }
-            shared[type] = created;
+            shared[key] = created;
         }
-        *device = av_buffer_ref(shared[type]);
+        *device = av_buffer_ref(shared[key]);
         return *device ? 0 : AVERROR(ENOMEM);
+    }
+
+    std::vector<HardwareAdapter> HardwareDevice::adapters() {
+        std::vector<HardwareAdapter> result;
+        for (const AVHWDeviceType type : kDevicePriority) {
+            if (superseded(type)) {
+                continue;
+            }
+            for (HardwareAdapter adapter{.type = type}; adapter.index < kMaxAdapters && exists(adapter); adapter.index++) {
+                AVBufferRef* device = nullptr;
+                if (create(&device, type, adapter) < 0) {
+                    continue;
+                }
+                av_buffer_unref(&device);
+                result.push_back(adapter);
+            }
+        }
+        return result;
     }
 
     void HardwareDevice::collect() {

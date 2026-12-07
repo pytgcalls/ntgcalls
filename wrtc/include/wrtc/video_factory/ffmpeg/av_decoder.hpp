@@ -14,6 +14,7 @@
 #include <wrtc/utils/binary.hpp>
 #include <wrtc/video_factory/ffmpeg/av_codec_context_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
+#include <wrtc/video_factory/ffmpeg/hardware_adapter.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_downloader.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
 #include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
@@ -38,6 +39,7 @@ namespace ffmpeg {
         AVPixelFormat hardware_format_ = AV_PIX_FMT_NONE;
         webrtc::VideoFrameBufferPool ffmpeg_buffer_pool_;
         wrtc::models::HdrMapping hdr_;
+        std::optional<HardwareAdapter> adapter_;
         std::shared_ptr<HardwareDownloader> downloader_;
         webrtc::DecodedImageCallback* decoded_image_callback_;
         bool has_reported_init_;
@@ -61,9 +63,11 @@ namespace ffmpeg {
 
         static AVPixelFormat av_get_format(AVCodecContext* context, const AVPixelFormat* formats);
 
-        static std::vector<const AVCodec*> candidates(AVCodecID id);
+        static std::vector<const AVCodec*> candidates(AVCodecID id, const std::optional<HardwareAdapter>& adapter);
 
         bool open(const Settings& settings, const AVCodec* codec);
+
+        bool attach(const AVCodec* codec, const std::optional<HardwareAdapter>& adapter);
 
         void attach_hardware_device(const AVCodec* codec);
 
@@ -93,6 +97,8 @@ namespace ffmpeg {
         AvDecoder(webrtc::VideoCodecType codec_type, const wrtc::models::VideoAcceleration& acceleration, bool hardware_only = false);
 
         static bool hardware_available(AVCodecID id);
+
+        static bool supports(AVCodecID id, const HardwareAdapter& adapter);
 
         ~AvDecoder() override;
 

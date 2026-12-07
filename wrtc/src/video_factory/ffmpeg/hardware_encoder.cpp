@@ -49,23 +49,24 @@ constexpr std::array<std::pair<const char*, const char*>, 16> kLowLatencyOptions
 }};
 
 namespace ffmpeg {
-    HardwareEncoder::HardwareEncoder(const AVCodec* codec, const webrtc::VideoCodecType codec_type): codec_(codec), codec_type_(codec_type), bitstream_parser_(create_bitstream_parser(codec_type)) {}
+    HardwareEncoder::HardwareEncoder(const AVCodec* codec, const webrtc::VideoCodecType codec_type, const std::optional<HardwareAdapter>& adapter): codec_(codec), codec_type_(codec_type), adapter_(adapter), bitstream_parser_(create_bitstream_parser(codec_type)) {}
 
     HardwareEncoder::~HardwareEncoder() {
         Release();
     }
 
-    const AVCodec* HardwareEncoder::find(const AVCodecID codec_id) {
+    const AVCodec* HardwareEncoder::find(const AVCodecID codec_id, const std::optional<HardwareAdapter>& adapter) {
         static std::mutex mutex;
-        static std::map<AVCodecID, const AVCodec*> found;
+        static std::map<std::pair<AVCodecID, std::optional<HardwareAdapter>>, const AVCodec*> found;
         const std::lock_guard lock(mutex);
-        if (const auto it = found.find(codec_id); it != found.end()) {
+        const auto key = std::pair(codec_id, adapter);
+        if (const auto it = found.find(key); it != found.end()) {
             return it->second;
         }
         std::vector<const AVCodec*> candidates;
         void* iterator = nullptr;
         while (const AVCodec* codec = av_codec_iterate(&iterator)) {
-            if (codec->id == codec_id && av_codec_is_encoder(codec) && codec->capabilities & (AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_HYBRID)) {
+            if (codec->id == codec_id && av_codec_is_encoder(codec) && codec->capabilities & (AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_HYBRID) && (!adapter || !HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX | AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX, adapter).empty())) {
                 candidates.push_back(codec);
             }
         }
@@ -74,19 +75,18 @@ namespace ffmpeg {
         });
         const AVCodec* result = nullptr;
         for (const AVCodec* codec : candidates) {
-            if (probe(codec)) {
+            if (probe(codec, adapter)) {
                 result = codec;
                 break;
             }
         }
-        RTC_LOG(LS_INFO) << "Hardware encoder for " << avcodec_get_name(codec_id) << ": " << (result ? result->name : "none");
-        found[codec_id] = result;
+        found[key] = result;
         return result;
     }
 
-    bool HardwareEncoder::probe(const AVCodec* codec) {
+    bool HardwareEncoder::probe(const AVCodec* codec, const std::optional<HardwareAdapter>& adapter) {
         std::unique_ptr<AVBufferRef, AVBufferDeleter> device;
-        return create_context(codec, kProbeWidth, kProbeHeight, kProbeFramerate, kProbeBitrate, device) != nullptr;
+        return create_context(codec, kProbeWidth, kProbeHeight, kProbeFramerate, kProbeBitrate, device, adapter) != nullptr;
     }
 
     bool HardwareEncoder::prefers_hardware_frames(const AVCodec* codec) {
@@ -98,7 +98,7 @@ namespace ffmpeg {
         return false;
     }
 
-    std::unique_ptr<AVCodecContext, AVCodecContextDeleter> HardwareEncoder::create_context(const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
+    std::unique_ptr<AVCodecContext, AVCodecContextDeleter> HardwareEncoder::create_context(const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter) {
         for (const bool hardware_frames : {true, false}) {
             if (hardware_frames && !prefers_hardware_frames(codec)) {
                 continue;
@@ -107,7 +107,7 @@ namespace ffmpeg {
             if (!context) {
                 break;
             }
-            if (open_context(context.get(), codec, width, height, framerate, bitrate, device, hardware_frames)) {
+            if (open_context(context.get(), codec, width, height, framerate, bitrate, device, hardware_frames, adapter)) {
                 return context;
             }
             device.reset();
@@ -129,10 +129,10 @@ namespace ffmpeg {
         return AV_PIX_FMT_NONE;
     }
 
-    bool HardwareEncoder::attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device) {
-        for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX)) {
+    bool HardwareEncoder::attach_hardware_frames(AVCodecContext* context, const AVCodec* codec, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter) {
+        for (const AVCodecHWConfig* config : HardwareDevice::configs(codec, AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX, adapter)) {
             AVBufferRef* device_ref = nullptr;
-            if (HardwareDevice::create(&device_ref, config->device_type) < 0) {
+            if (HardwareDevice::create(&device_ref, config->device_type, adapter) < 0) {
                 continue;
             }
             device.reset(device_ref);
@@ -173,7 +173,7 @@ namespace ffmpeg {
         }
     }
 
-    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const bool hardware_frames) {
+    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const bool hardware_frames, const std::optional<HardwareAdapter>& adapter) {
         context->width = width;
         context->height = height;
         context->time_base = {.num = 1, .den = framerate};
@@ -184,12 +184,12 @@ namespace ffmpeg {
         context->rc_max_rate = bitrate;
         context->rc_buffer_size = static_cast<int>(bitrate);
         if (hardware_frames) {
-            if (!attach_hardware_frames(context, codec, device)) {
+            if (!attach_hardware_frames(context, codec, device, adapter)) {
                 return false;
             }
         } else if (const AVPixelFormat format = software_format(codec); format != AV_PIX_FMT_NONE) {
             context->pix_fmt = format;
-        } else if (!attach_hardware_frames(context, codec, device)) {
+        } else if (!attach_hardware_frames(context, codec, device, adapter)) {
             return false;
         }
         set_low_latency_options(context);
@@ -199,7 +199,7 @@ namespace ffmpeg {
 
     int32_t HardwareEncoder::open(const int width, const int height) {
         opened_bitrate_ = bitrate_;
-        context_ = create_context(codec_, width, height, framerate_, bitrate_, device_);
+        context_ = create_context(codec_, width, height, framerate_, bitrate_, device_, adapter_);
         if (!context_) {
             RTC_LOG(LS_ERROR) << "Unable to open " << codec_->name << " at " << width << "x" << height;
             context_.reset();
@@ -233,7 +233,11 @@ namespace ffmpeg {
         }
         framerate_ = static_cast<int>(codec_settings->maxFramerate);
         bitrate_ = static_cast<int64_t>(codec_settings->startBitrate) * 1000;
-        return open(aligned(codec_settings->width), aligned(codec_settings->height));
+        const int32_t result = open(aligned(codec_settings->width), aligned(codec_settings->height));
+        if (result == WEBRTC_VIDEO_CODEC_OK) {
+            RTC_LOG(LS_INFO) << "Hardware encoding " << avcodec_get_name(codec_->id) << " with " << codec_->name << (adapter_ ? " on " + adapter_->id() : "");
+        }
+        return result;
     }
 
     int32_t HardwareEncoder::RegisterEncodeCompleteCallback(webrtc::EncodedImageCallback* callback) {

@@ -16,6 +16,7 @@
 #include <ntgcalls/utils/hardware_info.hpp>
 #include <ntgcalls/utils/log_sink_impl.hpp>
 #include <ntgcalls/utils/shutdown_hook.hpp>
+#include <wrtc/models/gpu_info.hpp>
 #include <wrtc/models/media_content.hpp>
 #include <wrtc/models/participants_request.hpp>
 #include <wrtc/models/segment_part_request.hpp>
@@ -152,6 +153,8 @@ namespace ntgcalls {
         static media::devices::MediaDevices get_media_devices();
 
         [[ntg::async]] static media::MediaInfo get_media_info(const std::string& path, media::StreamManager::Mode mode);
+
+        [[ntg::async]] static std::vector<wrtc::models::GpuInfo> get_gpus();
 
         static p2p::Protocol get_protocol();
 

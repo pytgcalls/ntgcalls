@@ -10,6 +10,7 @@
 #include <modules/video_coding/codecs/h264/include/h264.h>
 #include <modules/video_coding/codecs/vp8/include/vp8.h>
 #include <modules/video_coding/codecs/vp9/include/vp9.h>
+#include <rtc_base/logging.h>
 #if !defined(__arm__) || defined(__aarch64__) || defined(__ARM_NEON__)
 #include <modules/video_coding/codecs/av1/dav1d_decoder.h>
 #endif
@@ -28,8 +29,15 @@ namespace ffmpeg {
                 }
                 return formats;
             },
-            [codec_type](const auto&) {
-                return std::make_unique<HardwareEncoder>(HardwareEncoder::find(codec_id(codec_type)), codec_type);
+            [codec_type](const webrtc::SdpVideoFormat& format) {
+                auto adapter = HardwareAdapter::parse(wrtc::models::VideoAcceleration::from(format.parameters).encoder);
+                const AVCodec* codec = HardwareEncoder::find(codec_id(codec_type), adapter);
+                if (!codec && adapter) {
+                    RTC_LOG(LS_WARNING) << "The GPU " << adapter->id() << " can't encode " << webrtc::CodecTypeToPayloadString(codec_type) << ", choosing one automatically";
+                    adapter.reset();
+                    codec = HardwareEncoder::find(codec_id(codec_type));
+                }
+                return std::make_unique<HardwareEncoder>(codec, codec_type, adapter);
             }
         );
     }
@@ -75,6 +83,9 @@ namespace ffmpeg {
         add_hardware_decoder(decoders, webrtc::kVideoCodecVP8, webrtc::SdpVideoFormat::VP8(), [] {
             return CreateVp8Decoder(webrtc::CreateEnvironment());
         });
+    }
+
+    void add_software_decoders(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders) {
         for (const auto codec_type : {webrtc::kVideoCodecH265, webrtc::kVideoCodecH264}) {
             decoders.emplace_back(
                 codec_type,

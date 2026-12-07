@@ -12,6 +12,13 @@
 #include <ntgcalls/p2p/dh_config.hpp>
 #include <ntgcalls/utils/g_lib_loop_manager.hpp>
 #include <wrtc/video_factory/video_factory_config.hpp>
+#ifndef IS_ANDROID
+#include <wrtc/video_factory/ffmpeg/gpu_catalog.hpp>
+#else
+#include <wrtc/utils/java_context.hpp>
+#include <wrtc/video_factory/software_device.hpp>
+#include <wrtc/video_factory/hardware/android/video_factory.hpp>
+#endif
 
 namespace ntgcalls {
     NTgCalls::NTgCalls() {
@@ -502,6 +509,15 @@ namespace ntgcalls {
             return media::containers::LibAvProbe::input(path);
         }
         return media::containers::LibAvProbe::output(path);
+    }
+
+    std::vector<wrtc::models::GpuInfo> NTgCalls::get_gpus() {
+#ifndef IS_ANDROID
+        return ffmpeg::GpuCatalog::list();
+#else
+        auto* env = static_cast<JNIEnv*>(wrtc::utils::get_jni_env());
+        return {wrtc::video_factory::SoftwareDevice::info(android::create_software_video_decoder_factory(env)->GetSupportedFormats(), android::create_software_video_encoder_factory(env)->GetSupportedFormats())};
+#endif
     }
 
     media::devices::MediaDevices NTgCalls::get_media_devices() {
