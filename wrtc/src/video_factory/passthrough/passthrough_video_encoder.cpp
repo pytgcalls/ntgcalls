@@ -78,6 +78,7 @@ namespace wrtc::video_factory {
             frames.push_back(std::move(*encoded));
         }
         skip_backlog(frames, frame.timestamp_us());
+        const size_t latest = last_shown(frames);
         for (size_t i = 0; i < frames.size(); i++) {
             auto& encoded = frames[i];
             detect_reordering(encoded);
@@ -128,8 +129,8 @@ namespace wrtc::video_factory {
             if (!ensure_decoder(encoded.frame_data.codec)) {
                 continue;
             }
-            decode(encoded, encoded.shown ? std::optional<DecodeTarget>({rtp_timestamp, key_requested}) : std::nullopt);
-            if (encoded.shown) {
+            decode(encoded, i == latest ? std::optional<DecodeTarget>({rtp_timestamp, key_requested}) : std::nullopt);
+            if (i == latest) {
                 key_requested = false;
             }
             if (!pipelined_) {
@@ -159,6 +160,15 @@ namespace wrtc::video_factory {
         }
         frames.erase(frames.begin(), frames.begin() + static_cast<std::ptrdiff_t>(keyframe));
         warn_skipped();
+    }
+
+    size_t PassthroughVideoEncoder::last_shown(const std::vector<utils::encoded::EncodedFrame>& frames) {
+        for (size_t i = frames.size(); i > 0; i--) {
+            if (frames[i - 1].shown) {
+                return i - 1;
+            }
+        }
+        return frames.size();
     }
 
     void PassthroughVideoEncoder::warn_skipped() {

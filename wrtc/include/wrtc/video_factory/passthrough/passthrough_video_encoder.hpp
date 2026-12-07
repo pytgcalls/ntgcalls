@@ -97,6 +97,8 @@ namespace wrtc::video_factory {
 
         void skip_backlog(std::vector<utils::encoded::EncodedFrame>& frames, int64_t timestamp_us);
 
+        static size_t last_shown(const std::vector<utils::encoded::EncodedFrame>& frames);
+
         void warn_skipped();
 
         uint32_t next_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
