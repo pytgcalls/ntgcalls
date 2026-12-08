@@ -23,6 +23,7 @@ namespace wrtc::video_factory {
         static constexpr size_t kMaxPendingFrames = 900;
         static constexpr size_t kMaxBacklogFrames = ThreadedDecoder::kMaxQueuedFrames;
         static constexpr size_t kPreparedFrames = 2;
+        static constexpr int kRtpClockRate = 90000;
         static constexpr double kLowBitrateRatio = 0.8;
         static constexpr double kRecoveredBitrateRatio = 1.1;
         static constexpr int64_t kBitrateWindowUs = 2000000;
@@ -54,6 +55,7 @@ namespace wrtc::video_factory {
         std::optional<uint32_t> last_rtp_timestamp_;
         std::optional<uint32_t> top_temporal_layer_;
         std::optional<uint32_t> newest_target_;
+        std::optional<uint32_t> next_encode_rtp_;
         bool late_keyframe_ = false;
         int64_t window_start_us_ = -1;
         size_t window_bytes_ = 0;
@@ -72,6 +74,12 @@ namespace wrtc::video_factory {
         [[nodiscard]] bool compatible(const utils::encoded::EncodedFrame& frame) const;
 
         void detect_reordering(const utils::encoded::EncodedFrame& frame);
+
+        void reset_output();
+
+        [[nodiscard]] int target_fps() const;
+
+        bool due(uint32_t rtp_timestamp);
 
         void detect_profile(const utils::encoded::EncodedFrame& frame);
 

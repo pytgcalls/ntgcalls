@@ -57,8 +57,7 @@ namespace wrtc::video_factory {
         decoder_codec_ = std::nullopt;
         pipelined_ = true;
         decoded_ = std::nullopt;
-        prepared_.clear();
-        newest_target_ = std::nullopt;
+        reset_output();
         pending_.clear();
         mode_ = Mode::Forward;
         return WEBRTC_VIDEO_CODEC_OK;
@@ -94,8 +93,7 @@ namespace wrtc::video_factory {
             if (mode_ == Mode::Encode && keyframe && compatible(encoded)) {
                 mode_ = Mode::Forward;
                 decoder_.clear();
-                prepared_.clear();
-                newest_target_ = std::nullopt;
+                reset_output();
                 RTC_LOG(LS_INFO) << "Source keyframe reached, forwarding the encoded video again";
             }
             if (mode_ == Mode::Forward) {
@@ -259,6 +257,10 @@ namespace wrtc::video_factory {
                 continue;
             }
             newest_target_ = output->target.rtp_timestamp;
+            if (!due(output->target.rtp_timestamp)) {
+                late_keyframe_ |= output->target.keyframe;
+                continue;
+            }
             pipelined_ = !downloads(output->frame.video_frame_buffer());
             decoded_ = std::move(output->frame);
             encode(frame, output->target.rtp_timestamp, output->target.keyframe || key_requested || std::exchange(late_keyframe_, false));
@@ -338,6 +340,32 @@ namespace wrtc::video_factory {
             encoder_->SetRates(*rates_);
         }
         encoder_initialized_ = true;
+        return true;
+    }
+
+    void PassthroughVideoEncoder::reset_output() {
+        prepared_.clear();
+        newest_target_ = std::nullopt;
+        next_encode_rtp_ = std::nullopt;
+    }
+
+    int PassthroughVideoEncoder::target_fps() const {
+        return static_cast<int>(codec_settings_.maxFramerate);
+    }
+
+    bool PassthroughVideoEncoder::due(const uint32_t rtp_timestamp) {
+        const int fps = target_fps();
+        if (fps <= 0) {
+            return true;
+        }
+        const auto interval = static_cast<uint32_t>(kRtpClockRate / fps);
+        if (next_encode_rtp_ && static_cast<int32_t>(rtp_timestamp - *next_encode_rtp_) < 0) {
+            return false;
+        }
+        if (!next_encode_rtp_ || static_cast<int32_t>(rtp_timestamp - *next_encode_rtp_) >= static_cast<int32_t>(interval)) {
+            next_encode_rtp_ = rtp_timestamp;
+        }
+        *next_encode_rtp_ += interval;
         return true;
     }
 
