@@ -14,6 +14,10 @@
 #include <wrtc/utils/encoded/encoded_queue.hpp>
 #include <wrtc/video_factory/passthrough/threaded_decoder.hpp>
 
+namespace ffmpeg {
+    class HardwareFrameBuffer;
+} // ffmpeg
+
 namespace wrtc::video_factory {
     class PassthroughVideoEncoder final: public webrtc::VideoEncoder {
         static constexpr size_t kMaxPendingFrames = 900;
@@ -89,7 +93,11 @@ namespace wrtc::video_factory {
 
         void forward(const utils::encoded::EncodedFrame& frame, const webrtc::VideoFrame& input, uint32_t rtp_timestamp);
 
+        static const ffmpeg::HardwareFrameBuffer* hardware_buffer(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer);
+
         [[nodiscard]] bool downloads(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const;
+
+        [[nodiscard]] size_t prepared_depth(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const;
 
         void prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const;
 

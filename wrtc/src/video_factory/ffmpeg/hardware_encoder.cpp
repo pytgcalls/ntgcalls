@@ -353,7 +353,13 @@ namespace ffmpeg {
             return nullptr;
         }
         std::unique_ptr<AVFrame, AVFrameDeleter> output(av_frame_alloc());
-        if (!output || !scaler_.scale(source, context_->width, context_->height, AV_PIX_FMT_NV12, output.get())) {
+        if (!output) {
+            return nullptr;
+        }
+        if (buffer->scaled(context_->width, context_->height, output.get()) && output->hw_frames_ctx && reinterpret_cast<const AVHWFramesContext*>(output->hw_frames_ctx->data)->sw_format == AV_PIX_FMT_NV12) {
+            return output;
+        }
+        if (!scaler_.scale(source, context_->width, context_->height, AV_PIX_FMT_NV12, output.get())) {
             gpu_input_ = false;
             scaler_.reset();
             return nullptr;

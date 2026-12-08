@@ -220,25 +220,40 @@ namespace wrtc::video_factory {
         callback_->OnEncodedImage(image, &info);
     }
 
+    const ffmpeg::HardwareFrameBuffer* PassthroughVideoEncoder::hardware_buffer(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) {
+#ifndef IS_ANDROID
+        return dynamic_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get());
+#else
+        return nullptr;
+#endif
+    }
+
     bool PassthroughVideoEncoder::downloads(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
 #ifndef IS_ANDROID
-        const auto* hardware = dynamic_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get());
+        const auto* hardware = hardware_buffer(buffer);
         return hardware && !(hardware->converts_on_gpu() && encoder_->GetEncoderInfo().supports_native_handle);
 #else
         return false;
 #endif
     }
 
+    size_t PassthroughVideoEncoder::prepared_depth(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
+        if (downloads(buffer)) {
+            return kPreparedFrames;
+        }
+        return hardware_buffer(buffer) ? 1 : 0;
+    }
+
     void PassthroughVideoEncoder::prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
 #ifndef IS_ANDROID
-        if (downloads(buffer)) {
-            static_cast<const ffmpeg::HardwareFrameBuffer*>(buffer.get())->prepare(codec_settings_.width, codec_settings_.height);
+        if (const auto* hardware = hardware_buffer(buffer)) {
+            hardware->prepare(codec_settings_.width, codec_settings_.height, downloads(buffer));
         }
 #endif
     }
 
     void PassthroughVideoEncoder::encode_ready(const webrtc::VideoFrame& frame, const bool key_requested) {
-        while (auto output = decoder_.next()) {
+        while (auto output = decoder_.next(!pipelined_)) {
             if (newest_target_ && static_cast<int32_t>(output->target.rtp_timestamp - *newest_target_) <= 0) {
                 late_keyframe_ |= output->target.keyframe;
                 continue;
@@ -247,6 +262,9 @@ namespace wrtc::video_factory {
             pipelined_ = !downloads(output->frame.video_frame_buffer());
             decoded_ = std::move(output->frame);
             encode(frame, output->target.rtp_timestamp, output->target.keyframe || key_requested || std::exchange(late_keyframe_, false));
+            if (pipelined_) {
+                break;
+            }
         }
     }
 
@@ -257,7 +275,7 @@ namespace wrtc::video_factory {
         const auto buffer = decoded_->video_frame_buffer();
         prepare(buffer);
         prepared_.push_back({*decoded_, {rtp_timestamp, keyframe}});
-        const size_t depth = downloads(buffer) ? kPreparedFrames : 0;
+        const size_t depth = prepared_depth(buffer);
         while (prepared_.size() > depth) {
             encode_prepared(input, prepared_.front());
             prepared_.pop_front();

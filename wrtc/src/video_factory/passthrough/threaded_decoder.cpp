@@ -90,9 +90,9 @@ namespace wrtc::video_factory {
         return skipped;
     }
 
-    std::optional<DecodedOutput> ThreadedDecoder::next() {
+    std::optional<DecodedOutput> ThreadedDecoder::next(const bool wait) {
         std::unique_lock lock(queue_mutex_);
-        while (running_ && outputs_.empty() && queued_ > 0) {
+        while (wait && running_ && outputs_.empty() && queued_ > 0) {
             ready_.wait(lock);
         }
         if (outputs_.empty()) {

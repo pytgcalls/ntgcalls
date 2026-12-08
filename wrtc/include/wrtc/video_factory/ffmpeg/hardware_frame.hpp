@@ -29,6 +29,8 @@ namespace ffmpeg {
 
         void prescale(HardwareDownloader& downloader, int width, int height);
 
+        bool scaled(int width, int height, AVFrame* output);
+
         webrtc::scoped_refptr<webrtc::I420BufferInterface> download(HardwareDownloader& downloader, int width, int height);
     };
 

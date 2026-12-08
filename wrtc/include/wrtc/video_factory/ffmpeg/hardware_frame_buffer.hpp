@@ -49,7 +49,9 @@ namespace ffmpeg {
 
         void prescale(int width, int height) const;
 
-        void prepare(int width, int height) const;
+        void prepare(int width, int height, bool download) const;
+
+        bool scaled(int width, int height, AVFrame* output) const;
     };
 
 } // ffmpeg

@@ -109,8 +109,12 @@ namespace ffmpeg {
         return !ToneMapper::needs_mapping(frame()) || downloader_->converts_colors(frame());
     }
 
-    void HardwareFrameBuffer::prepare(const int width, const int height) const {
-        downloader_->prepare(frame_, width, height);
+    void HardwareFrameBuffer::prepare(const int width, const int height, const bool download) const {
+        downloader_->prepare(frame_, width, height, download);
+    }
+
+    bool HardwareFrameBuffer::scaled(const int width, const int height, AVFrame* output) const {
+        return frame_->scaled(width, height, output);
     }
 } // ffmpeg
 #endif

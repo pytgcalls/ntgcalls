@@ -18,6 +18,11 @@ namespace ffmpeg {
         scaled_ = downloader.prescale(frame_.get(), width, height);
     }
 
+    bool HardwareFrame::scaled(const int width, const int height, AVFrame* output) {
+        const std::lock_guard lock(mutex_);
+        return scaled_ && scaled_->width == width && scaled_->height == height && av_frame_ref(output, scaled_.get()) >= 0;
+    }
+
     webrtc::scoped_refptr<webrtc::I420BufferInterface> HardwareFrame::download(HardwareDownloader& downloader, const int width, const int height) {
         const std::lock_guard lock(mutex_);
         if (converted_ && width_ == width && height_ == height) {

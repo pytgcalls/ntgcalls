@@ -15,6 +15,7 @@
 #include <api/video/video_frame_buffer.h>
 #include <wrtc/video_factory/ffmpeg/av_frame_deleter.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_scaler.hpp>
+#include <wrtc/video_factory/ffmpeg/pending_frame.hpp>
 #include <wrtc/video_factory/ffmpeg/tone_mapper.hpp>
 
 namespace ffmpeg {
@@ -34,9 +35,7 @@ namespace ffmpeg {
         std::atomic<int> height_ = 0;
         std::mutex queue_mutex_;
         std::condition_variable condition_;
-        std::deque<std::weak_ptr<HardwareFrame>> pending_;
-        int pending_width_ = 0;
-        int pending_height_ = 0;
+        std::deque<PendingFrame> pending_;
         bool running_ = true;
         std::vector<std::thread> workers_;
 
@@ -59,7 +58,7 @@ namespace ffmpeg {
 
         ~HardwareDownloader();
 
-        void prepare(const std::shared_ptr<HardwareFrame>& frame, int width, int height);
+        void prepare(const std::shared_ptr<HardwareFrame>& frame, int width, int height, bool download);
 
         webrtc::scoped_refptr<webrtc::I420BufferInterface> tone_map(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& source, const AVFrame* properties, int width, int height);
 

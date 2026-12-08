@@ -62,7 +62,7 @@ namespace wrtc::video_factory {
 
         bool decode(DecodeJob job);
 
-        std::optional<DecodedOutput> next();
+        std::optional<DecodedOutput> next(bool wait);
 
         void clear();
 

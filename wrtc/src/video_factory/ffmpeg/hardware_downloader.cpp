@@ -23,15 +23,13 @@ namespace ffmpeg {
         }
     }
 
-    void HardwareDownloader::prepare(const std::shared_ptr<HardwareFrame>& frame, const int width, const int height) {
+    void HardwareDownloader::prepare(const std::shared_ptr<HardwareFrame>& frame, const int width, const int height, const bool download) {
         {
             const std::lock_guard lock(queue_mutex_);
-            pending_.push_back(frame);
+            pending_.push_back({frame, width, height, download});
             if (pending_.size() > kWorkers) {
                 pending_.pop_front();
             }
-            pending_width_ = width;
-            pending_height_ = height;
             if (workers_.size() < kWorkers) {
                 workers_.emplace_back(&HardwareDownloader::run, this);
             }
@@ -42,8 +40,7 @@ namespace ffmpeg {
     void HardwareDownloader::run() {
         while (true) {
             std::shared_ptr<HardwareFrame> frame;
-            int width;
-            int height;
+            PendingFrame task;
             {
                 std::unique_lock lock(queue_mutex_);
                 while (running_ && pending_.empty()) {
@@ -52,13 +49,17 @@ namespace ffmpeg {
                 if (!running_) {
                     return;
                 }
-                frame = pending_.front().lock();
+                task = std::move(pending_.front());
                 pending_.pop_front();
-                width = pending_width_;
-                height = pending_height_;
+                frame = task.frame.lock();
             }
-            if (frame) {
-                frame->download(*this, width, height);
+            if (!frame) {
+                continue;
+            }
+            if (task.download) {
+                frame->download(*this, task.width, task.height);
+            } else {
+                frame->prescale(*this, task.width, task.height);
             }
         }
     }
