@@ -18,6 +18,7 @@ namespace ntgcalls::io {
         size_t next_read_ = 0;
         size_t active_buffer_count_ = 0;
         bool synchronized_ = false;
+        bool ended_ = false;
         std::condition_variable cv_;
         std::mutex mtx_;
 

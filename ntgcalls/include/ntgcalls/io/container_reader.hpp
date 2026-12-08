@@ -7,13 +7,21 @@
 #include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/io/threaded_reader.hpp>
 #include <ntgcalls/media/containers/demuxer.hpp>
+#include <ntgcalls/media/video_sink.hpp>
 #include <rtc_base/logging.h>
 
 namespace ntgcalls::io {
 
     template<std::derived_from<media::containers::Demuxer> Demuxer>
     class ContainerReader: public ThreadedReader {
+        static constexpr size_t kDefaultBufferCount = 2;
+        static constexpr size_t kVideoBufferCount = 12;
+
         Demuxer demuxer_;
+
+        static size_t buffer_count(media::BaseSink* sink) {
+            return dynamic_cast<media::VideoSink*>(sink) ? kVideoBufferCount : kDefaultBufferCount;
+        }
 
         static Demuxer create_demuxer(media::BaseSink* sink) {
             if constexpr (std::constructible_from<Demuxer, media::BaseSink*>) {
@@ -77,7 +85,7 @@ namespace ntgcalls::io {
         }
 
     public:
-        explicit ContainerReader(media::BaseSink* sink): BaseIO(sink), ThreadedReader(sink), demuxer_(create_demuxer(sink)) {}
+        explicit ContainerReader(media::BaseSink* sink): BaseIO(sink), ThreadedReader(sink, buffer_count(sink)), demuxer_(create_demuxer(sink)) {}
 
         void prepare() {
             pending_ = next_frame();

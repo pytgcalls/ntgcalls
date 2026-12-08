@@ -27,6 +27,7 @@ namespace ntgcalls::io {
             const std::lock_guard lock(mtx_);
             running_ = true;
             synchronized_ = false;
+            ended_ = false;
             active_buffer_ = 0;
             next_read_ = 0;
             active_buffer_count_ = buffer_count_;
@@ -48,9 +49,9 @@ namespace ntgcalls::io {
                 {
                     std::unique_lock lock(mtx_);
                     cv_.wait(lock, [this, index] {
-                        return !running_ || next_read_ == index;
+                        return !running_ || ended_ || next_read_ == index;
                     });
-                    if (!running_) break;
+                    if (!running_ || ended_) break;
                 }
                 frames = read_frames(max_buffer_size);
                 {
@@ -58,6 +59,11 @@ namespace ntgcalls::io {
                     next_read_ = (next_read_ + 1) % buffer_count_;
                     cv_.notify_all();
                 }
+            } catch (const EOFError&) {
+                const std::lock_guard lock(mtx_);
+                ended_ = true;
+                cv_.notify_all();
+                break;
             } catch (...) {
                 const std::lock_guard lock(mtx_);
                 running_ = false;
