@@ -35,6 +35,7 @@ namespace ffmpeg {
         static constexpr int kResolutionAlignment = 8;
         static constexpr double kReopenBitrateRatio = 1.25;
         static constexpr int64_t kFramerateWindowUs = 2000000;
+        static constexpr int64_t kReopenCooldownUs = 2000000;
 
         const AVCodec* codec_;
         webrtc::VideoCodecType codec_type_;
@@ -56,6 +57,7 @@ namespace ffmpeg {
         int64_t window_start_us_ = -1;
         int64_t bitrate_ = 0;
         int64_t opened_bitrate_ = 0;
+        int64_t last_reopen_us_ = -1;
         int64_t next_pts_ = 0;
         HardwareScaler scaler_;
         bool gpu_input_ = true;

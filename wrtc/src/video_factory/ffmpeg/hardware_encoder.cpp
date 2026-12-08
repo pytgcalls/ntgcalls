@@ -259,6 +259,7 @@ namespace ffmpeg {
         svc_controller_.reset();
         measured_framerate_ = 0;
         window_start_us_ = -1;
+        last_reopen_us_ = -1;
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
@@ -270,6 +271,9 @@ namespace ffmpeg {
     bool HardwareEncoder::needs_reopen(const int width, const int height) const {
         if (width != context_->width || height != context_->height) {
             return true;
+        }
+        if (last_reopen_us_ >= 0 && webrtc::TimeMicros() - last_reopen_us_ < kReopenCooldownUs) {
+            return false;
         }
         if (opened_framerate_ > 0 && outside_ratio(effective_framerate(), opened_framerate_, kReopenBitrateRatio)) {
             return true;
@@ -511,6 +515,7 @@ namespace ffmpeg {
             if (open(aligned(frame.width()), aligned(frame.height())) != WEBRTC_VIDEO_CODEC_OK) {
                 return fall_back_to_software();
             }
+            last_reopen_us_ = webrtc::TimeMicros();
             key_frame = true;
         }
         if (send_frame(frame, key_frame) != WEBRTC_VIDEO_CODEC_OK || receive_packets() != WEBRTC_VIDEO_CODEC_OK) {
