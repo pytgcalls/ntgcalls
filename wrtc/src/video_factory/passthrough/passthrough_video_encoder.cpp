@@ -24,7 +24,7 @@
 
 namespace wrtc::video_factory {
     PassthroughVideoEncoder::PassthroughVideoEncoder(webrtc::Environment  env, std::shared_ptr<utils::encoded::EncodedQueue> queue, std::unique_ptr<VideoEncoder> encoder, webrtc::VideoDecoderFactory* decoder_factory, webrtc::SdpVideoFormat format):
-    env_(std::move(env)), queue_(std::move(queue)), encoder_(std::move(encoder)), decoder_factory_(decoder_factory), format_(std::move(format)), codec_(codec_from_name(format_.name)) {}
+    env_(std::move(env)), queue_(std::move(queue)), encoder_(std::move(encoder)), decoder_factory_(decoder_factory), format_(std::move(format)), codec_(codec_from_name(format_.name)), adaptive_fps_(models::VideoAcceleration::from(format_.parameters).adaptive_fps) {}
 
     PassthroughVideoEncoder::~PassthroughVideoEncoder() {
         PassthroughVideoEncoder::Release();
@@ -350,7 +350,13 @@ namespace wrtc::video_factory {
     }
 
     int PassthroughVideoEncoder::target_fps() const {
-        return static_cast<int>(codec_settings_.maxFramerate);
+        const int fps = static_cast<int>(codec_settings_.maxFramerate);
+        if (!adaptive_fps_ || !rates_ || fps <= 0 || codec_settings_.width == 0 || codec_settings_.height == 0) {
+            return fps;
+        }
+        const double pixels = static_cast<double>(codec_settings_.width) * static_cast<double>(codec_settings_.height);
+        const int affordable = static_cast<int>(static_cast<double>(rates_->bitrate.get_sum_bps()) / (pixels * kMinBitsPerPixel)) / kAdaptiveFpsStep * kAdaptiveFpsStep;
+        return std::clamp(affordable, std::min(kMinAdaptiveFps, fps), fps);
     }
 
     bool PassthroughVideoEncoder::due(const uint32_t rtp_timestamp) {

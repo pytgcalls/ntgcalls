@@ -24,6 +24,9 @@ namespace wrtc::video_factory {
         static constexpr size_t kMaxBacklogFrames = ThreadedDecoder::kMaxQueuedFrames;
         static constexpr size_t kPreparedFrames = 2;
         static constexpr int kRtpClockRate = 90000;
+        static constexpr double kMinBitsPerPixel = 0.04;
+        static constexpr int kMinAdaptiveFps = 10;
+        static constexpr int kAdaptiveFpsStep = 5;
         static constexpr double kLowBitrateRatio = 0.8;
         static constexpr double kRecoveredBitrateRatio = 1.1;
         static constexpr int64_t kBitrateWindowUs = 2000000;
@@ -68,6 +71,7 @@ namespace wrtc::video_factory {
         bool forwarded_ = false;
         bool skipped_ = false;
         bool pipelined_ = true;
+        bool adaptive_fps_;
         int64_t last_frame_us_ = 0;
         std::unique_ptr<webrtc::ScalableVideoController> svc_controller_;
 

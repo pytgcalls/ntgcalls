@@ -83,12 +83,13 @@ namespace ntgcalls::media {
         std::optional<std::string> decoder;
         std::optional<std::string> encoder;
         std::optional<wrtc::models::HdrMapping> hdr;
+        std::optional<bool> adaptive_fps;
 
-        VideoDescription(const MediaSource media_source, const int16_t width, const int16_t height, const uint8_t fps, const std::string& input, const bool keep_open, const std::optional<Format>& format = std::nullopt, const std::optional<std::string>& decoder = std::nullopt, const std::optional<std::string>& encoder = std::nullopt, const std::optional<wrtc::models::HdrMapping>& hdr = std::nullopt):
-        BaseMediaDescription(input, media_source, keep_open), width(width), height(height), fps(fps), format(format), decoder(decoder), encoder(encoder), hdr(hdr) {}
+        VideoDescription(const MediaSource media_source, const int16_t width, const int16_t height, const uint8_t fps, const std::string& input, const bool keep_open, const std::optional<Format>& format = std::nullopt, const std::optional<std::string>& decoder = std::nullopt, const std::optional<std::string>& encoder = std::nullopt, const std::optional<wrtc::models::HdrMapping>& hdr = std::nullopt, const std::optional<bool>& adaptive_fps = std::nullopt):
+        BaseMediaDescription(input, media_source, keep_open), width(width), height(height), fps(fps), format(format), decoder(decoder), encoder(encoder), hdr(hdr), adaptive_fps(adaptive_fps) {}
 
         [[nodiscard]] wrtc::models::VideoAcceleration acceleration() const {
-            return {.decoder = decoder, .encoder = encoder, .hdr = hdr.value_or(wrtc::models::HdrMapping::Auto)};
+            return {.decoder = decoder, .encoder = encoder, .hdr = hdr.value_or(wrtc::models::HdrMapping::Auto), .adaptive_fps = adaptive_fps.value_or(false)};
         }
 
         [[nodiscard]] Format effective_format() const override {
@@ -108,6 +109,7 @@ namespace ntgcalls::media {
                lhs.decoder == rhs.decoder &&
                lhs.encoder == rhs.encoder &&
                lhs.hdr == rhs.hdr &&
+               lhs.adaptive_fps == rhs.adaptive_fps &&
                lhs.input == rhs.input &&
                lhs.media_source == rhs.media_source;
     }

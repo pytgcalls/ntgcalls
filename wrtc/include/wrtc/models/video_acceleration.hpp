@@ -15,10 +15,12 @@ namespace wrtc::models {
         static constexpr auto kDecoderParam = "x-ntg-decoder";
         static constexpr auto kEncoderParam = "x-ntg-encoder";
         static constexpr auto kHdrParam = "x-ntg-hdr";
+        static constexpr auto kAdaptiveFpsParam = "x-ntg-adaptive-fps";
 
         std::optional<std::string> decoder;
         std::optional<std::string> encoder;
         HdrMapping hdr = HdrMapping::Auto;
+        bool adaptive_fps = false;
 
         [[nodiscard]] bool software_decoding() const;
 

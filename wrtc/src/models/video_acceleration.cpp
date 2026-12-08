@@ -24,6 +24,9 @@ namespace wrtc::models {
         if (hdr != HdrMapping::Auto) {
             parameters[kHdrParam] = std::to_string(static_cast<int>(hdr));
         }
+        if (adaptive_fps) {
+            parameters[kAdaptiveFpsParam] = "1";
+        }
     }
 
     VideoAcceleration VideoAcceleration::from(const std::map<std::string, std::string>& parameters) {
@@ -40,6 +43,7 @@ namespace wrtc::models {
                 acceleration.hdr = static_cast<HdrMapping>(value);
             }
         }
+        acceleration.adaptive_fps = parameters.contains(kAdaptiveFpsParam);
         return acceleration;
     }
 } // wrtc::models

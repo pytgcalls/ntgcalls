@@ -42,11 +42,16 @@ class TestStatic(unittest.TestCase):
         self.assertIsNone(video.decoder)
         self.assertIsNone(video.encoder)
         self.assertIsNone(video.hdr)
+        self.assertIsNone(video.adaptive_fps)
 
     def test_video_acceleration(self):
         video = ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 3840, 2160, 30, 'input.mkv', False, decoder='vaapi:0', encoder='software', hdr=ntgcalls.HdrMapping.CPU)
         self.assertEqual((video.decoder, video.encoder), ('vaapi:0', 'software'))
         self.assertEqual(video.hdr, ntgcalls.HdrMapping.CPU)
+
+    def test_fixed_fps(self):
+        video = ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 1920, 1080, 60, 'input.mkv', False, adaptive_fps=False)
+        self.assertFalse(video.adaptive_fps)
 
 
 class TestGpus(unittest.IsolatedAsyncioTestCase):
