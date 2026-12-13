@@ -30,7 +30,7 @@ extern "C" {
 #include <libavutil/opt.h>
 }
 
-constexpr std::array<std::pair<const char*, const char*>, 16> kLowLatencyOptions = {{
+constexpr std::array<std::pair<const char*, const char*>, 15> kLowLatencyOptions = {{
     {"preset", "p1"},
     {"tune", "ull"},
     {"zerolatency", "1"},
@@ -42,7 +42,6 @@ constexpr std::array<std::pair<const char*, const char*>, 16> kLowLatencyOptions
     {"header_insertion_mode", "idr"},
     {"forced_idr", "1"},
     {"rc_mode", "CBR"},
-    {"async_depth", "1"},
     {"realtime", "1"},
     {"allow_sw", "0"},
     {"prio_speed", "1"},
@@ -87,7 +86,7 @@ namespace ffmpeg {
 
     bool HardwareEncoder::probe(const AVCodec* codec, const std::optional<HardwareAdapter>& adapter) {
         std::unique_ptr<AVBufferRef, AVBufferDeleter> device;
-        return create_context(codec, kProbeWidth, kProbeHeight, kProbeFramerate, kProbeBitrate, device, adapter) != nullptr;
+        return create_context(codec, kProbeWidth, kProbeHeight, kProbeFramerate, kProbeBitrate, 1, device, adapter) != nullptr;
     }
 
     bool HardwareEncoder::prefers_hardware_frames(const AVCodec* codec) {
@@ -99,7 +98,7 @@ namespace ffmpeg {
         return false;
     }
 
-    std::unique_ptr<AVCodecContext, AVCodecContextDeleter> HardwareEncoder::create_context(const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter) {
+    std::unique_ptr<AVCodecContext, AVCodecContextDeleter> HardwareEncoder::create_context(const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, const int async_depth, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter) {
         for (const bool hardware_frames : {true, false}) {
             if (hardware_frames && !prefers_hardware_frames(codec)) {
                 continue;
@@ -112,7 +111,7 @@ namespace ffmpeg {
                 if (!context) {
                     return nullptr;
                 }
-                if (open_context(context.get(), codec, width, height, framerate, bitrate, device, hardware_frames, adapter, high_profile)) {
+                if (open_context(context.get(), codec, width, height, framerate, bitrate, async_depth, device, hardware_frames, adapter, high_profile)) {
                     return context;
                 }
                 device.reset();
@@ -163,10 +162,11 @@ namespace ffmpeg {
         return false;
     }
 
-    void HardwareEncoder::set_low_latency_options(const AVCodecContext* context) {
+    void HardwareEncoder::set_low_latency_options(const AVCodecContext* context, const int async_depth) {
         for (const auto& [key, value] : kLowLatencyOptions) {
             av_opt_set(context->priv_data, key, value, 0);
         }
+        av_opt_set_int(context->priv_data, "async_depth", async_depth, 0);
     }
 
     void HardwareEncoder::set_profile(AVCodecContext* context, const bool high_profile) {
@@ -184,7 +184,7 @@ namespace ffmpeg {
         }
     }
 
-    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const bool hardware_frames, const std::optional<HardwareAdapter>& adapter, const bool high_profile) {
+    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, const int async_depth, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const bool hardware_frames, const std::optional<HardwareAdapter>& adapter, const bool high_profile) {
         context->width = width;
         context->height = height;
         context->time_base = {.num = 1, .den = framerate};
@@ -203,7 +203,7 @@ namespace ffmpeg {
         } else if (!attach_hardware_frames(context, codec, device, adapter)) {
             return false;
         }
-        set_low_latency_options(context);
+        set_low_latency_options(context, async_depth);
         set_profile(context, high_profile);
         return avcodec_open2(context, codec, nullptr) >= 0;
     }
@@ -211,7 +211,8 @@ namespace ffmpeg {
     int32_t HardwareEncoder::open(const int width, const int height) {
         opened_bitrate_ = bitrate_;
         opened_framerate_ = effective_framerate();
-        context_ = create_context(codec_, width, height, opened_framerate_, bitrate_, device_, adapter_);
+        opened_async_depth_ = async_depth_;
+        context_ = create_context(codec_, width, height, opened_framerate_, bitrate_, async_depth_, device_, adapter_);
         if (!context_) {
             RTC_LOG(LS_ERROR) << "Unable to open " << codec_->name << " at " << width << "x" << height;
             context_.reset();
@@ -270,6 +271,8 @@ namespace ffmpeg {
         measured_framerate_ = 0;
         window_start_us_ = -1;
         last_frame_us_ = -1;
+        window_encode_us_ = 0;
+        async_depth_ = 1;
         last_reopen_us_ = -1;
         return WEBRTC_VIDEO_CODEC_OK;
     }
@@ -284,7 +287,7 @@ namespace ffmpeg {
     }
 
     bool HardwareEncoder::needs_reopen(const int width, const int height) const {
-        if (width != context_->width || height != context_->height) {
+        if (width != context_->width || height != context_->height || async_depth_ != opened_async_depth_) {
             return true;
         }
         const bool drains = drains_on_reopen(codec_);
@@ -308,7 +311,7 @@ namespace ffmpeg {
         return value > reference * ratio || value < reference / ratio;
     }
 
-    void HardwareEncoder::measure_framerate() {
+    void HardwareEncoder::measure_framerate(const int64_t encode_us) {
         const int64_t now = webrtc::TimeMicros();
         if (drains_on_reopen(codec_) && last_frame_us_ >= 0 && now - last_frame_us_ > kFramerateGapUs) {
             window_start_us_ = -1;
@@ -318,12 +321,19 @@ namespace ffmpeg {
         if (window_start_us_ < 0) {
             window_start_us_ = now;
             window_frames_ = 0;
+            window_encode_us_ = 0;
         }
         window_frames_++;
+        window_encode_us_ += encode_us;
         if (const int64_t elapsed = now - window_start_us_; elapsed >= kFramerateWindowUs) {
             measured_framerate_ = static_cast<int>(std::lround(static_cast<double>(window_frames_) * 1000000 / static_cast<double>(elapsed)));
+            if (async_depth_ < kPipelinedAsyncDepth && framerate_ > 0 && static_cast<double>(window_encode_us_) / window_frames_ > kBusyEncodeRatio * 1000000 / framerate_) {
+                async_depth_ = kPipelinedAsyncDepth;
+                RTC_LOG(LS_INFO) << codec_->name << " is slower than " << framerate_ << " fps, encoding " << async_depth_ << " frames at once";
+            }
             window_start_us_ = now;
             window_frames_ = 0;
+            window_encode_us_ = 0;
         }
     }
 
@@ -538,7 +548,6 @@ namespace ffmpeg {
         if (frame_types) {
             key_frame = std::ranges::find(*frame_types, webrtc::VideoFrameType::kVideoFrameKey) != frame_types->end();
         }
-        measure_framerate();
         if (needs_reopen(aligned(frame.width()), aligned(frame.height()))) {
             if (open(aligned(frame.width()), aligned(frame.height())) != WEBRTC_VIDEO_CODEC_OK) {
                 return fall_back_to_software();
@@ -546,9 +555,11 @@ namespace ffmpeg {
             last_reopen_us_ = webrtc::TimeMicros();
             key_frame = true;
         }
+        const int64_t started_us = webrtc::TimeMicros();
         if (send_frame(frame, key_frame) != WEBRTC_VIDEO_CODEC_OK || receive_packets() != WEBRTC_VIDEO_CODEC_OK) {
             return fall_back_to_software();
         }
+        measure_framerate(webrtc::TimeMicros() - started_us);
         return WEBRTC_VIDEO_CODEC_OK;
     }
 

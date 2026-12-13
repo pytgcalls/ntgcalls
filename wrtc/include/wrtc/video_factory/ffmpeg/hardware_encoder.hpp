@@ -43,6 +43,8 @@ namespace ffmpeg {
         static constexpr double kSevereDropRatio = 2.0;
         static constexpr int64_t kDrainingMinBitrate = 150000;
         static constexpr int64_t kFramerateGapUs = 250000;
+        static constexpr int kPipelinedAsyncDepth = 2;
+        static constexpr double kBusyEncodeRatio = 0.8;
 
         const AVCodec* codec_;
         webrtc::VideoCodecType codec_type_;
@@ -63,6 +65,9 @@ namespace ffmpeg {
         int window_frames_ = 0;
         int64_t window_start_us_ = -1;
         int64_t last_frame_us_ = -1;
+        int64_t window_encode_us_ = 0;
+        int async_depth_ = 1;
+        int opened_async_depth_ = 1;
         int64_t bitrate_ = 0;
         int64_t opened_bitrate_ = 0;
         int64_t last_reopen_us_ = -1;
@@ -76,7 +81,7 @@ namespace ffmpeg {
 
         static bool outside_ratio(double value, double reference, double ratio);
 
-        void measure_framerate();
+        void measure_framerate(int64_t encode_us);
 
         [[nodiscard]] int effective_framerate() const;
 
@@ -104,9 +109,9 @@ namespace ffmpeg {
 
         [[nodiscard]] webrtc::scoped_refptr<webrtc::EncodedImageBuffer> without_filler(std::span<const uint8_t> data) const;
 
-        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, bool hardware_frames, const std::optional<HardwareAdapter>& adapter, bool high_profile);
+        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, int async_depth, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, bool hardware_frames, const std::optional<HardwareAdapter>& adapter, bool high_profile);
 
-        static std::unique_ptr<AVCodecContext, AVCodecContextDeleter> create_context(const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter);
+        static std::unique_ptr<AVCodecContext, AVCodecContextDeleter> create_context(const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, int async_depth, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter);
 
         static bool prefers_hardware_frames(const AVCodec* codec);
 
@@ -114,7 +119,7 @@ namespace ffmpeg {
 
         static AVPixelFormat software_format(const AVCodec* codec);
 
-        static void set_low_latency_options(const AVCodecContext* context);
+        static void set_low_latency_options(const AVCodecContext* context, int async_depth);
 
         static void set_profile(AVCodecContext* context, bool high_profile);
 
