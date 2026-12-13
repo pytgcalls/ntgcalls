@@ -259,6 +259,7 @@ namespace ffmpeg {
         svc_controller_.reset();
         measured_framerate_ = 0;
         window_start_us_ = -1;
+        last_frame_us_ = -1;
         last_reopen_us_ = -1;
         return WEBRTC_VIDEO_CODEC_OK;
     }
@@ -268,20 +269,27 @@ namespace ffmpeg {
         return name.ends_with("_nvenc") || name.ends_with("_qsv");
     }
 
+    bool HardwareEncoder::drains_on_reopen(const AVCodec* codec) {
+        return std::string_view(codec->name).ends_with("_videotoolbox");
+    }
+
     bool HardwareEncoder::needs_reopen(const int width, const int height) const {
         if (width != context_->width || height != context_->height) {
             return true;
         }
-        if (last_reopen_us_ >= 0 && webrtc::TimeMicros() - last_reopen_us_ < kReopenCooldownUs) {
+        const bool drains = drains_on_reopen(codec_);
+        const bool ramping_up = drains && bitrate_ > opened_bitrate_;
+        const bool severe_drop = drains && bitrate_ > 0 && static_cast<double>(bitrate_) < static_cast<double>(opened_bitrate_) / kSevereDropRatio;
+        if (const auto cooldown = ramping_up ? kDrainingRampCooldownUs : kReopenCooldownUs; !severe_drop && last_reopen_us_ >= 0 && webrtc::TimeMicros() - last_reopen_us_ < cooldown) {
             return false;
         }
-        if (opened_framerate_ > 0 && outside_ratio(effective_framerate(), opened_framerate_, kReopenBitrateRatio)) {
+        if (opened_framerate_ > 0 && outside_ratio(effective_framerate(), opened_framerate_, drains ? kDrainingFramerateRatio : kReopenBitrateRatio)) {
             return true;
         }
-        if (follows_bitrate(codec_) || opened_bitrate_ <= 0) {
+        if (follows_bitrate(codec_) || opened_bitrate_ <= 0 || (drains && std::max(bitrate_, opened_bitrate_) <= kDrainingMinBitrate)) {
             return false;
         }
-        return outside_ratio(static_cast<double>(bitrate_), static_cast<double>(opened_bitrate_), kReopenBitrateRatio);
+        return outside_ratio(static_cast<double>(bitrate_), static_cast<double>(opened_bitrate_), ramping_up ? kDrainingRampRatio : kReopenBitrateRatio);
     }
 
     bool HardwareEncoder::outside_ratio(const double value, const double reference, const double ratio) {
@@ -290,6 +298,11 @@ namespace ffmpeg {
 
     void HardwareEncoder::measure_framerate() {
         const int64_t now = webrtc::TimeMicros();
+        if (drains_on_reopen(codec_) && last_frame_us_ >= 0 && now - last_frame_us_ > kFramerateGapUs) {
+            window_start_us_ = -1;
+            measured_framerate_ = 0;
+        }
+        last_frame_us_ = now;
         if (window_start_us_ < 0) {
             window_start_us_ = now;
             window_frames_ = 0;
@@ -303,6 +316,9 @@ namespace ffmpeg {
     }
 
     int HardwareEncoder::effective_framerate() const {
+        if (drains_on_reopen(codec_) && measured_framerate_ <= 0 && last_frame_us_ >= 0 && opened_framerate_ > 0) {
+            return opened_framerate_;
+        }
         if (measured_framerate_ <= 0 || framerate_ <= 0) {
             return framerate_;
         }

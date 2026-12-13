@@ -36,6 +36,12 @@ namespace ffmpeg {
         static constexpr double kReopenBitrateRatio = 1.25;
         static constexpr int64_t kFramerateWindowUs = 2000000;
         static constexpr int64_t kReopenCooldownUs = 2000000;
+        static constexpr int64_t kDrainingRampCooldownUs = 5000000;
+        static constexpr double kDrainingRampRatio = 1.75;
+        static constexpr double kDrainingFramerateRatio = 2.0;
+        static constexpr double kSevereDropRatio = 2.0;
+        static constexpr int64_t kDrainingMinBitrate = 150000;
+        static constexpr int64_t kFramerateGapUs = 250000;
 
         const AVCodec* codec_;
         webrtc::VideoCodecType codec_type_;
@@ -55,6 +61,7 @@ namespace ffmpeg {
         int measured_framerate_ = 0;
         int window_frames_ = 0;
         int64_t window_start_us_ = -1;
+        int64_t last_frame_us_ = -1;
         int64_t bitrate_ = 0;
         int64_t opened_bitrate_ = 0;
         int64_t last_reopen_us_ = -1;
@@ -73,6 +80,8 @@ namespace ffmpeg {
         [[nodiscard]] int effective_framerate() const;
 
         static bool follows_bitrate(const AVCodec* codec);
+
+        static bool drains_on_reopen(const AVCodec* codec);
 
         [[nodiscard]] bool fill_frame(const webrtc::VideoFrame& frame) const;
 
