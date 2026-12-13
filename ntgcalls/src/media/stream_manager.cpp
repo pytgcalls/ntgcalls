@@ -2,6 +2,7 @@
 // Created by Lauren on 28/09/24.
 //
 
+#include <algorithm>
 #include <ranges>
 #include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/io/threaded_reader.hpp>
@@ -227,7 +228,16 @@ namespace ntgcalls::media {
                 codec = containers::LibAvProbe::video_codec(description.input);
             }
         }
-        return {.passthrough = passthrough, .codec = codec, .acceleration = description.acceleration()};
+        return {.passthrough = passthrough, .codec = codec, .acceleration = description.acceleration(), .max_bitrate = max_video_bitrate(description)};
+    }
+
+    std::optional<uint32_t> StreamManager::max_video_bitrate(const VideoDescription& description) {
+        const double pixels = static_cast<double>(description.width) * static_cast<double>(description.height);
+        if (pixels <= kFullHdPixels) {
+            return std::nullopt;
+        }
+        const double fps = std::max<double>(description.fps, kMinBitrateFps);
+        return std::clamp(static_cast<uint32_t>(pixels * fps * kBitsPerPixel), kMinUhdBitrate, kMaxUhdBitrate);
     }
 
     void StreamManager::update_encoding(const StreamId& id) {

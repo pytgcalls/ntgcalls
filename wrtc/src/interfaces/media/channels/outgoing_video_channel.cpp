@@ -7,6 +7,7 @@
 #include <set>
 #include <absl/strings/match.h>
 #include <api/video/builtin_video_bitrate_allocator_factory.h>
+#include <media/base/media_constants.h>
 #include <wrtc/interfaces/native_connection.hpp>
 #include <wrtc/interfaces/media/channels/outgoing_video_channel.hpp>
 #include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
@@ -31,6 +32,19 @@ namespace wrtc::interfaces::media::channels {
         preferences.emplace_back(webrtc::kH265CodecName);
         preferences.emplace_back(webrtc::kH264CodecName);
         return preferences;
+    }
+
+    void OutgoingVideoChannel::cap_bitrate(webrtc::RtpParameters& parameters, const int max_bitrate) {
+        if (parameters.encodings.empty()) {
+            return;
+        }
+        int lower_sum = 0;
+        for (size_t i = 0; i + 1 < parameters.encodings.size(); i++) {
+            const int layer = std::max(std::min(kLowerLayerMaxBitrates[std::min(i, kLowerLayerMaxBitrates.size() - 1)], max_bitrate / 2 - lower_sum), 0);
+            parameters.encodings[i].max_bitrate_bps = layer;
+            lower_sum += layer;
+        }
+        parameters.encodings.back().max_bitrate_bps = max_bitrate - lower_sum;
     }
 
     std::vector<webrtc::RtpExtension> OutgoingVideoChannel::video_extensions(const std::vector<webrtc::RtpExtension>& extensions, const std::vector<webrtc::Codec>& codecs, const bool negotiated) {
@@ -91,6 +105,9 @@ namespace wrtc::interfaces::media::channels {
                 codec.SetParam(video_factory::PassthroughEncoderFactory::kPassthroughParam, std::to_string(*queue_id_));
             }
             encoding.acceleration.apply(codec.params);
+            if (encoding.max_bitrate) {
+                codec.SetParam(webrtc::kCodecParamMaxBitrate, std::to_string(*encoding.max_bitrate / 1000));
+            }
             unsorted_codecs.push_back(std::move(codec));
         }
         const auto codec_preferences = preferred_codecs(encoding, unsorted_codecs, payload_type_mapping, encryptor != nullptr, negotiated);
@@ -150,6 +167,9 @@ namespace wrtc::interfaces::media::channels {
         network_thread.BlockingCall([&] {
             webrtc::RtpParameters rtp_parameters = channel_->video_media_send_channel()->GetRtpSendParameters(ssrc_);
             rtp_parameters.degradation_preference = webrtc::DegradationPreference::MAINTAIN_RESOLUTION;
+            if (encoding.max_bitrate) {
+                cap_bitrate(rtp_parameters, static_cast<int>(*encoding.max_bitrate));
+            }
             channel_->video_media_send_channel()->SetRtpSendParameters(ssrc_, rtp_parameters);
 
             if (encryptor) {

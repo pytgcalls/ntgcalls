@@ -14,6 +14,7 @@ namespace wrtc::models {
         std::shared_ptr<utils::encoded::EncodedQueue> passthrough;
         std::optional<Codec> codec;
         VideoAcceleration acceleration;
+        std::optional<uint32_t> max_bitrate;
 
         bool operator==(const VideoEncoding& rhs) const = default;
     };

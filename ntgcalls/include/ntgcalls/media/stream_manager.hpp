@@ -95,6 +95,11 @@ namespace ntgcalls::media {
     private:
         using StreamId = std::pair<Mode, Device>;
         static constexpr auto kReaderSyncTimeout = std::chrono::seconds(10);
+        static constexpr double kFullHdPixels = 1920.0 * 1080.0;
+        static constexpr double kMinBitrateFps = 30.0;
+        static constexpr double kBitsPerPixel = 0.04;
+        static constexpr uint32_t kMinUhdBitrate = 10000000;
+        static constexpr uint32_t kMaxUhdBitrate = 20000000;
 
         wrtc::utils::SafeThread& worker_thread_;
         bool initialized_ = false, resume_on_reconnect_ = false, detached_ = false;
@@ -145,6 +150,8 @@ namespace ntgcalls::media {
         wrtc::models::AudioEncoding audio_encoding(const StreamId& id, const AudioDescription& description);
 
         wrtc::models::VideoEncoding video_encoding(const StreamId& id, const VideoDescription& description);
+
+        static std::optional<uint32_t> max_video_bitrate(const VideoDescription& description);
 
         void update_encoding(const StreamId& id);
 

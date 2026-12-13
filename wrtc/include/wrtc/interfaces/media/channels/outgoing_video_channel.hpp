@@ -3,6 +3,8 @@
 //
 
 #pragma once
+
+#include <array>
 #include <call/call.h>
 #include <wrtc/interfaces/media/channel_manager.hpp>
 #include <wrtc/interfaces/media/frame_transformer.hpp>
@@ -15,6 +17,7 @@
 namespace wrtc::interfaces::media::channels {
     class OutgoingVideoChannel {
         static constexpr int kDependencyDescriptorDefaultId = 11;
+        static constexpr std::array kLowerLayerMaxBitrates = {1200000, 3400000};
 
         uint32_t ssrc_ = 0;
         std::unique_ptr<webrtc::BaseChannel> channel_;
@@ -24,6 +27,8 @@ namespace wrtc::interfaces::media::channels {
         models::VideoEncoding encoding_;
         video_factory::PassthroughEncoderFactory* encoder_factory_;
         std::optional<uint64_t> queue_id_;
+
+        static void cap_bitrate(webrtc::RtpParameters& parameters, int max_bitrate);
 
         static std::vector<webrtc::RtpExtension> video_extensions(const std::vector<webrtc::RtpExtension>& extensions, const std::vector<webrtc::Codec>& codecs, bool negotiated);
 
