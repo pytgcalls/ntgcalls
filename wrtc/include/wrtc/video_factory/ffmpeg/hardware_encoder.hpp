@@ -104,7 +104,7 @@ namespace ffmpeg {
 
         [[nodiscard]] webrtc::scoped_refptr<webrtc::EncodedImageBuffer> without_filler(std::span<const uint8_t> data) const;
 
-        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, bool hardware_frames, const std::optional<HardwareAdapter>& adapter);
+        static bool open_context(AVCodecContext* context, const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, bool hardware_frames, const std::optional<HardwareAdapter>& adapter, bool high_profile);
 
         static std::unique_ptr<AVCodecContext, AVCodecContextDeleter> create_context(const AVCodec* codec, int width, int height, int framerate, int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const std::optional<HardwareAdapter>& adapter);
 
@@ -116,7 +116,7 @@ namespace ffmpeg {
 
         static void set_low_latency_options(const AVCodecContext* context);
 
-        static void set_profile(AVCodecContext* context);
+        static void set_profile(AVCodecContext* context, bool high_profile);
 
         static bool probe(const AVCodec* codec, const std::optional<HardwareAdapter>& adapter);
 

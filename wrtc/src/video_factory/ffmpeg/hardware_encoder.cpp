@@ -104,14 +104,19 @@ namespace ffmpeg {
             if (hardware_frames && !prefers_hardware_frames(codec)) {
                 continue;
             }
-            std::unique_ptr<AVCodecContext, AVCodecContextDeleter> context(avcodec_alloc_context3(codec));
-            if (!context) {
-                break;
+            for (const bool high_profile : {true, false}) {
+                if (!high_profile && codec->id != AV_CODEC_ID_H264) {
+                    continue;
+                }
+                std::unique_ptr<AVCodecContext, AVCodecContextDeleter> context(avcodec_alloc_context3(codec));
+                if (!context) {
+                    return nullptr;
+                }
+                if (open_context(context.get(), codec, width, height, framerate, bitrate, device, hardware_frames, adapter, high_profile)) {
+                    return context;
+                }
+                device.reset();
             }
-            if (open_context(context.get(), codec, width, height, framerate, bitrate, device, hardware_frames, adapter)) {
-                return context;
-            }
-            device.reset();
         }
         return nullptr;
     }
@@ -164,8 +169,13 @@ namespace ffmpeg {
         }
     }
 
-    void HardwareEncoder::set_profile(AVCodecContext* context) {
+    void HardwareEncoder::set_profile(AVCodecContext* context, const bool high_profile) {
         if (context->codec_id != AV_CODEC_ID_H264) {
+            return;
+        }
+        if (high_profile) {
+            context->profile = AV_PROFILE_H264_HIGH;
+            av_opt_set(context->priv_data, "profile", "high", 0);
             return;
         }
         context->profile = AV_PROFILE_H264_CONSTRAINED_BASELINE;
@@ -174,7 +184,7 @@ namespace ffmpeg {
         }
     }
 
-    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const bool hardware_frames, const std::optional<HardwareAdapter>& adapter) {
+    bool HardwareEncoder::open_context(AVCodecContext* context, const AVCodec* codec, const int width, const int height, const int framerate, const int64_t bitrate, std::unique_ptr<AVBufferRef, AVBufferDeleter>& device, const bool hardware_frames, const std::optional<HardwareAdapter>& adapter, const bool high_profile) {
         context->width = width;
         context->height = height;
         context->time_base = {.num = 1, .den = framerate};
@@ -194,7 +204,7 @@ namespace ffmpeg {
             return false;
         }
         set_low_latency_options(context);
-        set_profile(context);
+        set_profile(context, high_profile);
         return avcodec_open2(context, codec, nullptr) >= 0;
     }
 
