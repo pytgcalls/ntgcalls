@@ -96,6 +96,7 @@ namespace ntgcalls::media {
             }
         }
         destroy_removed_readers();
+        open_deferred_readers();
     }
 
     void StreamManager::optimize_sources(wrtc::interfaces::NetworkInterface* pc) {
@@ -272,11 +273,7 @@ namespace ntgcalls::media {
     void StreamManager::start() {
         const std::lock_guard lock(mutex_);
         for (const auto& [device, reader] : readers_) {
-            try {
-                reader->open();
-            } catch (const std::exception& e) {
-                RTC_LOG(LS_ERROR) << "Failed to open the reader for device " << device << ": " << e.what();
-            }
+            open_reader(device, reader.get());
         }
         for (const auto& [device, writer] : writers_) {
             try {
@@ -396,19 +393,20 @@ namespace ntgcalls::media {
     }
 
     void StreamManager::remove_reader(const Device device) {
+        const bool had_reader = readers_.contains(device);
         bool was_syncing;
         {
             const std::lock_guard sync_lock(sync_mutex_);
             was_syncing = sync_readers_.contains(device);
-            if (was_syncing) {
-                sync_readers_.erase(device);
+            sync_readers_.erase(device);
+            if (was_syncing || had_reader) {
                 cancel_sync_readers_.insert(device);
             }
         }
-        if (was_syncing) {
+        if (was_syncing || had_reader) {
             sync_cv_.notify_all();
         }
-        if (readers_.contains(device)) {
+        if (had_reader) {
             removed_readers_.emplace_back(device, std::move(readers_[device]));
             readers_.erase(device);
         } else if (was_syncing) {
@@ -416,6 +414,15 @@ namespace ntgcalls::media {
             cancel_sync_readers_.erase(device);
         }
         external_readers_.erase(device);
+    }
+
+    void StreamManager::open_reader(const Device device, io::BaseReader* reader) {
+        try {
+            reader->open();
+            RTC_LOG(LS_VERBOSE) << "Reader opened";
+        } catch (const std::exception& e) {
+            RTC_LOG(LS_ERROR) << "Failed to open the reader for device " << device << ": " << e.what();
+        }
     }
 
     void StreamManager::destroy_removed_readers() {
@@ -602,20 +609,32 @@ namespace ntgcalls::media {
 
         if (is_external) {
             external_readers_.insert(device);
-            {
-                const std::lock_guard sync_lock(sync_mutex_);
-                sync_readers_.insert(device);
-            }
             return;
         }
 
         readers_[device] = MediaSourceFactory::from_input(desc, streams_[id].get());
+        {
+            const std::lock_guard sync_lock(sync_mutex_);
+            sync_readers_.insert(device);
+        }
 
         setup_capture_callbacks(id, stream_type, is_shared);
 
         if (initialized_) {
-            readers_[device]->open();
-            RTC_LOG(LS_VERBOSE) << "Reader opened";
+            deferred_readers_.push_back(device);
+        }
+    }
+
+    void StreamManager::open_deferred_readers() {
+        const std::lock_guard lock(mutex_);
+        const auto devices = std::exchange(deferred_readers_, {});
+        if (closed_ || !initialized_) {
+            return;
+        }
+        for (const auto device : devices) {
+            if (const auto reader = readers_.find(device); reader != readers_.end()) {
+                open_reader(device, reader->second.get());
+            }
         }
     }
 
@@ -634,10 +653,10 @@ namespace ntgcalls::media {
                 if (strong->sync_readers_.contains(id.second)) {
                     strong->sync_readers_.erase(id.second);
                     strong->sync_cv_.notify_all();
-                    strong->sync_cv_.wait(lock, [strong, id] {
-                        return strong->sync_readers_.empty() || strong->cancel_sync_readers_.contains(id.second);
+                    strong->sync_cv_.wait_for(lock, kReaderSyncTimeout, [strong, id] {
+                        return strong->closed_ || strong->sync_readers_.empty() || strong->cancel_sync_readers_.contains(id.second);
                     });
-                    if (strong->cancel_sync_readers_.contains(id.second)) {
+                    if (strong->closed_ || strong->cancel_sync_readers_.contains(id.second)) {
                         strong->cancel_sync_readers_.erase(id.second);
                         return;
                     }

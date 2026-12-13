@@ -94,6 +94,7 @@ namespace ntgcalls::media {
 
     private:
         using StreamId = std::pair<Mode, Device>;
+        static constexpr auto kReaderSyncTimeout = std::chrono::seconds(10);
 
         wrtc::utils::SafeThread& worker_thread_;
         bool initialized_ = false, resume_on_reconnect_ = false, detached_ = false;
@@ -107,6 +108,7 @@ namespace ntgcalls::media {
         std::shared_mutex writers_mutex_;
         std::set<Device> external_writers_;
         std::set<Device> external_readers_;
+        std::vector<Device> deferred_readers_;
         std::mutex sync_mutex_;
         std::condition_variable sync_cv_;
         std::set<Device> sync_readers_, cancel_sync_readers_;
@@ -204,6 +206,10 @@ namespace ntgcalls::media {
         static void warn_ignored_fields(Mode mode, Device device, const VideoDescription& desc);
 
         void remove_reader(Device device);
+
+        static void open_reader(Device device, io::BaseReader* reader);
+
+        void open_deferred_readers();
 
         void destroy_removed_readers();
     };
