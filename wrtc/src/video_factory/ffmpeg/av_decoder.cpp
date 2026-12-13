@@ -130,7 +130,7 @@ namespace ffmpeg {
         }
         av_context_->extradata = nullptr;
         av_context_->extradata_size = 0;
-        av_context_->thread_count = 1;
+        av_context_->thread_count = std::max(settings.number_of_cores(), 1);
         av_context_->thread_type = FF_THREAD_SLICE;
         av_context_->get_buffer2 = av_get_buffer2;
         av_context_->opaque = this;

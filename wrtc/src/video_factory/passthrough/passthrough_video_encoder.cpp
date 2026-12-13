@@ -16,6 +16,7 @@
 #include <modules/video_coding/include/video_error_codes.h>
 #include <modules/video_coding/svc/create_scalability_structure.h>
 #include <rtc_base/bitstream_reader.h>
+#include <rtc_base/cpu_info.h>
 #include <rtc_base/logging.h>
 #include <wrtc/video_factory/codec_specific.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
@@ -314,7 +315,7 @@ namespace wrtc::video_factory {
         }
         webrtc::VideoDecoder::Settings settings;
         settings.set_codec_type(codec_type(codec));
-        settings.set_number_of_cores(1);
+        settings.set_number_of_cores(static_cast<int>(webrtc::cpu_info::DetectNumberOfCores()));
         settings.set_max_render_resolution({codec_settings_.width, codec_settings_.height});
         if (!decoder->Configure(settings)) {
             decoder_.reset(nullptr);
