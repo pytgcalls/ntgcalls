@@ -117,7 +117,7 @@ namespace wrtc::video_factory {
 
         void encode_ready(const webrtc::VideoFrame& frame, bool key_requested);
 
-        void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, bool keyframe);
+        void encode(const webrtc::VideoFrame& input, uint32_t rtp_timestamp, int64_t timestamp_us, bool keyframe);
 
         void encode_prepared(const webrtc::VideoFrame& input, const DecodedOutput& output);
 
@@ -135,7 +135,11 @@ namespace wrtc::video_factory {
 
         void warn_skipped();
 
+        static int64_t capture_offset_ms(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
+
         static uint32_t source_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
+
+        static int64_t source_timestamp_us(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input);
 
         uint32_t monotonic(uint32_t timestamp);
 

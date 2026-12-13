@@ -87,6 +87,7 @@ namespace wrtc::video_factory {
             detect_profile(encoded);
             rate_limited_ |= encoded.rate_limited || !encoded.shown;
             const auto rtp_timestamp = source_rtp_timestamp(encoded, frame);
+            const auto timestamp_us = source_timestamp_us(encoded, frame);
             const bool keyframe = encoded.frame_data.keyframe;
             track_bitrate(encoded.payload.size(), frame.timestamp_us());
             if (keyframe) {
@@ -122,7 +123,7 @@ namespace wrtc::video_factory {
                 }
                 const bool shown = pending_.back().shown;
                 for (size_t j = 0; j < pending_.size(); j++) {
-                    decode(pending_[j], shown && j + 1 == pending_.size() ? std::optional<DecodeTarget>({rtp_timestamp, true}) : std::nullopt);
+                    decode(pending_[j], shown && j + 1 == pending_.size() ? std::optional<DecodeTarget>({rtp_timestamp, timestamp_us, true}) : std::nullopt);
                 }
                 pending_.clear();
                 mode_ = Mode::Encode;
@@ -132,7 +133,7 @@ namespace wrtc::video_factory {
             if (!ensure_decoder(encoded.frame_data.codec) || (i != latest && !reordered_ && !referenced(encoded))) {
                 continue;
             }
-            decode(encoded, i == latest ? std::optional<DecodeTarget>({rtp_timestamp, key_requested}) : std::nullopt);
+            decode(encoded, i == latest ? std::optional<DecodeTarget>({rtp_timestamp, timestamp_us, key_requested}) : std::nullopt);
             if (i == latest) {
                 key_requested = false;
             }
@@ -181,9 +182,16 @@ namespace wrtc::video_factory {
         }
     }
 
+    int64_t PassthroughVideoEncoder::capture_offset_ms(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input) {
+        return encoded.frame_data.absolute_capture_timestamp_ms - input.render_time_ms();
+    }
+
     uint32_t PassthroughVideoEncoder::source_rtp_timestamp(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input) {
-        const int64_t offset_ms = encoded.frame_data.absolute_capture_timestamp_ms - input.render_time_ms();
-        return input.rtp_timestamp() + static_cast<uint32_t>(offset_ms * 90);
+        return input.rtp_timestamp() + static_cast<uint32_t>(capture_offset_ms(encoded, input) * 90);
+    }
+
+    int64_t PassthroughVideoEncoder::source_timestamp_us(const utils::encoded::EncodedFrame& encoded, const webrtc::VideoFrame& input) {
+        return input.timestamp_us() + capture_offset_ms(encoded, input) * 1000;
     }
 
     uint32_t PassthroughVideoEncoder::monotonic(uint32_t timestamp) {
@@ -206,7 +214,7 @@ namespace wrtc::video_factory {
         image._encodedHeight = frame.frame_data.height;
         image._frameType = keyframe ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta;
         image.SetRtpTimestamp(rtp_timestamp);
-        image.capture_time_ms_ = input.render_time_ms();
+        image.capture_time_ms_ = frame.frame_data.absolute_capture_timestamp_ms > 0 ? frame.frame_data.absolute_capture_timestamp_ms : input.render_time_ms();
         image.rotation_ = input.rotation();
         image.SetSimulcastIndex(static_cast<int>(top_layer()));
         auto info = CodecSpecific::info(codec_type(codec_), keyframe, frame.frame_data.width, frame.frame_data.height);
@@ -265,20 +273,20 @@ namespace wrtc::video_factory {
             }
             pipelined_ = !downloads(output->frame.video_frame_buffer());
             decoded_ = std::move(output->frame);
-            encode(frame, output->target.rtp_timestamp, output->target.keyframe || key_requested || std::exchange(late_keyframe_, false));
+            encode(frame, output->target.rtp_timestamp, output->target.timestamp_us, output->target.keyframe || key_requested || std::exchange(late_keyframe_, false));
             if (pipelined_) {
                 break;
             }
         }
     }
 
-    void PassthroughVideoEncoder::encode(const webrtc::VideoFrame& input, const uint32_t rtp_timestamp, const bool keyframe) {
+    void PassthroughVideoEncoder::encode(const webrtc::VideoFrame& input, const uint32_t rtp_timestamp, const int64_t timestamp_us, const bool keyframe) {
         if (!decoded_) {
             return;
         }
         const auto buffer = decoded_->video_frame_buffer();
         prepare(buffer);
-        prepared_.push_back({*decoded_, {rtp_timestamp, keyframe}});
+        prepared_.push_back({*decoded_, {rtp_timestamp, timestamp_us, keyframe}});
         const size_t depth = prepared_depth(buffer);
         while (prepared_.size() > depth) {
             encode_prepared(input, prepared_.front());
@@ -294,7 +302,7 @@ namespace wrtc::video_factory {
         const auto frame = webrtc::VideoFrame::Builder()
                                .set_video_frame_buffer(buffer)
                                .set_rtp_timestamp(monotonic(output.target.rtp_timestamp))
-                               .set_timestamp_us(input.timestamp_us())
+                               .set_timestamp_us(output.target.timestamp_us)
                                .set_rotation(input.rotation())
                                .build();
         const std::vector types(std::max<size_t>(codec_settings_.numberOfSimulcastStreams, 1), output.target.keyframe ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta);

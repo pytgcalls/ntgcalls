@@ -98,6 +98,13 @@ namespace wrtc::video_factory {
         if (outputs_.empty()) {
             return std::nullopt;
         }
+        if (!wait) {
+            while (outputs_.size() > 1) {
+                const bool keyframe = outputs_.front().target.keyframe;
+                outputs_.pop_front();
+                outputs_.front().target.keyframe |= keyframe;
+            }
+        }
         auto output = std::move(outputs_.front());
         outputs_.pop_front();
         return output;
