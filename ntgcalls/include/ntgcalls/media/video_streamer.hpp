@@ -15,6 +15,10 @@ namespace ntgcalls::media {
         std::shared_ptr<wrtc::utils::encoded::EncodedQueue> encoded_;
         int64_t next_shown_us_ = -1;
 
+        bool keeps_frame(uint8_t fps);
+
+        [[nodiscard]] bool exceeds_frame_rate(uint8_t fps) const;
+
         bool within_frame_rate(uint8_t fps);
 
         static wrtc::models::FrameData fit(wrtc::models::FrameData frame, int16_t width, int16_t height);

@@ -36,8 +36,8 @@ namespace ntgcalls::media {
             return;
         }
         if (description->is_encoded()) {
-            const bool shown = within_frame_rate(description->fps);
-            const bool rate_limited = description->fps > 0 && source_frame_rate() > description->fps + 0.5;
+            const bool shown = keeps_frame(description->fps);
+            const bool rate_limited = exceeds_frame_rate(description->fps);
             encoded_->push({.payload = {sample, sample + size}, .frame_data = additional_data, .arrival_ms = 0, .shown = shown, .rate_limited = rate_limited, .reordered = source_reordered(), .color_space = source_color_space()});
             if (shown) {
                 video_->on_placeholder(fit(additional_data, description->width, description->height));
@@ -53,6 +53,17 @@ namespace ntgcalls::media {
             ),
             additional_data
         );
+    }
+
+    bool VideoStreamer::keeps_frame(const uint8_t fps) {
+        if (source_frame_rate() > 0 && !exceeds_frame_rate(fps)) {
+            return true;
+        }
+        return within_frame_rate(fps);
+    }
+
+    bool VideoStreamer::exceeds_frame_rate(const uint8_t fps) const {
+        return fps > 0 && source_frame_rate() > fps + 0.5;
     }
 
     bool VideoStreamer::within_frame_rate(const uint8_t fps) {
