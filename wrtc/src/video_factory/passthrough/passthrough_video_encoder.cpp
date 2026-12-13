@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <api/units/time_delta.h>
 #include <api/video/encoded_image.h>
 #include <common_video/h264/h264_common.h>
 #include <common_video/h264/sps_parser.h>
@@ -347,7 +348,8 @@ namespace wrtc::video_factory {
     void PassthroughVideoEncoder::reset_output() {
         prepared_.clear();
         newest_target_ = std::nullopt;
-        next_encode_rtp_ = std::nullopt;
+        encode_timestamps_.Reset();
+        frame_rate_.Reset();
     }
 
     int PassthroughVideoEncoder::target_fps() const {
@@ -365,15 +367,10 @@ namespace wrtc::video_factory {
         if (fps <= 0) {
             return true;
         }
-        const auto interval = static_cast<uint32_t>(kRtpClockRate / fps);
-        if (next_encode_rtp_ && static_cast<int32_t>(rtp_timestamp - *next_encode_rtp_) < 0) {
-            return false;
-        }
-        if (!next_encode_rtp_ || static_cast<int32_t>(rtp_timestamp - *next_encode_rtp_) >= static_cast<int32_t>(interval)) {
-            next_encode_rtp_ = rtp_timestamp;
-        }
-        *next_encode_rtp_ += interval;
-        return true;
+        frame_rate_.SetMaxFramerate(fps);
+        const auto ticks = encode_timestamps_.Unwrap(rtp_timestamp);
+        const auto time = webrtc::TimeDelta::Seconds(static_cast<double>(ticks) / kRtpClockRate);
+        return !frame_rate_.ShouldDropFrame(time.ns());
     }
 
     void PassthroughVideoEncoder::detect_reordering(const utils::encoded::EncodedFrame& frame) {

@@ -10,7 +10,9 @@
 #include <api/video_codecs/video_decoder.h>
 #include <api/video_codecs/video_decoder_factory.h>
 #include <api/video_codecs/video_encoder.h>
+#include <common_video/framerate_controller.h>
 #include <modules/video_coding/svc/scalable_video_controller.h>
+#include <rtc_base/numerics/sequence_number_unwrapper.h>
 #include <wrtc/utils/encoded/encoded_queue.hpp>
 #include <wrtc/video_factory/passthrough/threaded_decoder.hpp>
 
@@ -58,7 +60,8 @@ namespace wrtc::video_factory {
         std::optional<uint32_t> last_rtp_timestamp_;
         std::optional<uint32_t> top_temporal_layer_;
         std::optional<uint32_t> newest_target_;
-        std::optional<uint32_t> next_encode_rtp_;
+        webrtc::RtpTimestampUnwrapper encode_timestamps_;
+        webrtc::FramerateController frame_rate_;
         bool late_keyframe_ = false;
         int64_t window_start_us_ = -1;
         size_t window_bytes_ = 0;
@@ -72,7 +75,6 @@ namespace wrtc::video_factory {
         bool skipped_ = false;
         bool pipelined_ = true;
         bool adaptive_fps_;
-        int64_t last_frame_us_ = 0;
         std::unique_ptr<webrtc::ScalableVideoController> svc_controller_;
 
         [[nodiscard]] bool compatible(const utils::encoded::EncodedFrame& frame) const;
