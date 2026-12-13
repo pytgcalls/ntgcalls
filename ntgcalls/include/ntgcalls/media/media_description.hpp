@@ -89,7 +89,7 @@ namespace ntgcalls::media {
         BaseMediaDescription(input, media_source, keep_open), width(width), height(height), fps(fps), format(format), decoder(decoder), encoder(encoder), hdr(hdr), adaptive_fps(adaptive_fps) {}
 
         [[nodiscard]] wrtc::models::VideoAcceleration acceleration() const {
-            return {.decoder = decoder, .encoder = encoder, .hdr = hdr.value_or(wrtc::models::HdrMapping::Auto), .adaptive_fps = adaptive_fps.value_or(false)};
+            return {.decoder = decoder, .encoder = encoder, .hdr = hdr.value_or(wrtc::models::HdrMapping::Auto), .adaptive_fps = adaptive_fps.value_or(true)};
         }
 
         [[nodiscard]] Format effective_format() const override {
