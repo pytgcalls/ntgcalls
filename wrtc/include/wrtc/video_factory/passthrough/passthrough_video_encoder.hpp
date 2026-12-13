@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <array>
 #include <deque>
 #include <api/environment/environment.h>
 #include <api/video_codecs/sdp_video_format.h>
@@ -33,6 +34,11 @@ namespace wrtc::video_factory {
         static constexpr double kRecoveredBitrateRatio = 1.1;
         static constexpr int64_t kBitrateWindowUs = 2000000;
         static constexpr int64_t kBitrateHoldUs = 5000000;
+        static constexpr std::array kScaleEighths = {8, 6, 4, 3, 2};
+        static constexpr int kMinScaledSide = 320;
+        static constexpr int kSmoothFps = 20;
+        static constexpr double kUpscaleMargin = 1.3;
+        static constexpr int64_t kDownscaleHoldUs = 2000000;
 
         enum class Mode {
             Forward,
@@ -75,6 +81,9 @@ namespace wrtc::video_factory {
         bool skipped_ = false;
         bool pipelined_ = true;
         bool adaptive_fps_;
+        size_t scale_ = 0;
+        size_t pending_scale_ = 0;
+        int64_t scale_change_us_ = -1;
         std::unique_ptr<webrtc::ScalableVideoController> svc_controller_;
 
         [[nodiscard]] bool compatible(const utils::encoded::EncodedFrame& frame) const;
@@ -82,6 +91,16 @@ namespace wrtc::video_factory {
         void detect_reordering(const utils::encoded::EncodedFrame& frame);
 
         void reset_output();
+
+        [[nodiscard]] webrtc::VideoCodec scaled_codec(size_t scale) const;
+
+        [[nodiscard]] int affordable_fps(double bps, const webrtc::VideoCodec& codec) const;
+
+        [[nodiscard]] size_t affordable_scale(double bps) const;
+
+        void update_scale(double bps, int64_t timestamp_us);
+
+        void apply_scale(size_t scale);
 
         [[nodiscard]] int target_fps() const;
 

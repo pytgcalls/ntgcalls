@@ -35,8 +35,11 @@ namespace wrtc::video_factory {
     int PassthroughVideoEncoder::InitEncode(const webrtc::VideoCodec* codec_settings, const Settings& settings) {
         codec_settings_ = *codec_settings;
         settings_ = settings;
+        scale_ = 0;
+        pending_scale_ = 0;
+        scale_change_us_ = -1;
         svc_controller_ = codec_ == models::Codec::AV1 ? webrtc::CreateScalabilityStructure(webrtc::ScalabilityMode::kL1T1) : nullptr;
-        if (encoder_initialized_ && encoder_->InitEncode(&codec_settings_, settings) != WEBRTC_VIDEO_CODEC_OK) {
+        if (const auto scaled = scaled_codec(scale_); encoder_initialized_ && encoder_->InitEncode(&scaled, settings) != WEBRTC_VIDEO_CODEC_OK) {
             encoder_initialized_ = false;
         }
         return WEBRTC_VIDEO_CODEC_OK;
@@ -255,7 +258,8 @@ namespace wrtc::video_factory {
     void PassthroughVideoEncoder::prepare(const webrtc::scoped_refptr<webrtc::VideoFrameBuffer>& buffer) const {
 #ifndef IS_ANDROID
         if (const auto* hardware = hardware_buffer(buffer)) {
-            hardware->prepare(codec_settings_.width, codec_settings_.height, downloads(buffer));
+            const auto scaled = scaled_codec(scale_);
+            hardware->prepare(scaled.width, scaled.height, downloads(buffer));
         }
 #endif
     }
@@ -296,8 +300,8 @@ namespace wrtc::video_factory {
 
     void PassthroughVideoEncoder::encode_prepared(const webrtc::VideoFrame& input, const DecodedOutput& output) {
         auto buffer = output.frame.video_frame_buffer();
-        if (buffer->width() != codec_settings_.width || buffer->height() != codec_settings_.height) {
-            buffer = buffer->Scale(codec_settings_.width, codec_settings_.height);
+        if (const auto scaled = scaled_codec(scale_); buffer->width() != scaled.width || buffer->height() != scaled.height) {
+            buffer = buffer->Scale(scaled.width, scaled.height);
         }
         const auto frame = webrtc::VideoFrame::Builder()
                                .set_video_frame_buffer(buffer)
@@ -342,7 +346,7 @@ namespace wrtc::video_factory {
             return false;
         }
         encoder_->RegisterEncodeCompleteCallback(callback_);
-        if (encoder_->InitEncode(&codec_settings_, *settings_) != WEBRTC_VIDEO_CODEC_OK) {
+        if (const auto scaled = scaled_codec(scale_); encoder_->InitEncode(&scaled, *settings_) != WEBRTC_VIDEO_CODEC_OK) {
             RTC_LOG(LS_ERROR) << "Unable to initialize the fallback video encoder";
             return false;
         }
@@ -360,13 +364,86 @@ namespace wrtc::video_factory {
         frame_rate_.Reset();
     }
 
+    webrtc::VideoCodec PassthroughVideoEncoder::scaled_codec(const size_t scale) const {
+        auto codec = codec_settings_;
+        const int eighths = kScaleEighths[scale];
+        codec.width = static_cast<uint16_t>(codec.width * eighths / 8 & ~1);
+        codec.height = static_cast<uint16_t>(codec.height * eighths / 8 & ~1);
+        for (auto& stream : codec.simulcastStream) {
+            stream.width = static_cast<uint16_t>(stream.width * eighths / 8 & ~1);
+            stream.height = static_cast<uint16_t>(stream.height * eighths / 8 & ~1);
+        }
+        for (auto& layer : codec.spatialLayers) {
+            layer.width = static_cast<uint16_t>(layer.width * eighths / 8 & ~1);
+            layer.height = static_cast<uint16_t>(layer.height * eighths / 8 & ~1);
+        }
+        return codec;
+    }
+
+    int PassthroughVideoEncoder::affordable_fps(const double bps, const webrtc::VideoCodec& codec) const {
+        const double pixels = static_cast<double>(codec.width) * static_cast<double>(codec.height);
+        return static_cast<int>(bps / (pixels * kMinBitsPerPixel));
+    }
+
+    size_t PassthroughVideoEncoder::affordable_scale(const double bps) const {
+        const int smooth = std::min(kSmoothFps, static_cast<int>(codec_settings_.maxFramerate));
+        size_t scale = 0;
+        while (scale + 1 < kScaleEighths.size() && affordable_fps(bps, scaled_codec(scale)) < smooth) {
+            if (const auto next = scaled_codec(scale + 1); std::max(next.width, next.height) < kMinScaledSide) {
+                break;
+            }
+            scale++;
+        }
+        return scale;
+    }
+
+    void PassthroughVideoEncoder::update_scale(const double bps, const int64_t timestamp_us) {
+        if (!adaptive_fps_ || bps <= 0 || codec_settings_.width == 0 || codec_settings_.height == 0) {
+            return;
+        }
+        size_t desired = affordable_scale(bps);
+        if (desired < scale_) {
+            desired = std::max(affordable_scale(bps / kUpscaleMargin), desired);
+        }
+        if (desired == scale_) {
+            scale_change_us_ = -1;
+            return;
+        }
+        if (scale_change_us_ < 0 || desired != pending_scale_) {
+            pending_scale_ = desired;
+            scale_change_us_ = timestamp_us;
+            return;
+        }
+        if (timestamp_us - scale_change_us_ >= (desired > scale_ ? kDownscaleHoldUs : kBitrateHoldUs)) {
+            scale_change_us_ = -1;
+            apply_scale(desired);
+        }
+    }
+
+    void PassthroughVideoEncoder::apply_scale(const size_t scale) {
+        scale_ = scale;
+        const auto scaled = scaled_codec(scale_);
+        RTC_LOG(LS_INFO) << "Re-encoding the video at " << scaled.width << "x" << scaled.height << " to fit " << (rates_ ? rates_->bitrate.get_sum_kbps() : 0) << " kbps";
+        if (!encoder_initialized_ || !settings_) {
+            return;
+        }
+        if (encoder_->InitEncode(&scaled, *settings_) != WEBRTC_VIDEO_CODEC_OK) {
+            RTC_LOG(LS_ERROR) << "Unable to resize the fallback video encoder";
+            encoder_initialized_ = false;
+            return;
+        }
+        if (rates_) {
+            encoder_->SetRates(*rates_);
+        }
+        late_keyframe_ = true;
+    }
+
     int PassthroughVideoEncoder::target_fps() const {
         const int fps = static_cast<int>(codec_settings_.maxFramerate);
         if (!adaptive_fps_ || !rates_ || fps <= 0 || codec_settings_.width == 0 || codec_settings_.height == 0) {
             return fps;
         }
-        const double pixels = static_cast<double>(codec_settings_.width) * static_cast<double>(codec_settings_.height);
-        const int affordable = static_cast<int>(static_cast<double>(rates_->bitrate.get_sum_bps()) / (pixels * kMinBitsPerPixel)) / kAdaptiveFpsStep * kAdaptiveFpsStep;
+        const int affordable = affordable_fps(static_cast<double>(rates_->bitrate.get_sum_bps()), scaled_codec(scale_)) / kAdaptiveFpsStep * kAdaptiveFpsStep;
         return std::clamp(affordable, std::min(kMinAdaptiveFps, fps), fps);
     }
 
@@ -580,7 +657,9 @@ namespace wrtc::video_factory {
         if (encoder_initialized_) {
             encoder_->SetRates(parameters);
         }
-        update_bitrate_state(static_cast<double>(parameters.bandwidth_allocation.bps()), env_.clock().TimeInMicroseconds());
+        const int64_t now = env_.clock().TimeInMicroseconds();
+        update_scale(static_cast<double>(parameters.bitrate.get_sum_bps()), now);
+        update_bitrate_state(static_cast<double>(parameters.bandwidth_allocation.bps()), now);
     }
 
     void PassthroughVideoEncoder::OnPacketLossRateUpdate(const float packet_loss_rate) {
