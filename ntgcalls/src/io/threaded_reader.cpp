@@ -23,83 +23,76 @@ namespace ntgcalls::io {
 
     void ThreadedReader::open() {
         if (running_) return;
-        {
-            const std::lock_guard lock(mtx_);
-            running_ = true;
-            synchronized_ = false;
-            ended_ = false;
-            active_buffer_ = 0;
-            next_read_ = 0;
-            active_buffer_count_ = buffer_count_;
-        }
-        for (size_t i = 0; i < buffer_count_; ++i) {
-            spawn(
-                [this, i] {
-                    run_buffer(i, kBufferDuration);
-                },
-                "ThreadedReader_" + std::to_string(buffer_count_)
-            );
-        }
+        buffers_.clear();
+        buffered_bytes_ = 0;
+        ended_ = false;
+        running_ = true;
+        spawn([this] { read_loop(); }, "ReaderRead");
+        spawn([this] { deliver_loop(); }, "ReaderPace");
     }
 
-    void ThreadedReader::run_buffer(const size_t index, const std::chrono::nanoseconds max_buffer_size) {
-        std::vector<Chunk> frames;
+    void ThreadedReader::read_loop() {
         while (running_) {
+            {
+                std::unique_lock lock(mtx_);
+                cv_.wait(lock, [this] {
+                    return !running_ || (buffers_.size() < buffer_count_ && (buffers_.size() < 2 || buffered_bytes_ < kReadAheadBytes));
+                });
+                if (!running_) return;
+            }
             try {
-                {
-                    std::unique_lock lock(mtx_);
-                    cv_.wait(lock, [this, index] {
-                        return !running_ || ended_ || next_read_ == index;
-                    });
-                    if (!running_ || ended_) break;
+                auto frames = read_frames(kBufferDuration);
+                const std::lock_guard lock(mtx_);
+                for (const auto& frame : frames) {
+                    buffered_bytes_ += frame.size;
                 }
-                frames = read_frames(max_buffer_size);
-                {
-                    const std::lock_guard lock(mtx_);
-                    next_read_ = (next_read_ + 1) % buffer_count_;
-                    cv_.notify_all();
-                }
+                buffers_.push_back(std::move(frames));
             } catch (const EOFError&) {
                 const std::lock_guard lock(mtx_);
                 ended_ = true;
-                cv_.notify_all();
-                break;
+                cv_.notify_one();
+                return;
             } catch (...) {
                 const std::lock_guard lock(mtx_);
                 running_ = false;
-                cv_.notify_all();
-                break;
+                cv_.notify_one();
+                return;
             }
+            cv_.notify_one();
+        }
+    }
+
+    void ThreadedReader::deliver_loop() {
+        bool first = true;
+        while (running_) {
+            std::vector<Chunk> frames;
             {
                 std::unique_lock lock(mtx_);
-                cv_.wait(lock, [this, index] {
-                    return !running_ || (active_buffer_ == index && status_);
+                cv_.wait(lock, [this] {
+                    return !running_ || (buffers_.empty() ? ended_ : status_.load());
                 });
-                if (!synchronized_) {
-                    synchronized_ = true;
-                    synchronize_time();
-                }
+                if (!running_ || buffers_.empty()) break;
+                frames = std::move(buffers_.front());
             }
-            if (!running_) break;
+            if (first) {
+                synchronize_time();
+                first = false;
+            }
+            size_t bytes = 0;
             for (auto& [chunk, size, duration, frame_data] : frames) {
                 if (!running_) break;
+                bytes += size;
                 data_callback_(std::move(chunk), size, frame_data);
                 wait_next_frame(duration);
             }
             {
                 const std::lock_guard lock(mtx_);
-                active_buffer_ = (active_buffer_ + 1) % buffer_count_;
-                cv_.notify_all();
+                buffers_.pop_front();
+                buffered_bytes_ -= bytes;
             }
+            cv_.notify_one();
         }
-        bool last;
-        {
-            const std::lock_guard lock(mtx_);
-            last = --active_buffer_count_ == 0;
-        }
-        if (last) {
-            (void) eof_callback_();
-        }
+        (void) eof_callback_();
     }
 
     bool ThreadedReader::set_enabled(const bool enable) {

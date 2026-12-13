@@ -5,6 +5,7 @@
 #pragma once
 
 #include <condition_variable>
+#include <deque>
 #include <ntgcalls/io/base_reader.hpp>
 #include <ntgcalls/io/threaded_io.hpp>
 #include <ntgcalls/media/containers/byte_source.hpp>
@@ -13,17 +14,6 @@
 namespace ntgcalls::io {
 
     class ThreadedReader: public BaseReader, public ThreadedIO, public wrtc::utils::SyncHelper, public media::containers::ByteSource {
-        size_t buffer_count_;
-        size_t active_buffer_ = 0;
-        size_t next_read_ = 0;
-        size_t active_buffer_count_ = 0;
-        bool synchronized_ = false;
-        bool ended_ = false;
-        std::condition_variable cv_;
-        std::mutex mtx_;
-
-        void run_buffer(size_t index, std::chrono::nanoseconds max_buffer_size);
-
     protected:
         struct Chunk {
             bytes::unique_binary data;
@@ -33,6 +23,19 @@ namespace ntgcalls::io {
         };
 
         virtual std::vector<Chunk> read_frames(std::chrono::nanoseconds duration) = 0;
+
+    private:
+        static constexpr size_t kReadAheadBytes = 32 * 1024 * 1024;
+        const size_t buffer_count_;
+        std::deque<std::vector<Chunk>> buffers_;
+        size_t buffered_bytes_ = 0;
+        bool ended_ = false;
+        std::condition_variable cv_;
+        std::mutex mtx_;
+
+        void read_loop();
+
+        void deliver_loop();
 
     public:
         bytes::unique_binary read(int64_t size) override = 0;
