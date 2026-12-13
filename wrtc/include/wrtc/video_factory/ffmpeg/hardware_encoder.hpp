@@ -37,6 +37,7 @@ namespace ffmpeg {
         static constexpr int64_t kFramerateWindowUs = 2000000;
         static constexpr int64_t kReopenCooldownUs = 2000000;
         static constexpr int64_t kDrainingRampCooldownUs = 5000000;
+        static constexpr int64_t kDrainingSettledUs = 10000000;
         static constexpr double kDrainingRampRatio = 1.75;
         static constexpr double kDrainingFramerateRatio = 2.0;
         static constexpr double kSevereDropRatio = 2.0;

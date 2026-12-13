@@ -280,7 +280,8 @@ namespace ffmpeg {
         const bool drains = drains_on_reopen(codec_);
         const bool ramping_up = drains && bitrate_ > opened_bitrate_;
         const bool severe_drop = drains && bitrate_ > 0 && static_cast<double>(bitrate_) < static_cast<double>(opened_bitrate_) / kSevereDropRatio;
-        if (const auto cooldown = ramping_up ? kDrainingRampCooldownUs : kReopenCooldownUs; !severe_drop && last_reopen_us_ >= 0 && webrtc::TimeMicros() - last_reopen_us_ < cooldown) {
+        const int64_t now = webrtc::TimeMicros();
+        if (const auto cooldown = ramping_up ? kDrainingRampCooldownUs : kReopenCooldownUs; !severe_drop && last_reopen_us_ >= 0 && now - last_reopen_us_ < cooldown) {
             return false;
         }
         if (opened_framerate_ > 0 && outside_ratio(effective_framerate(), opened_framerate_, drains ? kDrainingFramerateRatio : kReopenBitrateRatio)) {
@@ -289,7 +290,8 @@ namespace ffmpeg {
         if (follows_bitrate(codec_) || opened_bitrate_ <= 0 || (drains && std::max(bitrate_, opened_bitrate_) <= kDrainingMinBitrate)) {
             return false;
         }
-        return outside_ratio(static_cast<double>(bitrate_), static_cast<double>(opened_bitrate_), ramping_up ? kDrainingRampRatio : kReopenBitrateRatio);
+        const bool settled = last_reopen_us_ < 0 || now - last_reopen_us_ >= kDrainingSettledUs;
+        return outside_ratio(static_cast<double>(bitrate_), static_cast<double>(opened_bitrate_), ramping_up && !settled ? kDrainingRampRatio : kReopenBitrateRatio);
     }
 
     bool HardwareEncoder::outside_ratio(const double value, const double reference, const double ratio) {
