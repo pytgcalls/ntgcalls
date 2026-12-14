@@ -484,7 +484,7 @@ jobs:
       - name: Create Release
         id: create-new-release
         if: hashFiles('releases/*') != ''
-        uses: softprops/action-gh-release@2a726e949f065e1636e2eec86a7436358080a028 # v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: |
             ./releases/*
