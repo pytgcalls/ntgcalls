@@ -3,6 +3,7 @@
 //
 
 #ifndef IS_ANDROID
+#include <thread>
 #include <utility>
 #include <api/video/video_bitrate_allocator.h>
 #include <common_video/libyuv/include/webrtc_libyuv.h>
@@ -70,6 +71,8 @@ namespace openh264 {
         encoded_images_.resize(number_of_streams);
         encoders_.resize(number_of_streams);
         pictures_.resize(number_of_streams);
+        infos_.resize(number_of_streams);
+        results_.resize(number_of_streams);
         svc_controllers_.resize(number_of_streams);
         scalability_modes_.resize(number_of_streams);
         configurations_.resize(number_of_streams);
@@ -176,6 +179,8 @@ namespace openh264 {
         configurations_.clear();
         encoded_images_.clear();
         pictures_.clear();
+        infos_.clear();
+        results_.clear();
         tl0sync_limit_.clear();
         svc_controllers_.clear();
         scalability_modes_.clear();
@@ -215,6 +220,8 @@ namespace openh264 {
         RTC_DCHECK_EQ(configurations_[0].width, frame_buffer->width());
         RTC_DCHECK_EQ(configurations_[0].height, frame_buffer->height());
 
+        std::vector<size_t> layers;
+        std::vector<std::vector<webrtc::ScalableVideoController::LayerFrameConfig>> layer_frames(encoders_.size());
         for (size_t i = 0; i < encoders_.size(); ++i) {
             pictures_[i] = {};
             pictures_[i].iPicWidth = configurations_[i].width;
@@ -267,21 +274,25 @@ namespace openh264 {
                 configurations_[i].key_frame_request = false;
             }
 
-            SFrameBSInfo info = {};
-
-            std::vector<webrtc::ScalableVideoController::LayerFrameConfig> layer_frames;
+            layer_frames[i].clear();
             if (svc_controllers_[i]) {
-                layer_frames = svc_controllers_[i]->NextFrameConfig(send_key_frame);
-                RTC_CHECK_EQ(layer_frames.size(), 1);
+                layer_frames[i] = svc_controllers_[i]->NextFrameConfig(send_key_frame);
+                RTC_CHECK_EQ(layer_frames[i].size(), 1);
             }
+            layers.push_back(i);
+        }
 
-            if (const int enc_ret = encoders_[i]->EncodeFrame(&pictures_[i], &info); enc_ret != 0) {
+        encode_layers(layers);
+
+        for (const size_t i : layers) {
+            if (const int enc_ret = results_[i]; enc_ret != 0) {
                 RTC_LOG(LS_ERROR)
                     << "OpenH264 frame encoding failed, EncodeFrame returned " << enc_ret
                     << ".";
                 report_error();
                 return WEBRTC_VIDEO_CODEC_ERROR;
             }
+            SFrameBSInfo& info = infos_[i];
 
             encoded_images_[i]._encodedWidth = configurations_[i].width;
             encoded_images_[i]._encodedHeight = configurations_[i].height;
@@ -307,15 +318,15 @@ namespace openh264 {
                     codec_specific.codecSpecific.H264.base_layer_sync = tid > 0 && tid < tl0sync_limit_[i];
                     if (svc_controllers_[i]) {
                         if (encoded_images_[i]._frameType == webrtc::VideoFrameType::kVideoFrameKey) {
-                            layer_frames = svc_controllers_[i]->NextFrameConfig(true);
-                            RTC_CHECK_EQ(layer_frames.size(), 1);
-                            RTC_DCHECK_EQ(layer_frames[0].TemporalId(), 0);
-                            RTC_DCHECK_EQ(layer_frames[0].IsKeyframe(), true);
+                            layer_frames[i] = svc_controllers_[i]->NextFrameConfig(true);
+                            RTC_CHECK_EQ(layer_frames[i].size(), 1);
+                            RTC_DCHECK_EQ(layer_frames[i][0].TemporalId(), 0);
+                            RTC_DCHECK_EQ(layer_frames[i][0].IsKeyframe(), true);
                         }
-                        if (layer_frames[0].TemporalId() != tid) {
+                        if (layer_frames[i][0].TemporalId() != tid) {
                             RTC_LOG(LS_VERBOSE)
                                 << "Encoder produced a frame with temporal id " << tid
-                                << ", expected " << layer_frames[0].TemporalId() << ".";
+                                << ", expected " << layer_frames[i][0].TemporalId() << ".";
                             continue;
                         }
                         encoded_images_[i].SetTemporalIndex(tid);
@@ -328,7 +339,7 @@ namespace openh264 {
                     }
                 }
                 if (svc_controllers_[i]) {
-                    codec_specific.generic_frame_info = svc_controllers_[i]->OnEncodeDone(layer_frames[0]);
+                    codec_specific.generic_frame_info = svc_controllers_[i]->OnEncodeDone(layer_frames[i][0]);
                     if (encoded_images_[i]._frameType == webrtc::VideoFrameType::kVideoFrameKey && codec_specific.generic_frame_info.has_value()) {
                         codec_specific.template_structure = svc_controllers_[i]->DependencyStructure();
                     }
@@ -338,6 +349,26 @@ namespace openh264 {
             }
         }
         return WEBRTC_VIDEO_CODEC_OK;
+    }
+
+    void H264Encoder::encode_layer(const size_t i) {
+        infos_[i] = {};
+        results_[i] = encoders_[i]->EncodeFrame(&pictures_[i], &infos_[i]);
+    }
+
+    void H264Encoder::encode_layers(const std::vector<size_t>& layers) {
+        if (layers.empty()) {
+            return;
+        }
+        std::vector<std::thread> workers;
+        workers.reserve(layers.size() - 1);
+        for (size_t k = 1; k < layers.size(); ++k) {
+            workers.emplace_back(&H264Encoder::encode_layer, this, layers[k]);
+        }
+        encode_layer(layers[0]);
+        for (auto& worker : workers) {
+            worker.join();
+        }
     }
 
     void H264Encoder::SetRates(const RateControlParameters& parameters) {

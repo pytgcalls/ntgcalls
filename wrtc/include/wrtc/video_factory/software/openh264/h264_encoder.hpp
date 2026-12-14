@@ -37,6 +37,8 @@ namespace openh264 {
         std::vector<uint8_t> tl0sync_limit_;
         std::vector<ISVCEncoder*> encoders_;
         std::vector<SSourcePicture> pictures_;
+        std::vector<SFrameBSInfo> infos_;
+        std::vector<int> results_;
         std::vector<webrtc::EncodedImage> encoded_images_;
         webrtc::H264PacketizationMode packetization_mode_;
         webrtc::H264BitstreamParser h264_bitstream_parser_;
@@ -57,6 +59,10 @@ namespace openh264 {
         static std::optional<webrtc::ScalabilityMode> scalability_mode_from_temporal_layers(int num_temporal_layers);
 
         [[nodiscard]] SEncParamExt create_encoder_params(size_t i) const;
+
+        void encode_layer(size_t i);
+
+        void encode_layers(const std::vector<size_t>& layers);
 
         static int number_of_threads(std::optional<int> encoder_thread_limit, int width, int height, int number_of_cores);
 
