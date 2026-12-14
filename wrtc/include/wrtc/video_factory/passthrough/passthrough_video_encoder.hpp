@@ -92,6 +92,8 @@ namespace wrtc::video_factory {
 
         void reset_output();
 
+        static int layer_alignment(const webrtc::VideoCodec& codec);
+
         [[nodiscard]] webrtc::VideoCodec scaled_codec(size_t scale) const;
 
         [[nodiscard]] int affordable_fps(double bps, const webrtc::VideoCodec& codec) const;

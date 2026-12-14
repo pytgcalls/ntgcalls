@@ -364,18 +364,37 @@ namespace wrtc::video_factory {
         frame_rate_.Reset();
     }
 
+    int PassthroughVideoEncoder::layer_alignment(const webrtc::VideoCodec& codec) {
+        int divisor = 1;
+        for (const auto& stream : codec.simulcastStream) {
+            if (stream.width > 0) {
+                divisor = std::max(divisor, (codec.width + stream.width - 1) / stream.width);
+            }
+        }
+        for (const auto& layer : codec.spatialLayers) {
+            if (layer.width > 0) {
+                divisor = std::max(divisor, (codec.width + layer.width - 1) / layer.width);
+            }
+        }
+        return 2 * divisor;
+    }
+
     webrtc::VideoCodec PassthroughVideoEncoder::scaled_codec(const size_t scale) const {
         auto codec = codec_settings_;
         const int eighths = kScaleEighths[scale];
-        codec.width = static_cast<uint16_t>(codec.width * eighths / 8 & ~1);
-        codec.height = static_cast<uint16_t>(codec.height * eighths / 8 & ~1);
-        for (auto& stream : codec.simulcastStream) {
-            stream.width = static_cast<uint16_t>(stream.width * eighths / 8 & ~1);
-            stream.height = static_cast<uint16_t>(stream.height * eighths / 8 & ~1);
+        if (eighths == 8 || codec_settings_.width == 0 || codec_settings_.height == 0) {
+            return codec;
         }
-        for (auto& layer : codec.spatialLayers) {
-            layer.width = static_cast<uint16_t>(layer.width * eighths / 8 & ~1);
-            layer.height = static_cast<uint16_t>(layer.height * eighths / 8 & ~1);
+        const int alignment = layer_alignment(codec_settings_);
+        codec.width = static_cast<uint16_t>(codec_settings_.width * eighths / 8 / alignment * alignment);
+        codec.height = static_cast<uint16_t>(codec_settings_.height * eighths / 8 / alignment * alignment);
+        for (size_t i = 0; i < std::size(codec.simulcastStream); i++) {
+            codec.simulcastStream[i].width = static_cast<uint16_t>(codec.width * codec_settings_.simulcastStream[i].width / codec_settings_.width);
+            codec.simulcastStream[i].height = static_cast<uint16_t>(codec.height * codec_settings_.simulcastStream[i].height / codec_settings_.height);
+        }
+        for (size_t i = 0; i < std::size(codec.spatialLayers); i++) {
+            codec.spatialLayers[i].width = static_cast<uint16_t>(codec.width * codec_settings_.spatialLayers[i].width / codec_settings_.width);
+            codec.spatialLayers[i].height = static_cast<uint16_t>(codec.height * codec_settings_.spatialLayers[i].height / codec_settings_.height);
         }
         return codec;
     }
@@ -421,6 +440,7 @@ namespace wrtc::video_factory {
     }
 
     void PassthroughVideoEncoder::apply_scale(const size_t scale) {
+        const size_t previous = scale_;
         scale_ = scale;
         const auto scaled = scaled_codec(scale_);
         RTC_LOG(LS_INFO) << "Re-encoding the video at " << scaled.width << "x" << scaled.height << " to fit " << (rates_ ? rates_->bitrate.get_sum_kbps() : 0) << " kbps";
@@ -428,9 +448,13 @@ namespace wrtc::video_factory {
             return;
         }
         if (encoder_->InitEncode(&scaled, *settings_) != WEBRTC_VIDEO_CODEC_OK) {
-            RTC_LOG(LS_ERROR) << "Unable to resize the fallback video encoder";
-            encoder_initialized_ = false;
-            return;
+            const auto kept = scaled_codec(previous);
+            RTC_LOG(LS_ERROR) << "Unable to resize the fallback video encoder, keeping " << kept.width << "x" << kept.height;
+            scale_ = previous;
+            if (encoder_->InitEncode(&kept, *settings_) != WEBRTC_VIDEO_CODEC_OK) {
+                encoder_initialized_ = false;
+                return;
+            }
         }
         if (rates_) {
             encoder_->SetRates(*rates_);
