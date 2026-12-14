@@ -31,7 +31,7 @@ namespace openh264 {
         bool has_reported_init_;
         size_t max_payload_size_;
         int32_t number_of_cores_;
-        std::optional<int> encoder_thread_limit_;
+        int encoder_thread_limit_;
         webrtc::VideoCodec codec_;
         const webrtc::Environment env_;
         std::vector<uint8_t> tl0sync_limit_;
@@ -64,7 +64,7 @@ namespace openh264 {
 
         void encode_layers(const std::vector<size_t>& layers);
 
-        static int number_of_threads(std::optional<int> encoder_thread_limit, int width, int height, int number_of_cores);
+        static int number_of_threads(int encoder_thread_limit, int width, int height, int number_of_cores);
 
     public:
         explicit H264Encoder(webrtc::Environment env);

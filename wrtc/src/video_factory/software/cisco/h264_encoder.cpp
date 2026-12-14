@@ -28,6 +28,7 @@ namespace openh264 {
     has_reported_init_(false),
     max_payload_size_(0),
     number_of_cores_(0),
+    encoder_thread_limit_(1),
     env_(std::move(env)),
     packetization_mode_(webrtc::H264PacketizationMode::NonInterleaved),
     encoded_image_callback_(nullptr) {
@@ -79,7 +80,7 @@ namespace openh264 {
         tl0sync_limit_.resize(number_of_streams);
         max_payload_size_ = settings.max_payload_size;
         number_of_cores_ = settings.number_of_cores;
-        encoder_thread_limit_ = settings.encoder_thread_limit;
+        encoder_thread_limit_ = std::max(settings.encoder_thread_limit.value_or(number_of_cores_), 1);
         codec_ = *inst;
         if (codec_.numberOfSimulcastStreams == 0) {
             codec_.simulcastStream[0].width = codec_.width;
@@ -543,27 +544,23 @@ namespace openh264 {
             RTC_LOG(LS_VERBOSE) << "Encoder is configured with NALU constraint: " << max_payload_size_ << " bytes";
             break;
         case webrtc::H264PacketizationMode::NonInterleaved:
-            encoder_params.sSpatialLayers[0].sSliceArgument.uiSliceNum = 1;
+            encoder_params.sSpatialLayers[0].sSliceArgument.uiSliceNum = encoder_params.iMultipleThreadIdc;
             encoder_params.sSpatialLayers[0].sSliceArgument.uiSliceMode = SM_FIXEDSLCNUM_SLICE;
             break;
         }
         return encoder_params;
     }
 
-    int H264Encoder::number_of_threads(const std::optional<int> encoder_thread_limit, const int width, const int height, const int number_of_cores) {
-        if (encoder_thread_limit.has_value()) {
-            const int limit = encoder_thread_limit.value();
-            RTC_DCHECK_GE(limit, 1);
-            if (width * height >= 1920 * 1080 && number_of_cores > 8) {
-                return std::min(limit, 8);
-            }
-            if (width * height > 1280 * 960 && number_of_cores >= 6) {
-                return std::min(limit, 3);
-            }
-            if (width * height > 640 * 480 && number_of_cores >= 3) {
-                return std::min(limit, 2);
-            }
-            return 1;
+    int H264Encoder::number_of_threads(const int encoder_thread_limit, const int width, const int height, const int number_of_cores) {
+        RTC_DCHECK_GE(encoder_thread_limit, 1);
+        if (width * height >= 1920 * 1080 && number_of_cores > 8) {
+            return std::min(encoder_thread_limit, 8);
+        }
+        if (width * height > 1280 * 960 && number_of_cores >= 6) {
+            return std::min(encoder_thread_limit, 3);
+        }
+        if (width * height > 640 * 480 && number_of_cores >= 3) {
+            return std::min(encoder_thread_limit, 2);
         }
         return 1;
     }
