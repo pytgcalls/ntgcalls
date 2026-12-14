@@ -18,6 +18,7 @@ namespace wrtc::interfaces::media::channels {
     class OutgoingVideoChannel {
         static constexpr int kDependencyDescriptorDefaultId = 11;
         static constexpr std::array kLowerLayerMaxBitrates = {1200000, 3400000};
+        static constexpr uint32_t kStartBitrate = 1000000;
 
         uint32_t ssrc_ = 0;
         std::unique_ptr<webrtc::BaseChannel> channel_;

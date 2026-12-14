@@ -110,6 +110,7 @@ namespace wrtc::interfaces::media::channels {
             if (encoding.max_bitrate) {
                 codec.SetParam(webrtc::kCodecParamMaxBitrate, std::to_string(*encoding.max_bitrate / 1000));
             }
+            codec.SetParam(webrtc::kCodecParamStartBitrate, std::to_string(std::min(kStartBitrate, encoding.max_bitrate.value_or(kStartBitrate)) / 1000));
             unsorted_codecs.push_back(std::move(codec));
         }
         const auto codec_preferences = preferred_codecs(encoding, unsorted_codecs, payload_type_mapping, encryptor != nullptr, negotiated);
