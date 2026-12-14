@@ -67,56 +67,12 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
         py::class_<@{c.cpp}, py_holder<@{c.cpp}>> w(m, "@{c.name}");
         w.def(py::init<>());
 @for m in c.methods
+@if m.async
 @if m.static
-@if m.async
         w.def_static("@{m.name|snake}", [](
-@for a in m.args
-@if a.byval
-            @{a.cpptype} @{a.name}@{a.sep}
 @else
-            const @{a.cpptype}& @{a.name}@{a.sep}
-@end
-@end
-        ) {
-            return async_run([
-@for a in m.args
-                @{a.name}@{a.sep}
-@end
-            ] {
-@if m.isvoid
-                @{c.cpp}::@{m.name|snake}(
-@else
-                return @{c.cpp}::@{m.name|snake}(
-@end
-@for a in m.args
-                    @{a.name}@{a.sep}
-@end
-                );
-            });
-        }@{m.argsep}
-@for p in m.params
-@if p.trailing
-            py::arg("@{p.name|snake}") = py::none()@{p.sep}
-@else
-            py::arg("@{p.name|snake}")@{p.sep}
-@end
-@end
-        );
-@else
-        w.def_static("@{m.name|snake}", &@{c.cpp}::@{m.name|snake},
-@for p in m.params
-@if p.trailing
-            py::arg("@{p.name|snake}") = py::none(),
-@else
-            py::arg("@{p.name|snake}"),
-@end
-@end
-            py::call_guard<py::gil_scoped_release>()
-        );
-@end
-@else
-@if m.async
         w.def("@{m.name|snake}", [](@{c.cpp}& self@{m.argsep}
+@end
 @for a in m.args
 @if a.byval
             @{a.cpptype} @{a.name}@{a.sep}
@@ -125,13 +81,17 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
 @end
 @end
         ) {
+@if m.static
+            return async_run([
+@else
             return async_run([&self@{m.argsep}
+@end
 @for a in m.args
                 @{a.name}@{a.sep}
 @end
             ] {
-@if m.isvoid
-                self.@{m.name|snake}(
+@if m.static
+                return @{c.cpp}::@{m.name|snake}(
 @else
                 return self.@{m.name|snake}(
 @end
@@ -141,6 +101,17 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
                 );
             });
         }@{m.argsep}
+@else
+@if m.static
+        w.def_static("@{m.name|snake}", &@{c.cpp}::@{m.name|snake}, py::call_guard<py::gil_scoped_release>()@{m.argsep}
+@else
+@if m.iscb
+        w.def("@{m.name|snake}", finalize_safe(&@{c.cpp}::@{m.name|snake}), py::call_guard<py::gil_scoped_release>()@{m.argsep}
+@else
+        w.def("@{m.name|snake}", &@{c.cpp}::@{m.name|snake}, py::call_guard<py::gil_scoped_release>()@{m.argsep}
+@end
+@end
+@end
 @for p in m.params
 @if p.trailing
             py::arg("@{p.name|snake}") = py::none()@{p.sep}
@@ -149,23 +120,6 @@ PYBIND11_MODULE(ntgcalls, m, py::mod_gil_not_used()) {
 @end
 @end
         );
-@else
-@if m.iscb
-        w.def("@{m.name|snake}", finalize_safe(&@{c.cpp}::@{m.name|snake}),
-@else
-        w.def("@{m.name|snake}", &@{c.cpp}::@{m.name|snake},
-@end
-@for p in m.params
-@if p.trailing
-            py::arg("@{p.name|snake}") = py::none(),
-@else
-            py::arg("@{p.name|snake}"),
-@end
-@end
-            py::call_guard<py::gil_scoped_release>()
-        );
-@end
-@end
 @end
     }
 @end

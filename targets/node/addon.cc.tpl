@@ -238,33 +238,16 @@ private:
         auto @{a.name|snake} = args.next<@{a.cpptype}>();
 @end
 @end
-@if m.async
 @if m.static
 @else
         auto* impl = impl_.get();
 @end
+@if m.async
 @if m.isvoid
         return run_async_void(info.Env(), [
-@if m.static
-@else
-            impl@{m.argsep}
-@end
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        ] {
-@if m.static
-            @{c.cpp}::@{m.name|snake}(
-@else
-            impl->@{m.name|snake}(
-@end
-@for a in m.args
-                @{a.name|snake}@{a.sep}
-@end
-            );
-        });
 @else
         return run_async(info.Env(), [
+@end
 @if m.static
 @else
             impl@{m.argsep}
@@ -282,39 +265,29 @@ private:
                 @{a.name|snake}@{a.sep}
 @end
             );
+@if m.isvoid
+        });
+@else
         }, JsConvert{});
 @end
 @else
+@if m.isvoid
+@else
+        return to_js(info.Env(),
+@end
 @if m.static
-@if m.isvoid
-        @{c.cpp}::@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
+            @{c.cpp}::@{m.name|snake}(
+@else
+            impl->@{m.name|snake}(
 @end
-        );
+@for a in m.args
+                @{a.name|snake}@{a.sep}
+@end
+@if m.isvoid
+            );
         return info.Env().Undefined();
 @else
-        return to_js(info.Env(), @{c.cpp}::@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        ));
-@end
-@else
-@if m.isvoid
-        impl_->@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        );
-        return info.Env().Undefined();
-@else
-        return to_js(info.Env(), impl_->@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        ));
-@end
+            ));
 @end
 @end
     }

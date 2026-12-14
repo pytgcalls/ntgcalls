@@ -401,82 +401,7 @@ extern "C" NTG_C_EXPORT void ntg_instance_destroy(ntg_instance* handle) {
 @if m.iscb
 @else
 extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
-@if m.static
-@if m.isvoid
-@if m.params
-@else
-    void
-@end
-@end
-@else
-@if m.isvoid
-@if m.params
-    ntg_instance* handle,
-@else
-    ntg_instance* handle
-@end
-@else
-    ntg_instance* handle,
-@end
-@end
-@if m.isvoid
-@for p in m.params
-@if p.bytes
-    const uint8_t* @{p.name|snake}, size_t @{p.name|snake}_len@{p.sep}
-@else
-@if p.string
-    const char* @{p.name|snake}@{p.sep}
-@else
-@if p.vector
-    const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len@{p.sep}
-@else
-@if p.optional
-    const @{p.type|type|snake}* @{p.name|snake}@{p.sep}
-@else
-    @{p.type|type|snake} @{p.name|snake}@{p.sep}
-@end
-@end
-@end
-@end
-@end
-@else
-@for p in m.params
-@if p.bytes
-    const uint8_t* @{p.name|snake}, size_t @{p.name|snake}_len,
-@else
-@if p.string
-    const char* @{p.name|snake},
-@else
-@if p.vector
-    const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len,
-@else
-@if p.optional
-    const @{p.type|type|snake}* @{p.name|snake},
-@else
-    @{p.type|type|snake} @{p.name|snake},
-@end
-@end
-@end
-@end
-@end
-@if m.retstring
-    char** out
-@else
-@if m.retbytes
-    uint8_t** out, size_t* out_len
-@else
-@if m.retvector
-    @{m.ret|type|snake}** out, size_t* out_len
-@else
-@if m.retmap
-    @{m.retmapval|type|snake}_entry** out, size_t* out_len
-@else
-    @{m.ret|type|snake}* out
-@end
-@end
-@end
-@end
-@end
+@include signature.inc
 ) {
 @if m.static
 @else
@@ -491,52 +416,13 @@ extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
 @else
         handle->impl->@{m.name|snake}(
 @end
-@for p in m.params
-@if p.bytes
-@if p.optional
-            @{p.name|snake} ? std::optional<bytes::binary>(ntg_to_cpp_bytes(@{p.name|snake}, @{p.name|snake}_len)) : std::nullopt@{p.sep}
-@else
-            ntg_to_cpp_bytes(@{p.name|snake}, @{p.name|snake}_len)@{p.sep}
-@end
-@else
-@if p.string
-@if p.optional
-            @{p.name|snake} ? std::optional<std::string>(@{p.name|snake}) : std::nullopt@{p.sep}
-@else
-            @{p.name|snake}@{p.sep}
-@end
-@else
-@if p.vector
-@if p.optional
-            @{p.name|snake} ? std::optional<std::vector<@{p.elcpp}>>(ntg_from_c_vector<@{p.elcpp}>(@{p.name|snake}, @{p.name|snake}_len)) : std::nullopt@{p.sep}
-@else
-            ntg_from_c_vector<@{p.elcpp}>(@{p.name|snake}, @{p.name|snake}_len)@{p.sep}
-@end
-@else
-@if p.scalar
-@if p.optional
-            @{p.name|snake} ? std::optional<@{p.cpptype}>(*@{p.name|snake}) : std::nullopt@{p.sep}
-@else
-            @{p.name|snake}@{p.sep}
-@end
-@else
-@if p.optional
-            @{p.name|snake} ? std::optional<@{p.cpptype}>(from_c_@{p.type|base}(*@{p.name|snake})) : std::nullopt@{p.sep}
-@else
-            from_c_@{p.type|base}(@{p.name|snake})@{p.sep}
-@end
-@end
-@end
-@end
-@end
-@end
-        );
 @else
 @if m.static
         auto _r = @{c.cpp}::@{m.name|snake}(
 @else
         auto _r = handle->impl->@{m.name|snake}(
 @end
+@end
 @for p in m.params
 @if p.bytes
 @if p.optional
@@ -577,6 +463,8 @@ extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
 @end
 @end
         );
+@if m.isvoid
+@else
 @if m.retstring
         *out = ntg_dup_string(_r);
 @else

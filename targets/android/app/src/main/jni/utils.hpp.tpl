@@ -52,6 +52,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include <ntgcalls/ntgcalls.hpp>
 #include <ntgcalls/exceptions.hpp>
@@ -144,8 +145,8 @@ inline std::string convElem(JNIEnv* env, jobject value, std::string*) { return p
 inline bytes::binary convElem(JNIEnv* env, jobject value, bytes::binary*) { return parseByteArray(env, static_cast<jbyteArray>(value)); }
 inline jobject convElemJ(JNIEnv* env, const std::string& value) { return parseJString(env, value).Release(); }
 inline jobject convElemJ(JNIEnv* env, const bytes::binary& value) { return parseJByteArray(env, value).Release(); }
-inline int32_t convElem(JNIEnv* env, jobject value, int32_t*) { const auto c = findClass(env, "java/lang/Integer"); return env->CallIntMethod(value, env->GetMethodID(c.obj(), "intValue", "()I")); }
-inline uint32_t convElem(JNIEnv* env, jobject value, uint32_t*) { const auto c = findClass(env, "java/lang/Integer"); return static_cast<uint32_t>(env->CallIntMethod(value, env->GetMethodID(c.obj(), "intValue", "()I"))); }
+template <typename T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool> && sizeof(T) <= sizeof(jint), int> = 0>
+T convElem(JNIEnv* env, jobject value, T*) { const auto c = findClass(env, "java/lang/Integer"); return static_cast<T>(env->CallIntMethod(value, env->GetMethodID(c.obj(), "intValue", "()I"))); }
 inline int64_t convElem(JNIEnv* env, jobject value, int64_t*) { const auto c = findClass(env, "java/lang/Long"); return env->CallLongMethod(value, env->GetMethodID(c.obj(), "longValue", "()J")); }
 inline uint64_t convElem(JNIEnv* env, jobject value, uint64_t*) { const auto c = findClass(env, "java/lang/Long"); return static_cast<uint64_t>(env->CallLongMethod(value, env->GetMethodID(c.obj(), "longValue", "()J"))); }
 inline double convElem(JNIEnv* env, jobject value, double*) { const auto c = findClass(env, "java/lang/Double"); return env->CallDoubleMethod(value, env->GetMethodID(c.obj(), "doubleValue", "()D")); }

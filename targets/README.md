@@ -126,7 +126,13 @@ prefix, everything else passes through:
 @end
 
 @skip m.name in calls,other    inside @for: skip the rest of THIS iteration
+
+@include signature.inc          paste a shared fragment (path relative to the template)
 ```
+
+Fragments used by more than one template (e.g. the C prototype shared by the
+header and the source) live in a `.inc` file next to them and are pulled in with
+`@include`, before rendering, so they can hold any directive.
 
 > `@if` tests **truthiness of a fact**, not equality. There is no `==`. To
 > exclude specific items by name, use `@skip`.
@@ -232,14 +238,18 @@ Top-level lists: `classes`, `structs`, `enums`, `excs`, `callbacks`,
 | `m.ret` | schema return type |
 | `m.isvoid` | returns `Void` |
 | `m.retstring` / `m.retbytes` / `m.retvector` / `m.retscalar` / `m.retmap` | return category |
+| `m.retseq` | returns a sequence (bytes, vector or map): pointer + length out params |
 | `m.retelcpp` | C++ element type (vector return) |
 | `m.retmapkey` / `m.retmapval` | schema key/value types (map return) |
 | `m.params` | input params |
 | `m.hasconv` | a param is a struct or vector (needs a value-conversion pass) |
 | `m.args` | async-enriched args (pybind: `.byval`, `.bytes`, `.bytetype`, `.optional`) |
 
-> Platform-specific methods (e.g. desktop-only) aren't a fact, exclude them per
-> target with `@skip m.name in <names>`.
+> Platform-specific methods never need a skip. Wrap the declaration in the C++
+> header with `#ifdef X`, `#ifndef X` or `#if [!]defined(X)` (`#else` works too):
+> the schema records it as `// @if !X`, and a target that lists `X` under
+> `defines` in its `build.cfg` `[options]` never sees the method (nor a callback
+> only that method used). Every other target keeps it.
 
 ### param (`m.params`) → `p`
 `p.name`, `p.type`, `p.sep` (`,` between, empty on last), `p.scalar`,

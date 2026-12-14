@@ -187,14 +187,17 @@ public class @{c.name} {
     }
 
 @for m in c.methods
-@skip m.name in enableGlibLoop
 @if m.static
     public static native @{m.ret|type} @{m.name}(
 @else
     public native @{m.ret|type} @{m.name}(
 @end
 @for p in m.params
+@if p.optional
+        @{p.type|box} @{p.name|camel}@{p.sep}
+@else
         @{p.type|type} @{p.name|camel}@{p.sep}
+@end
 @end
     );
 @end
