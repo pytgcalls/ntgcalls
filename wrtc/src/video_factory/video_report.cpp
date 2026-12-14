@@ -12,7 +12,10 @@ namespace wrtc::video_factory {
 
     void VideoReport::add(const webrtc::EncodedImage& image, const int64_t now_us, const std::string& source, const std::optional<uint32_t> allowed_bps) {
         const std::lock_guard lock(mutex_);
-        frames_++;
+        if (last_rtp_timestamp_ != image.RtpTimestamp()) {
+            last_rtp_timestamp_ = image.RtpTimestamp();
+            frames_++;
+        }
         bytes_ += image.size();
         EncodedFrameSize::track(image, width_, height_);
         if (window_start_us_ < 0) {

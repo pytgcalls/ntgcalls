@@ -19,6 +19,7 @@ namespace wrtc::video_factory {
         std::mutex mutex_;
         int64_t window_start_us_ = -1;
         size_t frames_ = 0;
+        std::optional<uint32_t> last_rtp_timestamp_;
         size_t bytes_ = 0;
         uint16_t width_ = 0;
         uint16_t height_ = 0;
