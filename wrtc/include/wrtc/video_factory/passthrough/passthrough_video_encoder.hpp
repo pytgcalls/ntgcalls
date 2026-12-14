@@ -11,9 +11,7 @@
 #include <api/video_codecs/video_decoder.h>
 #include <api/video_codecs/video_decoder_factory.h>
 #include <api/video_codecs/video_encoder.h>
-#include <common_video/framerate_controller.h>
 #include <modules/video_coding/svc/scalable_video_controller.h>
-#include <rtc_base/numerics/sequence_number_unwrapper.h>
 #include <wrtc/models/resolution_limit.hpp>
 #include <wrtc/utils/encoded/encoded_queue.hpp>
 #include <wrtc/video_factory/passthrough/threaded_decoder.hpp>
@@ -27,10 +25,8 @@ namespace wrtc::video_factory {
         static constexpr size_t kMaxPendingFrames = 900;
         static constexpr size_t kMaxBacklogFrames = ThreadedDecoder::kMaxQueuedFrames;
         static constexpr size_t kPreparedFrames = 2;
-        static constexpr int kRtpClockRate = 90000;
         static constexpr double kMinBitsPerPixel = 0.04;
         static constexpr int kMinAdaptiveFps = 10;
-        static constexpr int kAdaptiveFpsStep = 5;
         static constexpr double kLowBitrateRatio = 0.8;
         static constexpr double kRecoveredBitrateRatio = 1.1;
         static constexpr int64_t kBitrateWindowUs = 2000000;
@@ -40,6 +36,14 @@ namespace wrtc::video_factory {
         static constexpr int kSmoothFps = 20;
         static constexpr double kUpscaleMargin = 1.3;
         static constexpr int64_t kDownscaleHoldUs = 2000000;
+        static constexpr double kIntervalSmoothing = 0.1;
+        static constexpr double kEncodeSmoothing = 0.1;
+        static constexpr double kEncodeHeadroom = 0.8;
+        static constexpr double kDecimationTolerance = 0.1;
+        static constexpr double kDecimationSlack = 0.02;
+        static constexpr double kRoundingBand = 0.1;
+        static constexpr double kKeepPhase = 0.5;
+        static constexpr int64_t kFpsRaiseHoldUs = 2000000;
 
         enum class Mode {
             Forward,
@@ -67,8 +71,12 @@ namespace wrtc::video_factory {
         std::optional<uint32_t> last_rtp_timestamp_;
         std::optional<uint32_t> top_temporal_layer_;
         std::optional<uint32_t> newest_target_;
-        webrtc::RtpTimestampUnwrapper encode_timestamps_;
-        webrtc::FramerateController frame_rate_;
+        int64_t last_source_us_ = -1;
+        double source_interval_us_ = 0;
+        double encode_us_ = 0;
+        size_t decimation_ = 1;
+        int64_t decimation_change_us_ = -1;
+        std::optional<int64_t> last_kept_us_;
         bool late_keyframe_ = false;
         int64_t window_start_us_ = -1;
         size_t window_bytes_ = 0;
@@ -108,9 +116,17 @@ namespace wrtc::video_factory {
 
         void apply_scale(size_t scale);
 
-        [[nodiscard]] int target_fps() const;
+        static size_t ceil_ratio(double ratio, bool raising);
 
-        bool due(uint32_t rtp_timestamp);
+        static size_t round_ratio(double ratio, bool raising);
+
+        [[nodiscard]] size_t needed_decimation(double source_fps, bool raising) const;
+
+        void track_source_interval(int64_t timestamp_us);
+
+        void update_decimation(double source_fps, int64_t timestamp_us);
+
+        bool due(int64_t timestamp_us);
 
         void detect_profile(const utils::encoded::EncodedFrame& frame);
 

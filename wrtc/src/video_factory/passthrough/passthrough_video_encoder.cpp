@@ -3,6 +3,7 @@
 //
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include <api/units/time_delta.h>
 #include <api/video/encoded_image.h>
@@ -20,6 +21,7 @@
 #include <rtc_base/bitstream_reader.h>
 #include <rtc_base/cpu_info.h>
 #include <rtc_base/logging.h>
+#include <rtc_base/time_utils.h>
 #include <wrtc/video_factory/codec_specific.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_frame_buffer.hpp>
 #include <wrtc/video_factory/passthrough/h264_profile.hpp>
@@ -94,6 +96,9 @@ namespace wrtc::video_factory {
             const auto timestamp_us = source_timestamp_us(encoded, frame);
             const bool keyframe = encoded.frame_data.keyframe;
             track_bitrate(encoded.payload.size(), frame.timestamp_us());
+            if (encoded.shown) {
+                track_source_interval(timestamp_us);
+            }
             if (keyframe) {
                 pending_.clear();
             }
@@ -272,7 +277,7 @@ namespace wrtc::video_factory {
                 continue;
             }
             newest_target_ = output->target.rtp_timestamp;
-            if (!due(output->target.rtp_timestamp)) {
+            if (!due(output->target.timestamp_us)) {
                 late_keyframe_ |= output->target.keyframe;
                 continue;
             }
@@ -311,7 +316,13 @@ namespace wrtc::video_factory {
                                .set_rotation(input.rotation())
                                .build();
         const std::vector types(std::max<size_t>(codec_settings_.numberOfSimulcastStreams, 1), output.target.keyframe ? webrtc::VideoFrameType::kVideoFrameKey : webrtc::VideoFrameType::kVideoFrameDelta);
+        const int64_t start_us = webrtc::TimeMicros();
         encoder_->Encode(frame, &types);
+        if (output.target.keyframe) {
+            return;
+        }
+        const auto elapsed_us = static_cast<double>(webrtc::TimeMicros() - start_us);
+        encode_us_ = encode_us_ <= 0 ? elapsed_us : encode_us_ + (elapsed_us - encode_us_) * kEncodeSmoothing;
     }
 
     bool PassthroughVideoEncoder::ensure_decoder(const models::Codec codec) {
@@ -361,8 +372,7 @@ namespace wrtc::video_factory {
     void PassthroughVideoEncoder::reset_output() {
         prepared_.clear();
         newest_target_ = std::nullopt;
-        encode_timestamps_.Reset();
-        frame_rate_.Reset();
+        last_kept_us_ = std::nullopt;
     }
 
     int PassthroughVideoEncoder::layer_alignment(const webrtc::VideoCodec& codec) {
@@ -470,24 +480,66 @@ namespace wrtc::video_factory {
         late_keyframe_ = true;
     }
 
-    int PassthroughVideoEncoder::target_fps() const {
-        const int fps = static_cast<int>(codec_settings_.maxFramerate);
-        if (!adapts_resolution() || !rates_ || fps <= 0) {
-            return fps;
-        }
-        const int affordable = affordable_fps(static_cast<double>(rates_->bitrate.get_sum_bps()), scaled_codec(scale_)) / kAdaptiveFpsStep * kAdaptiveFpsStep;
-        return std::clamp(affordable, std::min(kMinAdaptiveFps, fps), fps);
+    size_t PassthroughVideoEncoder::ceil_ratio(const double ratio, const bool raising) {
+        return static_cast<size_t>(std::max(1.0, std::ceil(ratio - (raising ? kDecimationTolerance : kDecimationSlack))));
     }
 
-    bool PassthroughVideoEncoder::due(const uint32_t rtp_timestamp) {
-        const int fps = target_fps();
-        if (fps <= 0) {
+    size_t PassthroughVideoEncoder::round_ratio(const double ratio, const bool raising) {
+        return static_cast<size_t>(std::max(1.0, std::floor(ratio + 0.5 + (raising ? -kRoundingBand : kRoundingBand))));
+    }
+
+    size_t PassthroughVideoEncoder::needed_decimation(const double source_fps, const bool raising) const {
+        size_t needed = 1;
+        if (const int fps = static_cast<int>(codec_settings_.maxFramerate); fps > 0) {
+            needed = std::max(needed, ceil_ratio(source_fps / fps, raising));
+        }
+        if (adapts_resolution() && rates_) {
+            const int affordable = std::max(affordable_fps(static_cast<double>(rates_->bitrate.get_sum_bps()), scaled_codec(scale_)), kMinAdaptiveFps);
+            needed = std::max(needed, round_ratio(source_fps / affordable, raising));
+        }
+        if (adaptive_fps_ && encode_us_ > 0) {
+            needed = std::max(needed, ceil_ratio(source_fps * encode_us_ / (webrtc::kNumMicrosecsPerSec * kEncodeHeadroom), raising));
+        }
+        return needed;
+    }
+
+    void PassthroughVideoEncoder::track_source_interval(const int64_t timestamp_us) {
+        if (last_source_us_ >= 0 && timestamp_us > last_source_us_) {
+            const auto interval_us = static_cast<double>(timestamp_us - last_source_us_);
+            source_interval_us_ = source_interval_us_ <= 0 ? interval_us : source_interval_us_ + (interval_us - source_interval_us_) * kIntervalSmoothing;
+        }
+        last_source_us_ = timestamp_us;
+    }
+
+    void PassthroughVideoEncoder::update_decimation(const double source_fps, const int64_t timestamp_us) {
+        if (const size_t raised = needed_decimation(source_fps, true); raised > decimation_) {
+            decimation_ = raised;
+            decimation_change_us_ = -1;
+            return;
+        }
+        const size_t lowered = needed_decimation(source_fps, false);
+        if (lowered >= decimation_) {
+            decimation_change_us_ = -1;
+            return;
+        }
+        if (decimation_change_us_ < 0) {
+            decimation_change_us_ = timestamp_us;
+        } else if (timestamp_us - decimation_change_us_ >= kFpsRaiseHoldUs) {
+            decimation_ = lowered;
+            decimation_change_us_ = -1;
+        }
+    }
+
+    bool PassthroughVideoEncoder::due(const int64_t timestamp_us) {
+        if (source_interval_us_ <= 0) {
             return true;
         }
-        frame_rate_.SetMaxFramerate(fps);
-        const auto ticks = encode_timestamps_.Unwrap(rtp_timestamp);
-        const auto time = webrtc::TimeDelta::Seconds(static_cast<double>(ticks) / kRtpClockRate);
-        return !frame_rate_.ShouldDropFrame(time.ns());
+        update_decimation(webrtc::kNumMicrosecsPerSec / source_interval_us_, timestamp_us);
+        if (last_kept_us_ && timestamp_us >= *last_kept_us_ && static_cast<double>(timestamp_us - *last_kept_us_) < (static_cast<double>(decimation_) - kKeepPhase) * source_interval_us_) {
+            return false;
+        }
+        last_kept_us_ = timestamp_us;
+        return true;
     }
 
     void PassthroughVideoEncoder::detect_reordering(const utils::encoded::EncodedFrame& frame) {
