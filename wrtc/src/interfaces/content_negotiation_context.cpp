@@ -155,13 +155,13 @@ namespace wrtc::interfaces {
         for (const auto& content : offer->contents()) {
             auto mapped_content = convert_content_info_to_signaling_content(content);
             if (content.media_description()->direction() == webrtc::RtpTransceiverDirection::kSendOnly) {
-                mapped_offer->contents.push_back(std::move(mapped_content));
                 for (auto& channel : outgoing_channel_descriptions_) {
                     if (channel.description.mid == content.mid()) {
                         channel.ssrc = mapped_content.ssrc;
                         channel.ssrc_groups = mapped_content.ssrc_groups;
                     }
                 }
+                mapped_offer->contents.push_back(std::move(mapped_content));
             }
         }
         return mapped_offer;

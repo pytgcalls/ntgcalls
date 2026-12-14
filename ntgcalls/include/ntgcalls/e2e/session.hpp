@@ -92,8 +92,6 @@ namespace ntgcalls::e2e {
 
         void schedule_short_poll(int subchain);
 
-        chain::GroupState current_group_state();
-
         std::optional<bytes::binary> emoji_hash();
 
         void update_emojis(const std::optional<bytes::binary>& hash);

@@ -364,11 +364,6 @@ namespace ntgcalls::e2e {
         );
     }
 
-    chain::GroupState Session::current_group_state() {
-        const std::lock_guard lock(mutex_);
-        return blockchain_->group_state();
-    }
-
     std::optional<bytes::binary> Session::emoji_hash() {
         const std::lock_guard lock(mutex_);
         return session_verification_->emoji_hash();

@@ -12,9 +12,9 @@ namespace ntgcalls::signaling {
 
     std::unique_ptr<dcsctp::DcSctpSocketInterface> SignalingSctpConnection::SocketFactory::Create(absl::string_view log_prefix, dcsctp::DcSctpSocketCallbacks& callbacks, std::unique_ptr<dcsctp::PacketObserver> packet_observer, const dcsctp::DcSctpOptions& options) {
         dcsctp::DcSctpOptions custom_options = options;
-        custom_options.t1_init_timeout = dcsctp::DurationMs(timers_.t1_init.count());
-        custom_options.t1_cookie_timeout = dcsctp::DurationMs(timers_.t1_cookie.count());
-        custom_options.max_timer_backoff_duration = dcsctp::DurationMs(timers_.max_backoff.count());
+        custom_options.t1_init_timeout = dcsctp::DurationMs(static_cast<int>(timers_.t1_init.count()));
+        custom_options.t1_cookie_timeout = dcsctp::DurationMs(static_cast<int>(timers_.t1_cookie.count()));
+        custom_options.max_timer_backoff_duration = dcsctp::DurationMs(static_cast<int>(timers_.max_backoff.count()));
         return std::make_unique<dcsctp::DcSctpSocket>(log_prefix, callbacks, std::move(packet_observer), custom_options);
     }
 
