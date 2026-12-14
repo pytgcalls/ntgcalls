@@ -1,16 +1,25 @@
-# NTgCalls Security Policy
+# Security Policy
 
 ## Supported Versions
-As NTgCalls is in its initial pre-release development stage, we highly encourage early reporting of security issues to ensure a secure foundation for the project's growth:
+Security fixes land on the latest release line only.
 
 | Version | Supported          |
-| ------- | ------------------ |
-| 1.0.X 	| :white_check_mark: |
-
-<b>1.0.X:</b> Supported - NTgCalls is in the early development stage, and we rely on users and security researchers to report vulnerabilities promptly.
+|---------|--------------------|
+| 4.0.X   | :white_check_mark: |
+| < 4.0   | :x:                |
 
 ## Reporting a Vulnerability
-Please use the previously provided "Reporting a Vulnerability" section to guide users and security
-researchers on how to report vulnerabilities. In this stage, early reporting and quick resolution of issues are crucial for the project's security.
+Please do not open a public issue for security problems.
 
-Remember to communicate closely with the security reporting channel to promptly and effectively address any security concerns.
+Report them privately through GitHub instead: open the [Security tab](https://github.com/pytgcalls/ntgcalls/security) of this repository and click **Report a vulnerability**.
+
+Include what you can of the following:
+- the affected version and platform;
+- the component involved (signaling, encryption, media pipeline, bindings);
+- steps or a proof of concept that reproduce the issue;
+- the impact you expect.
+
+## What to Expect
+- An acknowledgement within 3 days.
+- A first assessment within 10 days, telling you whether the report is accepted.
+- Accepted issues are fixed in a new release as soon as possible, and the advisory is published once the fix is out. Reporters are credited unless they ask otherwise.

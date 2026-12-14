@@ -42,10 +42,10 @@ jobs:
       has-wheels: ${{ steps.set.outputs.has-wheels }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -73,12 +73,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -89,7 +89,7 @@ jobs:
         run: python setup.py generate
 
       - name: Upload NTL schema
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ntgcalls-schema
           path: ntl-output/schema.ntl
@@ -111,12 +111,12 @@ jobs:
       matrix: ${{ fromJson(needs.setup.outputs.build-matrix) }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.container == ''
         id: python-setup
         with:
@@ -134,7 +134,7 @@ jobs:
 
       - name: Set up Node
         if: contains(matrix.tools, 'node') && !startsWith(matrix.shared_name, 'muslinux')
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
@@ -151,7 +151,7 @@ jobs:
 
       - name: Set up Java
         if: contains(matrix.tools, 'java')
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -177,7 +177,7 @@ jobs:
 
       - name: Upload artifact
         if: matrix.artifact != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: ./${{ matrix.output }}/*
@@ -185,14 +185,14 @@ jobs:
 
       - name: Upload secondary artifact
         if: matrix.artifact2 != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact2 }}
           path: ./${{ matrix.output2 }}/*
           if-no-files-found: error
 
       - name: Upload debug symbols
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ntgcalls.${{ matrix.shared_name }}-${{ matrix.target }}_symbols
           path: ./symbols/*
@@ -234,25 +234,25 @@ jobs:
       matrix: ${{ fromJson(needs.setup.outputs.final-matrix) }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Download NTL schema
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ntgcalls-schema
           path: ntl-output
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
         with:
           python-version: "3.12"
 
       - name: Set up Node
         if: contains(matrix.tools, 'node')
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
@@ -263,7 +263,7 @@ jobs:
         shell: bash
 
       - name: Set up Maven Central Repository
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -271,12 +271,12 @@ jobs:
 
       - name: Set up Rust
         if: contains(matrix.tools, 'rust')
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Authenticate to crates.io
         id: crates-auth
         if: contains(matrix.tools, 'rust')
-        uses: rust-lang/crates-io-auth-action@v1
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Install Python Requirements
         run: |
@@ -316,12 +316,12 @@ jobs:
       matrix: ${{ fromJSON(needs.setup.outputs.wheels-matrix) }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.container == ''
         id: python-setup
         with:
@@ -373,14 +373,14 @@ jobs:
           CIBW_ARCHS_WINDOWS: "AMD64"
           MACOSX_DEPLOYMENT_TARGET: 14.0
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ntgcalls-${{ matrix.shared_name }}-wheels
           path: ./wheelhouse/*.whl
           if-no-files-found: error
 
       - name: Upload debug symbols
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ntgcalls.${{ matrix.shared_name }}-python_symbols
           path: ./symbols/*
@@ -394,9 +394,10 @@ jobs:
     permissions:
       id-token: write
       contents: write
+      attestations: write
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
@@ -420,7 +421,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Download artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: tmp/
 
@@ -469,10 +470,21 @@ jobs:
           grep -v '^// Version' tmp/ntgcalls-schema/schema.ntl > releases/ntgcalls.ntl
           printf '\n// Version %s\n' "${{ steps.patch-version.outputs.version }}" >> releases/ntgcalls.ntl
 
+      - name: Attest build provenance
+        id: attest
+        if: hashFiles('releases/*') != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: releases/*
+
+      - name: Attach provenance
+        if: steps.attest.outputs.bundle-path != ''
+        run: cp "${{ steps.attest.outputs.bundle-path }}" releases/ntgcalls.intoto.jsonl
+
       - name: Create Release
         id: create-new-release
         if: hashFiles('releases/*') != ''
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@2a726e949f065e1636e2eec86a7436358080a028 # v3
         with:
           files: |
             ./releases/*
@@ -480,6 +492,7 @@ jobs:
           name: "NTgCalls auto build v${{ steps.patch-version.outputs.version }}"
           body: "These are the build files for the commit [${{ github.sha }}](https://github.com/${{ github.repository }}/commit/${{ github.sha }}).\nThese files were built during [this workflow run](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
           prerelease: ${{ steps.patch-version.outputs.is_dev }}
+          generate_release_notes: true
 
       - name: Extract artifacts
         if: inputs.wheels != 'none' && inputs.wheels != ''
@@ -489,7 +502,7 @@ jobs:
 
       - name: Publish a Python distribution to PyPI.
         if: inputs.wheels != 'none' && inputs.wheels != ''
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
           packages-dir: dist/
