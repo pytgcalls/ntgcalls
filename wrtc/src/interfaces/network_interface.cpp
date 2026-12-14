@@ -8,9 +8,9 @@
 #include <wrtc/interfaces/peer_connection/peer_connection_factory.hpp>
 
 namespace wrtc::interfaces {
-    webrtc::IceCandidateInterface* NetworkInterface::parse_ice_candidate(const models::IceCandidate& raw_candidate) {
+    std::unique_ptr<webrtc::IceCandidate> NetworkInterface::parse_ice_candidate(const models::IceCandidate& raw_candidate) {
         webrtc::SdpParseError error;
-        const auto candidate = CreateIceCandidate(raw_candidate.mid, raw_candidate.m_line, raw_candidate.sdp, &error);
+        auto candidate = webrtc::IceCandidate::Create(raw_candidate.mid, raw_candidate.m_line, raw_candidate.sdp, &error);
         if (!candidate) {
             throw wrap_sdp_parse_error(error);
         }

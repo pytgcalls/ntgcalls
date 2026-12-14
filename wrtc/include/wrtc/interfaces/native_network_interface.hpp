@@ -19,6 +19,7 @@
 #include <wrtc/interfaces/media/channels/outgoing_audio_channel.hpp>
 #include <wrtc/interfaces/media/channels/outgoing_video_channel.hpp>
 #include <wrtc/models/peer_ice_parameters.hpp>
+#include <wrtc/models/video_encoding.hpp>
 
 namespace wrtc::interfaces {
 
@@ -62,6 +63,8 @@ namespace wrtc::interfaces {
         std::weak_ptr<media::RemoteVideoSink> remote_screen_cast_sink_;
         std::unique_ptr<media::ChannelManager> channel_manager_;
         std::unique_ptr<media::channels::OutgoingAudioChannel> audio_channel_;
+        models::AudioEncoding audio_encoding_;
+        models::VideoEncoding video_encoding_;
         std::unique_ptr<media::channels::OutgoingVideoChannel> video_channel_;
         models::PeerIceParameters local_parameters_, remote_parameters_;
         webrtc::SocketFactory* underlying_socket_factory_ = nullptr;
@@ -76,7 +79,7 @@ namespace wrtc::interfaces {
         std::map<std::string, std::unique_ptr<media::channels::IncomingAudioChannel>> incoming_audio_channels_;
         std::map<std::string, std::unique_ptr<media::channels::IncomingVideoChannel>> incoming_video_channels_;
         std::map<std::string, models::MediaContent> pending_content_;
-        bool connected_ = false, failed_ = false;
+        std::atomic_bool connected_ = false, failed_ = false;
 
         virtual std::pair<webrtc::ServerAddresses, std::vector<webrtc::RelayServerConfig>> get_stun_and_turn_servers() = 0;
 
@@ -110,7 +113,7 @@ namespace wrtc::interfaces {
 
         void init_connection(bool supports_packet_sending = false);
 
-        void handle_role_conflict();
+        void handle_role_conflict() const;
 
         void add_incoming_smart_source(const std::string& endpoint, const models::MediaContent& media_content, bool force = false);
 
@@ -119,6 +122,8 @@ namespace wrtc::interfaces {
         void update_audio_source_count();
 
     public:
+        virtual void create_channels() = 0;
+
         void close() override;
 
         std::unique_ptr<media::tracks::MediaTrackInterface> add_outgoing_track(const webrtc::scoped_refptr<webrtc::MediaStreamTrackInterface>& track) override;

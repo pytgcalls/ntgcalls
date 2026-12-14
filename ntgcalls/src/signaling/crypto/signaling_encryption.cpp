@@ -262,8 +262,8 @@ namespace ntgcalls::signaling::crypto {
             return;
         }
         const auto now = webrtc::TimeMillis();
-        for (auto& [data, lastSent] : my_not_yet_acked_messages_) {
-            const auto sent = lastSent;
+        for (auto& [data, last_sent] : my_not_yet_acked_messages_) {
+            const auto sent = last_sent;
             const auto when = sent ? sent + kMinDelayBeforeMessageResend : 0;
             assert(data.size() >= 5);
             const auto c = counter_from_seq(read_seq(data.data()));
@@ -275,7 +275,7 @@ namespace ntgcalls::signaling::crypto {
             if (enough_space_in_packet(buffer, data.size())) {
                 RTC_LOG(LS_VERBOSE) << "Add RESEND:type" << type << "#" << c;
                 buffer.AppendData(data);
-                lastSent = now;
+                last_sent = now;
             } else {
                 RTC_LOG(LS_VERBOSE) << "Skip RESEND:type" << type << "#" << c << " (no space, length: " << data.size() << ", already: " << buffer.size() << ")";
                 break;
@@ -309,7 +309,7 @@ namespace ntgcalls::signaling::crypto {
         return !my_not_yet_acked_messages_.empty() || !acks_to_send_seqs_.empty();
     }
 
-    std::optional<bytes::binary> SignalingEncryption::prepare_for_sending_message_internal(webrtc::CopyOnWriteBuffer& serialized, uint32_t seq) {
+    std::optional<bytes::binary> SignalingEncryption::prepare_for_sending_message_internal(webrtc::CopyOnWriteBuffer& serialized, const uint32_t seq) {
         if (!enough_space_in_packet(serialized, 0)) {
             RTC_LOG(LS_ERROR) << "Too large packet: " << std::to_string(serialized.size());
             return std::nullopt;
@@ -323,12 +323,12 @@ namespace ntgcalls::signaling::crypto {
             RTC_LOG(LS_VERBOSE) << "Add SEND:type" << type << "#" << counter_from_seq(seq);
             append_messages(serialized);
         }
-        my_not_yet_acked_messages_.push_back({not_yet_acked_copy, webrtc::TimeMillis()});
+        my_not_yet_acked_messages_.push_back({.data = not_yet_acked_copy, .last_sent = webrtc::TimeMillis()});
         if (!send_enqueued) {
             return encrypt_prepared(serialized);
         }
-        for (auto& [data, lastSent] : my_not_yet_acked_messages_) {
-            lastSent = 0;
+        for (auto& [data, last_sent] : my_not_yet_acked_messages_) {
+            last_sent = 0;
         }
         return prepare_for_sending_service(0);
     }

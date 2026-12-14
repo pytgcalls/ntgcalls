@@ -3,13 +3,12 @@
 //
 
 #include <algorithm>
-#include <thread>
+#include <cstring>
+#include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/io/threaded_reader.hpp>
 
 namespace ntgcalls::io {
-    ThreadedReader::ThreadedReader(media::BaseSink* sink, const size_t thread_count): BaseReader(sink), SyncHelper(sink->frame_time()) {
-        buffer_threads_.reserve(thread_count);
-    }
+    ThreadedReader::ThreadedReader(media::BaseSink* sink, const size_t buffer_count): BaseIO(sink), BaseReader(sink), ThreadedIO(sink), SyncHelper(sink->frame_time()), buffer_count_(buffer_count) {}
 
     void ThreadedReader::close() {
         {
@@ -19,90 +18,81 @@ namespace ntgcalls::io {
             running_ = false;
             cv_.notify_all();
         }
-        for (auto& thread : buffer_threads_) {
-            thread.Finalize();
+        join();
+    }
+
+    void ThreadedReader::open() {
+        if (running_) return;
+        buffers_.clear();
+        buffered_bytes_ = 0;
+        ended_ = false;
+        running_ = true;
+        spawn([this] { read_loop(); }, "ReaderRead");
+        spawn([this] { deliver_loop(); }, "ReaderPace");
+    }
+
+    void ThreadedReader::read_loop() {
+        while (running_) {
+            {
+                std::unique_lock lock(mtx_);
+                cv_.wait(lock, [this] {
+                    return !running_ || (buffers_.size() < buffer_count_ && (buffers_.size() < 2 || buffered_bytes_ < kReadAheadBytes));
+                });
+                if (!running_) return;
+            }
+            try {
+                auto frames = read_frames(kBufferDuration);
+                const std::lock_guard lock(mtx_);
+                for (const auto& frame : frames) {
+                    buffered_bytes_ += frame.size;
+                }
+                buffers_.push_back(std::move(frames));
+            } catch (const EOFError&) {
+                const std::lock_guard lock(mtx_);
+                ended_ = true;
+                cv_.notify_one();
+                return;
+            } catch (...) {
+                const std::lock_guard lock(mtx_);
+                running_ = false;
+                cv_.notify_one();
+                return;
+            }
+            cv_.notify_one();
         }
     }
 
-    void ThreadedReader::run(const std::function<bytes::unique_binary(int64_t)>& read_callback) {
-        if (running_) return;
-        const auto buffer_count = buffer_threads_.capacity();
-        running_ = true;
-        synchronized_ = false;
-        active_buffer_ = 0;
-        next_read_ = 0;
-        const auto frame_time = sink_->frame_time();
-        for (size_t i = 0; i < buffer_count; ++i) {
-            buffer_threads_.push_back(
-                webrtc::PlatformThread::SpawnJoinable(
-                    [this, i, buffer_count, frame_size = sink_->frame_size(), max_buffer_size = std::max<int64_t>(1, std::chrono::seconds(1) / frame_time / 10), read_callback] {
-                        {
-                            const std::lock_guard lock(mtx_);
-                            active_buffer_count_++;
-                        }
-                        std::vector<bytes::unique_binary> frames;
-                        frames.reserve(max_buffer_size);
-                        while (running_) {
-                            try {
-                                {
-                                    std::unique_lock lock(mtx_);
-                                    cv_.wait(lock, [this, i] {
-                                        return !running_ || next_read_ == i;
-                                    });
-                                    if (!running_) break;
-                                }
-                                auto data = read_callback(frame_size * max_buffer_size);
-                                {
-                                    const std::lock_guard lock(mtx_);
-                                    next_read_ = (next_read_ + 1) % buffer_count;
-                                    cv_.notify_all();
-                                }
-                                frames.clear();
-                                for (size_t j = 0; j < max_buffer_size; j++) {
-                                    const size_t offset = j * frame_size;
-                                    auto chunk = bytes::make_unique_binary(frame_size);
-                                    std::memcpy(chunk.get(), data.get() + offset, frame_size);
-                                    frames.push_back(std::move(chunk));
-                                }
-                            } catch (...) {
-                                const std::lock_guard lock(mtx_);
-                                running_ = false;
-                                cv_.notify_all();
-                                break;
-                            }
-                            {
-                                std::unique_lock lock(mtx_);
-                                cv_.wait(lock, [this, i] {
-                                    return !running_ || (active_buffer_ == i && status_);
-                                });
-                                if (!synchronized_) {
-                                    synchronized_ = true;
-                                    synchronize_time();
-                                }
-                            }
-                            if (!running_) break;
-                            for (auto& chunk : frames) {
-                                if (!running_) break;
-                                data_callback_(std::move(chunk), {});
-                                wait_next_frame();
-                            }
-                            {
-                                const std::lock_guard lock(mtx_);
-                                active_buffer_ = (active_buffer_ + 1) % buffer_count;
-                                cv_.notify_all();
-                            }
-                        }
-                        const std::lock_guard lock(mtx_);
-                        active_buffer_count_--;
-                        if (active_buffer_count_ == 0) {
-                            (void) eof_callback_();
-                        }
-                    },
-                    "ThreadedReader_" + std::to_string(buffer_count),
-                    webrtc::ThreadAttributes().SetPriority(webrtc::ThreadPriority::kRealtime)
-                )
-            );
+    void ThreadedReader::deliver_loop() {
+        bool first = true;
+        while (running_) {
+            std::vector<Chunk> frames;
+            {
+                std::unique_lock lock(mtx_);
+                cv_.wait(lock, [this] {
+                    return !running_ || (buffers_.empty() ? ended_ : status_.load());
+                });
+                if (!running_ || buffers_.empty()) break;
+                frames = std::move(buffers_.front());
+            }
+            if (first) {
+                synchronize_time();
+                first = false;
+            }
+            size_t bytes = 0;
+            for (auto& [chunk, size, duration, frame_data] : frames) {
+                if (!running_) break;
+                bytes += size;
+                data_callback_(std::move(chunk), size, frame_data);
+                wait_next_frame(duration);
+            }
+            {
+                const std::lock_guard lock(mtx_);
+                buffers_.pop_front();
+                buffered_bytes_ -= bytes;
+            }
+            cv_.notify_one();
         }
+        (void) eof_callback_();
     }
 
     bool ThreadedReader::set_enabled(const bool enable) {
@@ -110,5 +100,19 @@ namespace ntgcalls::io {
         const auto res = BaseReader::set_enabled(enable);
         cv_.notify_all();
         return res;
+    }
+
+    size_t ThreadedReader::read_some(uint8_t* data, const size_t size) {
+        try {
+            const auto chunk = read(static_cast<int64_t>(size));
+            std::memcpy(data, chunk.get(), size);
+            return size;
+        } catch (const EOFError&) {
+            return 0;
+        }
+    }
+
+    std::optional<int64_t> ThreadedReader::seek(int64_t, int) {
+        return std::nullopt;
     }
 } // ntgcalls::io

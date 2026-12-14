@@ -2,6 +2,7 @@
 // Created by Lauren on 16/03/24.
 //
 
+#include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/signaling/external_signaling_connection.hpp>
 #include <ntgcalls/signaling/signaling.hpp>
 #include <ntgcalls/signaling/signaling_sctp_connection.hpp>
@@ -15,12 +16,13 @@ namespace ntgcalls::signaling {
         const webrtc::Environment& env,
         const crypto::EncryptionKey& key,
         const DataEmitter& on_emit_data,
-        const DataReceiver& on_signal_data
+        const DataReceiver& on_signal_data,
+        const wrtc::utils::json& custom_parameters
     ) {
         std::shared_ptr<SignalingInterface> signaling;
         if (version & Version::V3) {
             RTC_LOG(LS_VERBOSE) << "Using signaling V3";
-            signaling = std::make_shared<SignalingSctpConnection>(network_thread, signaling_thread, env, key, on_emit_data, on_signal_data, true);
+            signaling = std::make_shared<SignalingSctpConnection>(network_thread, signaling_thread, env, key, on_emit_data, on_signal_data, true, SctpTimers::from_custom_parameters(custom_parameters));
         }
         if (!signaling) {
             RTC_LOG(LS_VERBOSE) << "Using signaling V2 Legacy";

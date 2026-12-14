@@ -97,7 +97,24 @@ typedef enum {
 
 @end
 @end
-@for s in structs
+@for s in typeorder
+@if s.isunion
+typedef enum ntg_@{s.name|snake}_kind {
+@for a in s.alts
+    NTG_@{s.name|snake|upper}_@{a.tag|snake|upper}@{a.sep}
+@end
+} ntg_@{s.name|snake}_kind;
+
+typedef struct ntg_@{s.name|snake} {
+    ntg_@{s.name|snake}_kind kind;
+    union {
+@for a in s.alts
+        ntg_@{a.name|snake} @{a.tag|snake};
+@end
+    };
+} ntg_@{s.name|snake};
+
+@else
 typedef struct ntg_@{s.name|snake} {
 @for f in s.fields
 @if f.bytes
@@ -123,6 +140,7 @@ typedef struct ntg_@{s.name|snake} {
 } ntg_@{s.name|snake};
 
 @end
+@end
 @for me in mapentries
 typedef struct @{me.valtl|type|snake}_entry {
     @{me.keytl|type|snake} key;
@@ -138,6 +156,9 @@ NTG_C_EXPORT void ntg_instance_destroy(ntg_instance* handle);
 @for s in structs
 NTG_C_EXPORT void ntg_@{s.name|snake}_free(ntg_@{s.name|snake}* value);
 @end
+@for u in unions
+NTG_C_EXPORT void ntg_@{u.name|snake}_free(ntg_@{u.name|snake}* value);
+@end
 @for me in mapentries
 NTG_C_EXPORT void @{me.valtl|type|snake}_entry_free(@{me.valtl|type|snake}_entry* entries, size_t len);
 @end
@@ -149,82 +170,7 @@ NTG_C_EXPORT void ntg_bytes_free(void* value);
 @if m.iscb
 @else
 NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
-@if m.static
-@if m.isvoid
-@if m.params
-@else
-    void
-@end
-@end
-@else
-@if m.isvoid
-@if m.params
-    ntg_instance* handle,
-@else
-    ntg_instance* handle
-@end
-@else
-    ntg_instance* handle,
-@end
-@end
-@if m.isvoid
-@for p in m.params
-@if p.bytes
-    const uint8_t* @{p.name|snake}, size_t @{p.name|snake}_len@{p.sep}
-@else
-@if p.string
-    const char* @{p.name|snake}@{p.sep}
-@else
-@if p.vector
-    const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len@{p.sep}
-@else
-@if p.optional
-    const @{p.type|type|snake}* @{p.name|snake}@{p.sep}
-@else
-    @{p.type|type|snake} @{p.name|snake}@{p.sep}
-@end
-@end
-@end
-@end
-@end
-@else
-@for p in m.params
-@if p.bytes
-    const uint8_t* @{p.name|snake}, size_t @{p.name|snake}_len,
-@else
-@if p.string
-    const char* @{p.name|snake},
-@else
-@if p.vector
-    const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len,
-@else
-@if p.optional
-    const @{p.type|type|snake}* @{p.name|snake},
-@else
-    @{p.type|type|snake} @{p.name|snake},
-@end
-@end
-@end
-@end
-@end
-@if m.retstring
-    char** out
-@else
-@if m.retbytes
-    uint8_t** out, size_t* out_len
-@else
-@if m.retvector
-    @{m.ret|type|snake}** out, size_t* out_len
-@else
-@if m.retmap
-    @{m.retmapval|type|snake}_entry** out, size_t* out_len
-@else
-    @{m.ret|type|snake}* out
-@end
-@end
-@end
-@end
-@end
+@include signature.inc
 );
 @end
 @end

@@ -104,8 +104,8 @@ namespace ntgcalls::instances {
         fingerprint_emojis_ = utils::EmojiFingerprint::from_hash(digest);
         (void) update_emojis_callback_(fingerprint_emojis_);
         return p2p::AuthParams{
-            static_cast<int64_t>(computed_fingerprint),
-            g_a_or_b_.value(),
+            .key_fingerprint = static_cast<int64_t>(computed_fingerprint),
+            .g_a_or_b = g_a_or_b_.value(),
         };
     }
 
@@ -125,6 +125,11 @@ namespace ntgcalls::instances {
 
     void P2PCall::connect(const std::vector<p2p::RTCServer>& servers, const std::vector<std::string>& versions, const bool p2p_allowed, const std::optional<std::string>& custom_parameters) {
         RTC_LOG(LS_INFO) << "Connecting to P2P call, p2pAllowed: " << (p2p_allowed ? "true" : "false");
+        const std::lock_guard lock(lifecycle_mutex_);
+        if (stopped_) {
+            RTC_LOG(LS_ERROR) << "Connection closed";
+            throw ConnectionNotFound("Connection closed");
+        }
         if (connection_) {
             RTC_LOG(LS_ERROR) << "Connection already made";
             throw ConnectionError("Connection already made");
@@ -140,17 +145,25 @@ namespace ntgcalls::instances {
             std::memcpy(encryption_key->data(), skip_exchange_key_.data(), signaling::crypto::EncryptionKey::kSize);
         }
         wrtc::utils::json custom_parameters_json;
-        if (custom_parameters) {
-            custom_parameters_json = wrtc::utils::json::parse(*custom_parameters);
+        if (custom_parameters && custom_parameters->find_first_not_of(" \t\r\n") != std::string::npos) {
+            try {
+                custom_parameters_json = wrtc::utils::json::parse(*custom_parameters);
+            } catch (const boost::system::system_error& e) {
+                RTC_LOG(LS_ERROR) << "Invalid custom parameters: " << e.code().message();
+                throw InvalidParams("Invalid custom parameters: " + e.code().message());
+            }
+            if (!custom_parameters_json.is_object()) {
+                throw InvalidParams("Custom parameters must be a JSON object");
+            }
         }
         protocol_version_ = signaling::Signaling::match_version(versions);
         const std::weak_ptr weak(shared_from_this());
-        connection_ = std::make_shared<wrtc::interfaces::NativeConnection>(
+        set_connection(std::make_shared<wrtc::interfaces::NativeConnection>(
             p2p::RTCServer::to_rtc_servers(servers),
             p2p_allowed,
             type() == Type::Outgoing,
             custom_parameters_json
-        );
+        ));
         signaling_ = signaling::Signaling::create(
             protocol_version_,
             connection_->network_thread(),
@@ -170,15 +183,16 @@ namespace ntgcalls::instances {
                     return;
                 }
                 strong->connection_->signaling_thread().PostTask([weak, data] {
-                    const auto strong = std::static_pointer_cast<P2PCall>(weak.lock());
-                    if (!strong) {
+                    const auto strong_signaling = std::static_pointer_cast<P2PCall>(weak.lock());
+                    if (!strong_signaling) {
                         return;
                     }
                     for (const auto& packet : data) {
-                        strong->process_signaling_data(packet);
+                        strong_signaling->process_signaling_data(packet);
                     }
                 });
-            }
+            },
+            custom_parameters_json
         );
         connection_->on_ice_candidate([weak](const wrtc::models::IceCandidate& candidate) {
             const auto strong = std::static_pointer_cast<P2PCall>(weak.lock());
@@ -187,9 +201,9 @@ namespace ntgcalls::instances {
             }
             signaling::messages::CandidatesMessage cand_mess;
             cand_mess.ice_candidates.push_back({
-                candidate.sdp,
-                candidate.mid,
-                candidate.m_line,
+                .sdp_string = candidate.sdp,
+                .sdp_mid = candidate.mid,
+                .sdp_m_line_index = candidate.m_line,
             });
             const auto message = cand_mess.serialize();
             RTC_LOG(LS_VERBOSE) << "Sending candidate: " << bytes::to_string(message);
@@ -200,7 +214,13 @@ namespace ntgcalls::instances {
             if (!strong) {
                 return;
             }
-            strong->send_media_state(strong->stream_manager_->get_state());
+            strong->update_thread_.PostTask([weak] {
+                const auto strong_update = std::static_pointer_cast<P2PCall>(weak.lock());
+                if (!strong_update) {
+                    return;
+                }
+                strong_update->send_media_state(strong_update->stream_manager_->get_state());
+            });
             RTC_LOG(LS_VERBOSE) << "Data channel opened";
         });
         connection_->on_data_channel_message([weak](const bytes::binary& data) {
@@ -209,11 +229,11 @@ namespace ntgcalls::instances {
                 return;
             }
             strong->connection_->signaling_thread().PostTask([weak, data] {
-                const auto strong = std::static_pointer_cast<P2PCall>(weak.lock());
-                if (!strong) {
+                const auto strong_signaling = std::static_pointer_cast<P2PCall>(weak.lock());
+                if (!strong_signaling) {
                     return;
                 }
-                strong->process_signaling_data(data);
+                strong_signaling->process_signaling_data(data);
             });
         });
         connection_->open();
@@ -268,12 +288,12 @@ namespace ntgcalls::instances {
                 break;
             }
             case signaling::messages::Message::Type::Candidates: {
-                for (const auto message = signaling::messages::CandidatesMessage::deserialize(buffer); const auto& [sdpString, sdpMid, sdpMLineIndex] : message->ice_candidates) {
+                for (const auto message = signaling::messages::CandidatesMessage::deserialize(buffer); const auto& [sdp_string, sdp_mid, sdp_m_line_index] : message->ice_candidates) {
                     webrtc::SdpParseError error;
                     std::unique_ptr<webrtc::IceCandidate> parse_candidate = webrtc::IceCandidate::Create(
-                        sdpMid,
-                        sdpMLineIndex,
-                        sdpString,
+                        sdp_mid,
+                        sdp_m_line_index,
+                        sdp_string,
                         &error
                     );
                     if (!parse_candidate) {
@@ -296,7 +316,7 @@ namespace ntgcalls::instances {
                 auto negotiation_contents = std::make_unique<wrtc::interfaces::ContentNegotiationContext::NegotiationContents>();
                 negotiation_contents->exchange_id = message->exchange_id;
                 negotiation_contents->contents = message->contents;
-                auto negotiation = message->serialize();
+                const auto negotiation = message->serialize();
                 if (const auto response = safe<wrtc::interfaces::NativeConnection>(connection_)->set_pending_answer(std::move(negotiation_contents))) {
                     signaling::messages::NegotiateChannelsMessage channel_message;
                     channel_message.exchange_id = response->exchange_id;
@@ -315,15 +335,15 @@ namespace ntgcalls::instances {
                 const auto mic_state = message->is_muted ? media::StreamManager::Status::Idling : media::StreamManager::Status::Active;
                 if (last_camera_state_ != camera_state) {
                     last_camera_state_ = camera_state;
-                    (void) remote_source_callback_({0, camera_state, media::StreamManager::Device::Camera});
+                    (void) remote_source_callback_({.ssrc = 0, .state = camera_state, .device = media::StreamManager::Device::Camera});
                 }
                 if (last_screen_state_ != screen_state) {
                     last_screen_state_ = screen_state;
-                    (void) remote_source_callback_({0, screen_state, media::StreamManager::Device::Screen});
+                    (void) remote_source_callback_({.ssrc = 0, .state = screen_state, .device = media::StreamManager::Device::Screen});
                 }
                 if (last_mic_state_ != mic_state) {
                     last_mic_state_ = mic_state;
-                    (void) remote_source_callback_({0, mic_state, media::StreamManager::Device::Microphone});
+                    (void) remote_source_callback_({.ssrc = 0, .state = mic_state, .device = media::StreamManager::Device::Microphone});
                 }
                 break;
             }
@@ -332,6 +352,8 @@ namespace ntgcalls::instances {
             }
         } catch (InvalidParams& e) {
             RTC_LOG(LS_ERROR) << "Invalid params: " << e.what();
+        } catch (std::exception& e) {
+            RTC_LOG(LS_ERROR) << "Invalid signaling message: " << e.what();
         }
     }
 

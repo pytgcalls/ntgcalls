@@ -56,6 +56,10 @@ impl crate::util::FromC for @{e.name} {
     }
 }
 
+impl crate::util::FreeC for sys::ntg_@{e.name|snake} {
+    unsafe fn free_c(_c: *mut Self) {}
+}
+
 impl crate::util::ToC for @{e.name} {
     type C = sys::ntg_@{e.name|snake};
     fn to_c(&self, _conv: &mut crate::util::Conv) -> Self::C {
@@ -122,13 +126,25 @@ use ntgcalls_sys as sys;
 pub struct @{s.name} {
 @for f in s.fields
 @if f.bytes
+@if f.optional
+    pub @{f.name|snake|reserve}: Option<Vec<u8>>,
+@else
     pub @{f.name|snake|reserve}: Vec<u8>,
+@end
 @else
 @if f.string
+@if f.optional
+    pub @{f.name|snake|reserve}: Option<String>,
+@else
     pub @{f.name|snake|reserve}: String,
+@end
 @else
 @if f.vector
+@if f.optional
+    pub @{f.name|snake|reserve}: Option<Vec<@{f.type|type}>>,
+@else
     pub @{f.name|snake|reserve}: Vec<@{f.type|type}>,
+@end
 @else
 @if f.optional
     pub @{f.name|snake|reserve}: Option<@{f.type|type}>,
@@ -147,13 +163,25 @@ impl FromC for @{s.name} {
         Self {
 @for f in s.fields
 @if f.bytes
+@if f.optional
+            @{f.name|snake|reserve}: util::opt_bytes(c.@{f.name|snake|reserve}, c.@{f.name|snake|reserve}_len),
+@else
             @{f.name|snake|reserve}: util::bytes(c.@{f.name|snake|reserve}, c.@{f.name|snake|reserve}_len),
+@end
 @else
 @if f.string
+@if f.optional
+            @{f.name|snake|reserve}: util::opt_cstr(c.@{f.name|snake|reserve}),
+@else
             @{f.name|snake|reserve}: util::cstr(c.@{f.name|snake|reserve}),
+@end
 @else
 @if f.vector
+@if f.optional
+            @{f.name|snake|reserve}: if c.@{f.name|snake|reserve}.is_null() { None } else { Some(util::vec_from_c(c.@{f.name|snake|reserve}, c.@{f.name|snake|reserve}_len)) },
+@else
             @{f.name|snake|reserve}: util::vec_from_c(c.@{f.name|snake|reserve}, c.@{f.name|snake|reserve}_len),
+@end
 @else
 @if f.optional
             @{f.name|snake|reserve}: util::opt_from_c(c.@{f.name|snake|reserve}),
@@ -168,24 +196,50 @@ impl FromC for @{s.name} {
     }
 }
 
+impl util::FreeC for sys::ntg_@{s.name|snake} {
+    unsafe fn free_c(c: *mut Self) {
+        sys::ntg_@{s.name|snake}_free(c)
+    }
+}
+
 impl ToC for @{s.name} {
     type C = sys::ntg_@{s.name|snake};
     fn to_c(&self, conv: &mut Conv) -> Self::C {
         let mut out: Self::C = unsafe { std::mem::zeroed() };
 @for f in s.fields
 @if f.bytes
+@if f.optional
+        if let Some(value) = &self.@{f.name|snake|reserve} {
+            out.@{f.name|snake|reserve} = value.as_ptr() as *mut u8;
+            out.@{f.name|snake|reserve}_len = value.len();
+        }
+@else
         out.@{f.name|snake|reserve} = self.@{f.name|snake|reserve}.as_ptr() as *mut u8;
         out.@{f.name|snake|reserve}_len = self.@{f.name|snake|reserve}.len();
+@end
 @else
 @if f.string
+@if f.optional
+        out.@{f.name|snake|reserve} = conv.opt_cstr(self.@{f.name|snake|reserve}.as_deref());
+@else
         out.@{f.name|snake|reserve} = conv.cstr(&self.@{f.name|snake|reserve});
+@end
 @else
 @if f.vector
+@if f.optional
+        if let Some(values) = &self.@{f.name|snake|reserve} {
+            let @{f.name|snake|reserve}_tmp: Vec<_> = values.iter().map(|e| e.to_c(conv)).collect();
+            let (@{f.name|snake|reserve}_ptr, @{f.name|snake|reserve}_len) = conv.vec(@{f.name|snake|reserve}_tmp);
+            out.@{f.name|snake|reserve} = @{f.name|snake|reserve}_ptr;
+            out.@{f.name|snake|reserve}_len = @{f.name|snake|reserve}_len;
+        }
+@else
         let @{f.name|snake|reserve}_tmp: Vec<_> =
             self.@{f.name|snake|reserve}.iter().map(|e| e.to_c(conv)).collect();
         let (@{f.name|snake|reserve}_ptr, @{f.name|snake|reserve}_len) = conv.vec(@{f.name|snake|reserve}_tmp);
         out.@{f.name|snake|reserve} = @{f.name|snake|reserve}_ptr;
         out.@{f.name|snake|reserve}_len = @{f.name|snake|reserve}_len;
+@end
 @else
 @if f.optional
         out.@{f.name|snake|reserve} = match &self.@{f.name|snake|reserve} {
@@ -203,6 +257,54 @@ impl ToC for @{s.name} {
 @end
 @end
         out
+    }
+}
+
+@end
+@for u in unions
+#[derive(Debug, Clone)]
+pub enum @{u.name} {
+@for a in u.alts
+    @{a.tag|pascal}(@{a.name}),
+@end
+}
+
+@for a in u.alts
+impl From<@{a.name}> for @{u.name} {
+    fn from(value: @{a.name}) -> Self {
+        Self::@{a.tag|pascal}(value)
+    }
+}
+
+@end
+impl FromC for @{u.name} {
+    type C = sys::ntg_@{u.name|snake};
+    unsafe fn from_c(c: &Self::C) -> Self {
+        match c.kind {
+@for a in u.alts
+            sys::ntg_@{u.name|snake}_kind::NTG_@{u.name|snake|upper}_@{a.tag|snake|upper} => Self::@{a.tag|pascal}(@{a.name}::from_c(&c.data.@{a.tag|snake|reserve})),
+@end
+        }
+    }
+}
+
+impl util::FreeC for sys::ntg_@{u.name|snake} {
+    unsafe fn free_c(c: *mut Self) {
+        sys::ntg_@{u.name|snake}_free(c)
+    }
+}
+
+impl ToC for @{u.name} {
+    type C = sys::ntg_@{u.name|snake};
+    fn to_c(&self, conv: &mut Conv) -> Self::C {
+        match self {
+@for a in u.alts
+            Self::@{a.tag|pascal}(value) => sys::ntg_@{u.name|snake} {
+                kind: sys::ntg_@{u.name|snake}_kind::NTG_@{u.name|snake|upper}_@{a.tag|snake|upper},
+                data: sys::ntg_@{u.name|snake}_data { @{a.tag|snake|reserve}: std::mem::ManuallyDrop::new(value.to_c(conv)) },
+            },
+@end
+        }
     }
 }
 
@@ -255,8 +357,6 @@ impl NTgCalls {
 @for m in c.methods
 @if m.iscb
 @else
-@if m.retvector
-@else
 @if m.async
     pub async fn @{m.name|snake|reserve}(
 @else
@@ -282,12 +382,24 @@ impl NTgCalls {
 @end
 @else
 @if p.vector
+@if p.optional
+        @{p.name|snake|reserve}: Option<&[@{p.type|type}]>,
+@else
         @{p.name|snake|reserve}: &[@{p.type|type}],
+@end
 @else
 @if p.isstruct
+@if p.optional
+        @{p.name|snake|reserve}: Option<&@{p.type|type}>,
+@else
         @{p.name|snake|reserve}: &@{p.type|type},
+@end
+@else
+@if p.optional
+        @{p.name|snake|reserve}: Option<@{p.type|type}>,
 @else
         @{p.name|snake|reserve}: @{p.type|type},
+@end
 @end
 @end
 @end
@@ -305,7 +417,11 @@ impl NTgCalls {
 @if m.retmap
     ) -> Result<std::collections::HashMap<@{m.retmapkey|type}, @{m.retmapval|type}>> {
 @else
+@if m.retvector
+    ) -> Result<Vec<@{m.ret|type}>> {
+@else
     ) -> Result<@{m.ret|type}> {
+@end
 @end
 @end
 @end
@@ -327,19 +443,31 @@ impl NTgCalls {
 @end
 @else
 @if p.vector
+@if p.optional
+        let @{p.name|snake|reserve} = @{p.name|snake|reserve}.map(|v| v.to_vec());
+@else
         let @{p.name|snake|reserve} = @{p.name|snake|reserve}.to_vec();
+@end
 @else
 @if p.isstruct
+@if p.optional
+        let @{p.name|snake|reserve} = @{p.name|snake|reserve}.cloned();
+@else
         let @{p.name|snake|reserve} = @{p.name|snake|reserve}.clone();
 @end
 @end
 @end
 @end
 @end
+@end
+@if m.static
+        tokio::task::spawn_blocking(move || {
+@else
         let _sh = SendHandle(self.handle);
         tokio::task::spawn_blocking(move || {
             let _sh = _sh;
             let _handle = _sh.0;
+@end
 @else
 @if m.static
 @else
@@ -373,50 +501,46 @@ impl NTgCalls {
 @end
 @for p in m.params
 @if p.isstruct
+@if p.optional
+        let @{p.name|snake|reserve}_c = @{p.name|snake|reserve}.as_ref().map(|v| v.to_c(&mut conv));
+@else
         let @{p.name|snake|reserve}_c = @{p.name|snake|reserve}.to_c(&mut conv);
 @end
 @end
+@end
 @for p in m.params
 @if p.vector
+@if p.optional
+        let @{p.name|snake|reserve}_c: Option<Vec<_>> = @{p.name|snake|reserve}.as_ref().map(|v| v.iter().map(|e| e.to_c(&mut conv)).collect());
+@else
         let @{p.name|snake|reserve}_c: Vec<_> = @{p.name|snake|reserve}.iter().map(|e| e.to_c(&mut conv)).collect();
 @end
 @end
-@if m.isvoid
-        check(unsafe {
-            sys::ntg_@{m.name|snake}(
-@if m.static
-@else
-                _handle,
 @end
 @for p in m.params
-@if p.string
-                @{p.name|snake|reserve}_ptr,
+@if p.isvalue
+@if p.optional
+        let @{p.name|snake|reserve}_c = @{p.name|snake|reserve}.map(|v| v.into());
+@end
+@end
+@end
+@if m.isvoid
 @else
-@if p.bytes
-                @{p.name|snake|reserve}_ptr, @{p.name|snake|reserve}_len,
-@else
-@if p.vector
-                @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
-@else
-@if p.isstruct
-                @{p.name|snake|reserve}_c,
-@else
-@if p.scalar
-                @{p.name|snake|reserve},
-@else
-                @{p.name|snake|reserve}.into(),
-@end
-@end
-@end
-@end
-@end
-@end
-            )
-        })?;
-        Ok(())
+@if m.retseq
+        let mut out = std::ptr::null_mut();
+        let mut out_len = 0;
 @else
 @if m.retstring
         let mut out = std::ptr::null_mut();
+@else
+@if m.retscalar
+        let mut out = Default::default();
+@else
+        let mut out = unsafe { std::mem::zeroed() };
+@end
+@end
+@end
+@end
         check(unsafe {
             sys::ntg_@{m.name|snake}(
 @if m.static
@@ -431,10 +555,21 @@ impl NTgCalls {
                 @{p.name|snake|reserve}_ptr, @{p.name|snake|reserve}_len,
 @else
 @if p.vector
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()), @{p.name|snake|reserve}_c.as_ref().map_or(0, |c| c.len()),
+@else
                 @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
+@end
 @else
 @if p.isstruct
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), |c| c as *const _),
+@else
                 @{p.name|snake|reserve}_c,
+@end
+@else
+@if p.optional
+                @{p.name|snake|reserve}_c.as_ref().map_or(std::ptr::null(), std::ptr::from_ref),
 @else
 @if p.scalar
                 @{p.name|snake|reserve},
@@ -446,85 +581,32 @@ impl NTgCalls {
 @end
 @end
 @end
+@end
+@if m.isvoid
+@else
+@if m.retseq
+                &mut out, &mut out_len,
+@else
                 &mut out,
+@end
+@end
             )
         })?;
+@if m.isvoid
+        Ok(())
+@else
+@if m.retstring
         Ok(util::take_string(out))
 @else
 @if m.retbytes
-        let mut out = std::ptr::null_mut();
-        let mut out_len = 0;
-        check(unsafe {
-            sys::ntg_@{m.name|snake}(
-@if m.static
-@else
-                _handle,
-@end
-@for p in m.params
-@if p.string
-                @{p.name|snake|reserve}_ptr,
-@else
-@if p.bytes
-                @{p.name|snake|reserve}_ptr, @{p.name|snake|reserve}_len,
-@else
-@if p.vector
-                @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
-@else
-@if p.isstruct
-                @{p.name|snake|reserve}_c,
-@else
-@if p.scalar
-                @{p.name|snake|reserve},
-@else
-                @{p.name|snake|reserve}.into(),
-@end
-@end
-@end
-@end
-@end
-@end
-                &mut out, &mut out_len,
-            )
-        })?;
         let value = unsafe { util::bytes(out, out_len) };
         unsafe { sys::ntg_bytes_free(out as *mut _) };
         Ok(value)
 @else
+@if m.retvector
+        Ok(unsafe { util::take_vec(out, out_len) })
+@else
 @if m.retmap
-        let mut out = std::ptr::null_mut();
-        let mut out_len = 0;
-        check(unsafe {
-            sys::ntg_@{m.name|snake}(
-@if m.static
-@else
-                _handle,
-@end
-@for p in m.params
-@if p.string
-                @{p.name|snake|reserve}_ptr,
-@else
-@if p.bytes
-                @{p.name|snake|reserve}_ptr, @{p.name|snake|reserve}_len,
-@else
-@if p.vector
-                @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
-@else
-@if p.isstruct
-                @{p.name|snake|reserve}_c,
-@else
-@if p.scalar
-                @{p.name|snake|reserve},
-@else
-                @{p.name|snake|reserve}.into(),
-@end
-@end
-@end
-@end
-@end
-@end
-                &mut out, &mut out_len,
-            )
-        })?;
         let value = if out.is_null() {
             std::collections::HashMap::new()
         } else {
@@ -540,80 +622,15 @@ impl NTgCalls {
         Ok(value)
 @else
 @if m.retscalar
-        let mut out = Default::default();
-        check(unsafe {
-            sys::ntg_@{m.name|snake}(
-@if m.static
-@else
-                _handle,
-@end
-@for p in m.params
-@if p.string
-                @{p.name|snake|reserve}_ptr,
-@else
-@if p.bytes
-                @{p.name|snake|reserve}_ptr, @{p.name|snake|reserve}_len,
-@else
-@if p.vector
-                @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
-@else
-@if p.isstruct
-                @{p.name|snake|reserve}_c,
-@else
-@if p.scalar
-                @{p.name|snake|reserve},
-@else
-                @{p.name|snake|reserve}.into(),
-@end
-@end
-@end
-@end
-@end
-@end
-                &mut out,
-            )
-        })?;
         Ok(out)
 @else
-        let mut out = unsafe { std::mem::zeroed() };
-        check(unsafe {
-            sys::ntg_@{m.name|snake}(
-@if m.static
-@else
-                _handle,
-@end
-@for p in m.params
-@if p.string
-                @{p.name|snake|reserve}_ptr,
-@else
-@if p.bytes
-                @{p.name|snake|reserve}_ptr, @{p.name|snake|reserve}_len,
-@else
-@if p.vector
-                @{p.name|snake|reserve}_c.as_ptr(), @{p.name|snake|reserve}_c.len(),
-@else
-@if p.isstruct
-                @{p.name|snake|reserve}_c,
-@else
-@if p.scalar
-                @{p.name|snake|reserve},
-@else
-                @{p.name|snake|reserve}.into(),
-@end
-@end
-@end
-@end
-@end
-@end
-                &mut out,
-            )
-        })?;
 @if m.retstruct
         let value = unsafe { @{m.ret|type}::from_c(&out) };
         unsafe { sys::ntg_@{m.ret|type|snake}_free(&mut out) };
         Ok(value)
 @else
         Ok(out.into())
+@end
 @end
 @end
 @end
@@ -627,7 +644,6 @@ impl NTgCalls {
 @end
     }
 
-@end
 @end
 @end
 @end
@@ -678,7 +694,11 @@ unsafe extern "C" fn @{cb.name|snake}_trampoline(
     @{a.name|snake|reserve}: *const c_char,
 @else
 @if a.vector
+@if a.elscalar
+    @{a.name|snake|reserve}: *const @{a.type|type}, @{a.name|snake|reserve}_len: usize,
+@else
     @{a.name|snake|reserve}: *const sys::ntg_@{a.type|type|snake}, @{a.name|snake|reserve}_len: usize,
+@end
 @else
 @if a.scalar
     @{a.name|snake|reserve}: @{a.type|type},

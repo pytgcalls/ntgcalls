@@ -13,21 +13,21 @@
 #undef snd_ctl_card_info_alloca
 #define snd_ctl_card_info_alloca(ptr)                           \
     do {                                                        \
-        *ptr = (snd_ctl_card_info_t*) __builtin_alloca(         \
-            LATE(snd_ctl_card_info_sizeof)()                    \
-        );                                                      \
-        std::memset(*ptr, 0, LATE(snd_ctl_card_info_sizeof)()); \
+        *(ptr) = (snd_ctl_card_info_t*) __builtin_alloca(         \
+            LATE(snd_ctl_card_info_sizeof)()                      \
+        );                                                        \
+        std::memset(*(ptr), 0, LATE(snd_ctl_card_info_sizeof)()); \
     } while (0)
 
 #undef snd_pcm_info_alloca
 #define snd_pcm_info_alloca(pInfo)                                                \
     do {                                                                          \
-        *pInfo = (snd_pcm_info_t*) __builtin_alloca(LATE(snd_pcm_info_sizeof)()); \
-        std::memset(*pInfo, 0, LATE(snd_pcm_info_sizeof)());                      \
+        *(pInfo) = (snd_pcm_info_t*) __builtin_alloca(LATE(snd_pcm_info_sizeof)()); \
+        std::memset(*(pInfo), 0, LATE(snd_pcm_info_sizeof)());                      \
     } while (0)
 
 namespace ntgcalls::media::devices {
-    AlsaDeviceModule::AlsaDeviceModule(const AudioDescription* desc, const bool is_capture, BaseSink* sink): BaseIO(sink), BaseDeviceModule(desc, is_capture), ThreadedReader(sink), AudioMixer(sink) {
+    AlsaDeviceModule::AlsaDeviceModule(const AudioDescription* desc, const bool is_capture, BaseSink* sink): BaseIO(sink), BaseDeviceModule(desc, is_capture), ContainerReader(sink), AudioDeviceWriter(sink) {
         try {
             device_id_ = device_metadata_["id"];
         } catch (...) {
@@ -65,7 +65,7 @@ namespace ntgcalls::media::devices {
         LATE(snd_pcm_close)(alsa_handle_);
     }
 
-    void AlsaDeviceModule::on_data(const bytes::unique_binary data) {
+    void AlsaDeviceModule::on_data(const bytes::unique_binary data, size_t) {
         LATE(snd_pcm_writei)(alsa_handle_, data.get(), sink_->frame_size() / (channels_ * sizeof(int16_t)));
     }
 
@@ -105,7 +105,7 @@ namespace ntgcalls::media::devices {
                     continue;
                 }
                 const char* dev_name = LATE(snd_ctl_card_info_get_name)(info);
-                auto id = "hw:" + std::to_string(card) + "," + std::to_string(dev);
+                const auto id = "hw:" + std::to_string(card) + "," + std::to_string(dev);
                 devices[id] = dev_name;
             }
             LATE(snd_ctl_close)(handle);
@@ -114,7 +114,7 @@ namespace ntgcalls::media::devices {
     }
 
     std::vector<DeviceInfo> AlsaDeviceModule::get_devices() {
-        auto append_device = [](std::vector<DeviceInfo>& devices, const char* name, const char* desc, const bool is_capture) {
+        const auto append_device = [](std::vector<DeviceInfo>& devices, const char* name, const char* desc, const bool is_capture) {
             const json metadata = {
                 {"is_microphone", is_capture},
                 {"id", name},
@@ -122,8 +122,8 @@ namespace ntgcalls::media::devices {
             devices.emplace_back(desc, metadata.dump());
         };
         std::vector<DeviceInfo> devices;
-        auto capture_devices = get_devices(SND_PCM_STREAM_CAPTURE);
-        auto playback_devices = get_devices(SND_PCM_STREAM_PLAYBACK);
+        const auto capture_devices = get_devices(SND_PCM_STREAM_CAPTURE);
+        const auto playback_devices = get_devices(SND_PCM_STREAM_PLAYBACK);
         for (const auto& [id, name] : capture_devices) {
             append_device(devices, id.c_str(), name.c_str(), true);
         }
@@ -135,14 +135,16 @@ namespace ntgcalls::media::devices {
 
     void AlsaDeviceModule::open() {
         if (is_capture_) {
-            run([this](const int64_t size) {
-                auto device_data = bytes::make_unique_binary(size);
-                if (const auto err = LATE(snd_pcm_readi)(alsa_handle_, device_data.get(), size / (channels_ * sizeof(int16_t))); err < 0) {
-                    throw MediaDeviceError("cannot read from audio interface (" + std::string(LATE(snd_strerror)(static_cast<int>(err))) + ")");
-                }
-                return std::move(device_data);
-            });
+            ContainerReader::open();
         }
+    }
+
+    bytes::unique_binary AlsaDeviceModule::read(const int64_t size) {
+        auto device_data = bytes::make_unique_binary(size);
+        if (const auto err = LATE(snd_pcm_readi)(alsa_handle_, device_data.get(), size / (channels_ * sizeof(int16_t))); err < 0) {
+            throw MediaDeviceError("cannot read from audio interface (" + std::string(LATE(snd_strerror)(static_cast<int>(err))) + ")");
+        }
+        return std::move(device_data);
     }
 } // ntgcalls::media::devices
 

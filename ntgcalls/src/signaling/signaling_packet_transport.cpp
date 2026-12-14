@@ -40,7 +40,7 @@ namespace ntgcalls::signaling {
         return false;
     }
 
-    int SignalingPacketTransport::SendPacket(const char* data, const size_t len, const webrtc::AsyncSocketPacketOptions& options, int flags) {
+    int SignalingPacketTransport::SendPacket(const char* data, const size_t len, const webrtc::AsyncSocketPacketOptions& options, int) {
         emit_data_(bytes::binary(data, data + len));
         webrtc::SentPacketInfo sent_packet;
         sent_packet.packet_id = options.packet_id;
@@ -48,11 +48,11 @@ namespace ntgcalls::signaling {
         return static_cast<int>(len);
     }
 
-    int SignalingPacketTransport::SetOption(webrtc::Socket::Option opt, int value) {
+    int SignalingPacketTransport::SetOption(webrtc::Socket::Option, int) {
         return 0;
     }
 
-    bool SignalingPacketTransport::GetOption(webrtc::Socket::Option opt, int* value) {
+    bool SignalingPacketTransport::GetOption(webrtc::Socket::Option, int*) {
         return false;
     }
 
@@ -76,23 +76,23 @@ namespace ntgcalls::signaling {
         return false;
     }
 
-    bool SignalingPacketTransport::GetDtlsRole(webrtc::SSLRole* role) const {
+    bool SignalingPacketTransport::GetDtlsRole(webrtc::SSLRole*) const {
         return false;
     }
 
-    bool SignalingPacketTransport::SetDtlsRole(webrtc::SSLRole role) {
+    bool SignalingPacketTransport::SetDtlsRole(webrtc::SSLRole) {
         return false;
     }
 
-    bool SignalingPacketTransport::GetSslVersionBytes(int* version) const {
+    bool SignalingPacketTransport::GetSslVersionBytes(int*) const {
         return false;
     }
 
-    bool SignalingPacketTransport::GetSrtpCryptoSuite(int* cipher) const {
+    bool SignalingPacketTransport::GetSrtpCryptoSuite(int*) const {
         return false;
     }
 
-    bool SignalingPacketTransport::GetSslCipherSuite(int* cipher) const {
+    bool SignalingPacketTransport::GetSslCipherSuite(int*) const {
         return false;
     }
 
@@ -104,7 +104,7 @@ namespace ntgcalls::signaling {
         return 0;
     }
 
-    bool SignalingPacketTransport::SetLocalCertificate(const webrtc::scoped_refptr<webrtc::RTCCertificate>& certificate) {
+    bool SignalingPacketTransport::SetLocalCertificate(const webrtc::scoped_refptr<webrtc::RTCCertificate>&) {
         return false;
     }
 
@@ -112,7 +112,7 @@ namespace ntgcalls::signaling {
         return nullptr;
     }
 
-    webrtc::RTCError SignalingPacketTransport::SetRemoteParameters(absl::string_view digest_alg, const uint8_t* digest, size_t digest_len, std::optional<webrtc::SSLRole> role) {
+    webrtc::RTCError SignalingPacketTransport::SetRemoteParameters(absl::string_view, const uint8_t*, size_t, std::optional<webrtc::SSLRole>) {
         return webrtc::RTCError::OK();
     }
 
@@ -124,7 +124,7 @@ namespace ntgcalls::signaling {
         return 0;
     }
 
-    bool SignalingPacketTransport::AppendSrtpKeyingMaterial(webrtc::ZeroOnFreeBuffer<unsigned char>& keying_material) {
+    bool SignalingPacketTransport::AppendSrtpKeyingMaterial(webrtc::ZeroOnFreeBuffer<unsigned char>&) {
         return false;
     }
 

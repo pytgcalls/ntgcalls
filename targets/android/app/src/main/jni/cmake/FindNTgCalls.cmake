@@ -19,5 +19,6 @@ set(_DIRS
 set_target_properties(
     NTgCalls::ntgcalls PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${_DIRS}"
+    INTERFACE_LINK_LIBRARIES z
     IMPORTED_LOCATION "${NTGCALLS_LIB}"
 )

@@ -16,7 +16,7 @@ namespace wrtc::video_factory {
         mutable std::mutex mutex_;
 
     public:
-        explicit VideoEncoderFactory(const std::vector<VideoEncoderConfig>& encoders): encoders_(encoders) {};
+        explicit VideoEncoderFactory(const std::vector<VideoEncoderConfig>& encoders): encoders_(encoders) {}
 
         std::unique_ptr<webrtc::VideoEncoder> Create(const webrtc::Environment& env, const webrtc::SdpVideoFormat& format) override;
 

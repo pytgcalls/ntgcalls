@@ -2,7 +2,6 @@
 // Created by Lauren on 05/09/24.
 //
 
-#include <utility>
 #include <wrtc/interfaces/media/tracks/media_track_interface.hpp>
 
 namespace wrtc::interfaces::media::tracks {

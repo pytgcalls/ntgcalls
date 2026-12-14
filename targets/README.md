@@ -94,6 +94,7 @@ name **is** the folder name, `setup.py` auto-discovers `targets/*/`.
 | `base` | strip namespace (`a.b.C` / `a::b::C` → `C`) | — |
 | `slash` | `a.b.C` → `a/b/C` | — |
 | `type` | apply the active `@typemap` | `ntg_CallInfo` |
+| `box` | apply the active `@boxmap`, falling back to `@typemap` | `Integer` |
 | `reserve` | escape language keywords (see below) | — |
 | `conv#MAP#typepath` | apply a `@wrapmap` named MAP | see below |
 
@@ -125,7 +126,13 @@ prefix, everything else passes through:
 @end
 
 @skip m.name in calls,other    inside @for: skip the rest of THIS iteration
+
+@include signature.inc          paste a shared fragment (path relative to the template)
 ```
+
+Fragments used by more than one template (e.g. the C prototype shared by the
+header and the source) live in a `.inc` file next to them and are pulled in with
+`@include`, before rendering, so they can hold any directive.
 
 > `@if` tests **truthiness of a fact**, not equality. There is no `==`. To
 > exclude specific items by name, use `@skip`.
@@ -231,28 +238,40 @@ Top-level lists: `classes`, `structs`, `enums`, `excs`, `callbacks`,
 | `m.ret` | schema return type |
 | `m.isvoid` | returns `Void` |
 | `m.retstring` / `m.retbytes` / `m.retvector` / `m.retscalar` / `m.retmap` | return category |
+| `m.retseq` | returns a sequence (bytes, vector or map): pointer + length out params |
 | `m.retelcpp` | C++ element type (vector return) |
 | `m.retmapkey` / `m.retmapval` | schema key/value types (map return) |
 | `m.params` | input params |
 | `m.hasconv` | a param is a struct or vector (needs a value-conversion pass) |
 | `m.args` | async-enriched args (pybind: `.byval`, `.bytes`, `.bytetype`, `.optional`) |
 
-> Platform-specific methods (e.g. desktop-only) aren't a fact, exclude them per
-> target with `@skip m.name in <names>`.
+> Platform-specific methods never need a skip. Wrap the declaration in the C++
+> header with `#ifdef X`, `#ifndef X` or `#if [!]defined(X)` (`#else` works too):
+> the schema records it as `// @if !X`, and a target that lists `X` under
+> `defines` in its `build.cfg` `[options]` never sees the method (nor a callback
+> only that method used). Every other target keeps it.
+>
+> Templates that describe another target without generating it (the per-language
+> docs) declare it with `@target <name>`: every method then gets `m.available`,
+> true when its `m.guard` holds under that target's `defines`.
 
 ### param (`m.params`) → `p`
 `p.name`, `p.type`, `p.sep` (`,` between, empty on last), `p.scalar`,
 `p.string`, `p.bytes`, `p.vector`, `p.elcpp` (vector element C++ type).
 
 ### `structs` → `s`
-`s.name`, `s.cpp`, `s.ns` (namespace), `s.fields`, `s.ctorargs`, `s.ctorable`.
+`s.name`, `s.cpp`, `s.ns` (namespace), `s.fields`, `s.ctorargs`, `s.ctorable`,
+`s.trailingopt` (the last fields are optional, so a shorter constructor can
+default them). Each ctor arg also has `a.trailing`.
 > Structs are **topologically sorted**: a struct's by-value dependencies come
 > first, safe to emit in order.
 
 ### field (`s.fields`) → `f`
 `f.name`, `f.cpp` (C++ member name), `f.type`, `f.sep`, `f.scalar`, `f.string`,
 `f.bytes`, `f.vector`, `f.optional`, `f.isstruct` (nested struct, not enum),
-`f.elcpp`, `f.cpptype`, `f.intenum`.
+`f.elcpp`, `f.cpptype`, `f.intenum`, `f.optscalar` (optional scalar),
+`f.trailing` (optional and only optional fields follow), `f.leadsep` (like
+`f.sep`, but over the non-trailing fields only).
 
 ### `enums` → `e`   (members `e.members` → `mem`)
 `e.name`, `e.cpp`, `e.ns`, `e.emit` (skip if false), `e.members`;

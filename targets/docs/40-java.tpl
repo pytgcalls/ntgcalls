@@ -1,3 +1,4 @@
+@target android
 @config banner =
 @typemap Vector<*> = java.util.List&lt;*&gt;
 @typemap Map<*,*> = java.util.Map&lt;*, *&gt;
@@ -22,8 +23,19 @@
 @typemap wrtc.* = *
 @typemap webrtc.* = *
 @typemap * = *
+@boxmap int = Integer
+@boxmap uint = Integer
+@boxmap int8 = Integer
+@boxmap uint8 = Integer
+@boxmap int16 = Integer
+@boxmap uint16 = Integer
+@boxmap long = Long
+@boxmap ulong = Long
+@boxmap double = Double
+@boxmap bool = Boolean
 @for m in docpages
 @file @{config.frag_dir}/@{m.docid}.java.xml
+@if m.available
     <lang-block language="java">
         <category-title noref="true">
 @if m.static
@@ -89,6 +101,11 @@
 @end
         </subtext>
     </lang-block>
+@else
+    <lang-block language="java">
+        <subtext>Not available on Android.</subtext>
+    </lang-block>
+@end
 @endfile
 @end
 @for s in structs
@@ -102,8 +119,8 @@
                 <pg-title>PARAMETERS</pg-title>
                 <subtext>
 @for f in s.fields
-@if f.optional
-                    <category-title><shi>@{f.type|type}</shi> <ref><sb>@{f.cpp}</sb></ref></category-title>
+@if f.optscalar
+                    <category-title><shi>@{f.type|box}</shi> <ref><sb>@{f.cpp}</sb></ref></category-title>
 @else
                     <category-title><shi>@{f.type|type}</shi> <ref><sb>@{f.cpp}</sb></ref></category-title>
 @end
@@ -113,6 +130,23 @@
 @end
                 </subtext>
             </category>
+        </subtext>
+    </lang-block>
+@endfile
+@end
+@for u in unions
+@file @{config.frag_dir}/union-@{u.docid}.java.xml
+    <lang-block language="java">
+        <category-title noref="true">
+            <shi>interface</shi> <ref src="class"><sb>@{u.name}</sb></ref>
+        </category-title>
+        <subtext>
+            <pg-title>ONE OF</pg-title>
+            <subtext>
+@for a in u.alts
+                <category-title><ref><sb>@{a.name}</sb></ref></category-title>
+@end
+            </subtext>
         </subtext>
     </lang-block>
 @endfile
@@ -141,6 +175,7 @@
 @end
 @for m in docpages
 @file @{config.frag_dir}/example-@{m.docid}.java.xml
+@if m.available
 import io.github.pytgcalls.NTgCalls;
 
 @if m.iscb
@@ -182,6 +217,9 @@ app.@{m.name}(
 app.@{m.name}();
 @end
 @end
+@end
+@else
+// Not available on Android
 @end
 @endfile
 @end

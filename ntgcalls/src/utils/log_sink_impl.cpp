@@ -8,10 +8,10 @@
 #include <rtc_base/ref_counted_object.h>
 
 namespace ntgcalls::utils {
-    webrtc::scoped_refptr<LogSink> LogSink::instance_ = nullptr;
     std::mutex LogSink::mutex_{};
     uint32_t LogSink::references_ = 0;
     wrtc::utils::synchronized_callback<void(LogSink::LogMessage)> LogSink::on_log_message_{};
+    webrtc::scoped_refptr<LogSink> LogSink::instance_ = nullptr;
 
     LogSink::LogSink() {
         thread_ = wrtc::utils::SafeThread::Create();
@@ -100,11 +100,11 @@ namespace ntgcalls::utils {
                 return;
             }
             (void) on_log_message_({
-                parse_severity(severity),
-                extension == "cpp" ? Source::Self : Source::WebRTC,
-                file_name,
-                line_num,
-                parsed_message,
+                .level = parse_severity(severity),
+                .source = extension == "cpp" ? Source::Self : Source::WebRTC,
+                .file = file_name,
+                .line = line_num,
+                .message = parsed_message,
             });
         });
     }
@@ -127,7 +127,7 @@ namespace ntgcalls::utils {
 
     void LogSink::get_or_create() {
         const std::lock_guard lock(mutex_);
-        references_++;
+        ++references_;
         if (references_ == 1) {
             instance_ = webrtc::scoped_refptr<LogSink>(new webrtc::RefCountedObject<LogSink>());
         }
@@ -135,7 +135,7 @@ namespace ntgcalls::utils {
 
     void LogSink::un_ref() {
         const std::lock_guard lock(mutex_);
-        references_--;
+        --references_;
         if (!references_) {
             instance_ = nullptr;
         }

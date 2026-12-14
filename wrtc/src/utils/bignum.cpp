@@ -42,17 +42,10 @@ namespace openssl {
     }
 
     void BigNum::set_mod_exp(const BigNum& base, const BigNum& power, const BigNum& m, const Context& context) const {
-        if (base.failed() || power.failed() || m.failed()) {
-            failed_ = true;
-        } else if (base.is_negative() || power.is_negative() || m.is_negative()) {
-            failed_ = true;
-        } else if (!BN_mod_exp(raw(), base.raw(), power.raw(), m.raw(), context.raw())) {
-            failed_ = true;
-        } else if (is_negative()) {
-            failed_ = true;
-        } else {
-            failed_ = false;
-        }
+        failed_ = base.failed() || power.failed() || m.failed() ||
+                  base.is_negative() || power.is_negative() || m.is_negative() ||
+                  !BN_mod_exp(raw(), base.raw(), power.raw(), m.raw(), context.raw()) ||
+                  is_negative();
     }
 
     void BigNum::set_sub(const BigNum& a, const BigNum& b) const {

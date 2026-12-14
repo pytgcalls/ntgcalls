@@ -9,11 +9,12 @@ The prebuilt binaries (Python wheels, npm packages, Android AAR, C shared/static
 | Component | Version | License | Upstream source | Build scripts and configuration | Platforms |
 |---|---|---|---|---|---|
 | WebRTC | 157.8103.4.1 | BSD-3-Clause | <https://webrtc.googlesource.com/src> | <https://github.com/pytgcalls/webrtc-build> | All |
-| Boost | 1.92.1 | BSL-1.0 | <https://github.com/boostorg/boost> | <https://github.com/pytgcalls/boost> | All |
+| Boost | 1.92.2 | BSL-1.0 | <https://github.com/boostorg/boost> | <https://github.com/pytgcalls/boost> | All |
 | LLVM libc++ / libc++abi | - | Apache-2.0 WITH LLVM-exception | <https://github.com/llvm/llvm-project> | - | Linux, macOS, Android |
-| FFmpeg | 9.0.2 | LGPL-2.1-or-later | <https://github.com/FFmpeg/FFmpeg> | <https://github.com/pytgcalls/ffmpeg> | All |
+| FFmpeg | 9.1.0 | LGPL-2.1-or-later | <https://github.com/FFmpeg/FFmpeg> | <https://github.com/pytgcalls/ffmpeg> | All |
 | Opus | 1.6.1 | BSD-3-Clause | <https://github.com/xiph/opus> | <https://github.com/pytgcalls/ffmpeg> | All |
 | nv-codec-headers | 13.1.15.0 | MIT | <https://github.com/FFmpeg/nv-codec-headers> | <https://github.com/pytgcalls/ffmpeg> | Linux, Windows |
+| AMF | 1.5.3 | MIT | <https://github.com/GPUOpen-LibrariesAndSDKs/AMF> | <https://github.com/pytgcalls/ffmpeg> | Linux, Windows |
 | libva | 2.24.1 | MIT | <https://github.com/intel/libva> | <https://github.com/pytgcalls/ffmpeg> | Linux |
 | libvdpau | 1.5 | MIT | <https://gitlab.freedesktop.org/vdpau/libvdpau> | <https://github.com/pytgcalls/ffmpeg> | Linux |
 | OpenH264 | 2.7.0 | BSD-2-Clause | <https://github.com/cisco/openh264> | <https://github.com/pytgcalls/openh264> | Linux, macOS, Windows |
@@ -164,6 +165,42 @@ HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
+````
+
+### AMF
+
+````
+Notice Regarding Standards.  AMD does not provide a license or sublicense to
+any Intellectual Property Rights relating to any standards, including but not
+limited to any audio and/or video codec technologies such as MPEG-2, MPEG-4;
+AVC/H.264; HEVC/H.265; AAC decode/FFMPEG; AAC encode/FFMPEG; VC-1; and MP3
+(collectively, the "Media Technologies"). For clarity, you will pay any
+royalties due for such third party technologies, which may include the Media
+Technologies that are owed as a result of AMD providing the Software to you.
+
+This software uses libraries from the FFmpeg project under the LGPLv2.1.
+
+MIT license 
+
+Copyright (c) 2016 Advanced Micro Devices, Inc. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ````
 
 ### libva

@@ -13,7 +13,7 @@
     LATESYM_GET(webrtc::adm_linux_pulse::PulseAudioSymbolTable, GetPulseSymbolTable(), sym)
 
 namespace ntgcalls::media::devices {
-    PulseDeviceModule::PulseDeviceModule(const AudioDescription* desc, const bool is_capture, BaseSink* sink): BaseIO(sink), BaseDeviceModule(desc, is_capture), BaseReader(sink), AudioMixer(sink) {
+    PulseDeviceModule::PulseDeviceModule(const AudioDescription* desc, const bool is_capture, BaseSink* sink): BaseIO(sink), BaseDeviceModule(desc, is_capture), BaseReader(sink), AudioDeviceWriter(sink) {
         pulse_connection_ = std::make_unique<utils::PulseConnection>();
         RTC_LOG(LS_VERBOSE) << "PulseAudio version: " << pulse_connection_->get_version();
 
@@ -40,7 +40,7 @@ namespace ntgcalls::media::devices {
     }
 
     std::vector<DeviceInfo> PulseDeviceModule::get_devices() {
-        auto append_device = [](std::vector<DeviceInfo>& devices, std::string name, const std::string& desc, const bool is_capture) {
+        const auto append_device = [](std::vector<DeviceInfo>& devices, std::string name, const std::string& desc, const bool is_capture) {
             const json metadata = {
                 {"is_microphone", is_capture},
                 {"id", name},
@@ -48,8 +48,8 @@ namespace ntgcalls::media::devices {
             devices.emplace_back(desc, metadata.dump());
         };
         const auto pulse_connection = std::make_unique<utils::PulseConnection>();
-        auto record_devices = pulse_connection->get_record_devices();
-        auto play_devices = pulse_connection->get_play_devices();
+        const auto record_devices = pulse_connection->get_record_devices();
+        const auto play_devices = pulse_connection->get_play_devices();
         pulse_connection->disconnect();
         std::vector<DeviceInfo> devices;
         for (const auto& [fst, snd] : record_devices) {
@@ -67,12 +67,12 @@ namespace ntgcalls::media::devices {
         pulse_connection_->start(sink_->frame_size());
         if (is_capture_) {
             pulse_connection_->on_data([this](bytes::unique_binary data) {
-                data_callback_(std::move(data), {});
+                data_callback_(std::move(data), sink_->frame_size(), {});
             });
         }
     }
 
-    void PulseDeviceModule::on_data(const bytes::unique_binary data) {
+    void PulseDeviceModule::on_data(const bytes::unique_binary data, size_t) {
         if (!running_) return;
         pulse_connection_->write_data(data, sink_->frame_size());
     }

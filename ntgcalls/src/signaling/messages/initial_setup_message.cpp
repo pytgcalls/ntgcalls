@@ -32,9 +32,9 @@ namespace ntgcalls::signaling::messages {
         message->supports_renomination = j["renomination"];
         for (const auto& fingerprint : j["fingerprints"]) {
             message->fingerprints.push_back({
-                fingerprint["hash"],
-                fingerprint["setup"],
-                fingerprint["fingerprint"],
+                .hash = fingerprint["hash"],
+                .setup = fingerprint["setup"],
+                .fingerprint = fingerprint["fingerprint"],
             });
         }
         return std::move(message);

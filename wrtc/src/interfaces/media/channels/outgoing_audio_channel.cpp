@@ -10,14 +10,16 @@ namespace wrtc::interfaces::media::channels {
     OutgoingAudioChannel::OutgoingAudioChannel(
         webrtc::Call* call,
         ChannelManager* channel_manager,
+        audio_factory::AudioEncoderFactory* encoder_factory,
         webrtc::RtpTransport* rtp_transport,
         const models::MediaContent& media_content,
         utils::SafeThread& network_thread,
         webrtc::LocalAudioSinkAdapter* sink,
         const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping,
         E2EEncryptor* encryptor,
-        const std::function<std::pair<uint8_t, bool>()>& get_audio_level_and_speech
-    ): ssrc_(media_content.ssrc), network_thread_(network_thread), sink_(sink) {
+        const std::function<std::pair<uint8_t, bool>()>& get_audio_level_and_speech,
+        const models::AudioEncoding& encoding
+    ): ssrc_(media_content.ssrc), network_thread_(network_thread), sink_(sink), encoding_(encoding), encoder_factory_(encoder_factory) {
         webrtc::AudioOptions audio_options;
         audio_options.echo_cancellation = false;
         audio_options.noise_suppression = false;
@@ -36,12 +38,23 @@ namespace wrtc::interfaces::media::channels {
             channel_->SetRtpTransport(rtp_transport);
         });
         std::vector<webrtc::Codec> codecs;
-        for (const auto& [id, name, clockrate, channels, feedbackTypes, parameters] : media_content.payload_types) {
+        for (const auto& [id, name, clockrate, channels, feedback_types, parameters] : media_content.payload_types) {
             if (name == "opus") {
                 webrtc::Codec codec = webrtc::CreateAudioCodec(id, name, clockrate, channels);
                 codec.SetParam(webrtc::kCodecParamUseInbandFec, 1);
-                codec.SetParam(webrtc::kCodecParamPTime, 60);
-                for (const auto& [type, subtype] : feedbackTypes) {
+                codec.SetParam(webrtc::kCodecParamPTime, packet_time(encoding.bitrate));
+                if (encoding.channel_count == 2) {
+                    codec.SetParam(webrtc::kCodecParamStereo, 1);
+                    codec.SetParam(webrtc::kCodecParamSPropStereo, 1);
+                }
+                if (encoding.passthrough) {
+                    queue_id_ = encoder_factory_->register_queue(encoding.passthrough);
+                    codec.SetParam(audio_factory::AudioEncoderFactory::kPassthroughParam, std::to_string(*queue_id_));
+                }
+                if (encoding.bitrate) {
+                    codec.SetParam(webrtc::kCodecParamMaxAverageBitrate, static_cast<int>(*encoding.bitrate));
+                }
+                for (const auto& [type, subtype] : feedback_types) {
                     codec.AddFeedbackParam(webrtc::FeedbackParam(type, subtype));
                 }
                 codecs.push_back(std::move(codec));
@@ -99,6 +112,15 @@ namespace wrtc::interfaces::media::channels {
         });
     }
 
+    int OutgoingAudioChannel::packet_time(const std::optional<uint32_t>& bitrate) {
+        for (const int ptime : {60, 40}) {
+            if (!bitrate || *bitrate / 8 * ptime / 1000 <= kMaxPayloadSize) {
+                return ptime;
+            }
+        }
+        return 20;
+    }
+
     void OutgoingAudioChannel::set_enabled(const bool enable) const {
         channel_->Enable(enable);
         network_thread_.BlockingCall([&] {
@@ -115,9 +137,16 @@ namespace wrtc::interfaces::media::channels {
             channel_ = nullptr;
         });
         sink_ = nullptr;
+        if (queue_id_) {
+            encoder_factory_->unregister_queue(*queue_id_);
+        }
     }
 
     uint32_t OutgoingAudioChannel::ssrc() const {
         return ssrc_;
+    }
+
+    models::AudioEncoding OutgoingAudioChannel::encoding() const {
+        return encoding_;
     }
 } // wrtc::interfaces::media::channels

@@ -14,7 +14,7 @@ namespace wrtc::interfaces::media::tracks {
     public:
         explicit MediaTrackInterface(const std::function<void(bool)>& enable_callback);
 
-        ~MediaTrackInterface();
+        virtual ~MediaTrackInterface();
 
         bool set_enabled(bool enable);
 

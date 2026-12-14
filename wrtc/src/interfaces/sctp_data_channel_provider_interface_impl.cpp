@@ -56,7 +56,7 @@ namespace wrtc::interfaces {
         return true;
     }
 
-    void SctpDataChannelProviderInterfaceImpl::OnDataReceived(int channel_id, const webrtc::DataMessageType type, const webrtc::CopyOnWriteBuffer& buffer) {
+    void SctpDataChannelProviderInterfaceImpl::OnDataReceived(int, const webrtc::DataMessageType type, const webrtc::CopyOnWriteBuffer& buffer) {
         assert(networkThread->IsCurrent());
         data_channel_->OnDataReceived(type, buffer);
     }
@@ -110,9 +110,9 @@ namespace wrtc::interfaces {
             if (!is_sctp_transport_started_) {
                 is_sctp_transport_started_ = true;
                 sctp_transport_->Start({
-                    5000,
-                    5000,
-                    262144,
+                    .local_port = 5000,
+                    .remote_port = 5000,
+                    .max_message_size = 262144,
                 });
             }
         }

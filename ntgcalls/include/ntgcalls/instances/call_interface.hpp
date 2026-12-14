@@ -4,11 +4,14 @@
 
 #pragma once
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <ntgcalls/media/stream_manager.hpp>
 #include <ntgcalls/models/connection_info.hpp>
 #include <ntgcalls/models/remote_source_state.hpp>
 #include <ntgcalls/signaling/messages/media_state_message.hpp>
 #include <wrtc/interfaces/network_interface.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::instances {
 
@@ -20,14 +23,23 @@ namespace ntgcalls::instances {
         wrtc::utils::synchronized_callback<void(ConnectionInfo)> connection_change_callback_;
         wrtc::utils::synchronized_callback<void(RemoteSource)> remote_source_callback_;
         wrtc::utils::SafeThread& update_thread_;
-        media::StreamManager::Status last_camera_state_ = media::StreamManager::Status::Idling;
-        media::StreamManager::Status last_screen_state_ = media::StreamManager::Status::Idling;
-        media::StreamManager::Status last_mic_state_ = media::StreamManager::Status::Idling;
+        std::optional<media::StreamManager::Status> last_camera_state_;
+        std::optional<media::StreamManager::Status> last_screen_state_;
+        std::optional<media::StreamManager::Status> last_mic_state_;
+        mutable std::mutex lifecycle_mutex_;
+        mutable std::mutex connection_mutex_;
+        bool stopped_ = false;
 
         void set_connection_observer(
             const std::shared_ptr<wrtc::interfaces::NetworkInterface>& conn,
             ConnectionInfo::Kind kind = ConnectionInfo::Kind::Normal
         );
+
+        std::shared_ptr<wrtc::interfaces::NetworkInterface> connection() const;
+
+        void set_connection(std::shared_ptr<wrtc::interfaces::NetworkInterface> conn);
+
+        bool is_current_connection(const std::shared_ptr<wrtc::interfaces::NetworkInterface>& conn, ConnectionInfo::Kind kind) const;
 
         static media::StreamManager::Status parse_video_state(signaling::messages::MediaStateMessage::VideoState state);
 
@@ -74,7 +86,7 @@ namespace ntgcalls::instances {
 
         virtual Type type() const = 0;
 
-        void send_external_frame(media::StreamManager::Device device, const bytes::binary& data, wrtc::models::FrameData frame_data) const;
+        void send_external_frame(media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData& frame_data) const;
 
         template<typename DestCallType, typename BaseCallType>
         static DestCallType* safe(const std::shared_ptr<BaseCallType>& call) {

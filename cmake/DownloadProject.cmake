@@ -11,19 +11,31 @@ function(DownloadProject)
         dst='${DOWNLOAD_OUTPUT_DIR}'")
         file(MAKE_DIRECTORY ${ARG_DOWNLOAD_DIR})
         message(STATUS "Using src='${ARG_URL}'")
-        file(DOWNLOAD
-                ${ARG_URL}
-                ${DOWNLOAD_OUTPUT_DIR}
-                SHOW_PROGRESS
-                STATUS status
-                LOG log
-        )
-        list(GET status 0 status_code)
+        foreach (attempt RANGE 1 5)
+            file(DOWNLOAD
+                    ${ARG_URL}
+                    ${DOWNLOAD_OUTPUT_DIR}
+                    SHOW_PROGRESS
+                    STATUS status
+                    LOG log
+            )
+            list(GET status 0 status_code)
+            list(GET status 1 status_string)
+            if (status_code EQUAL 0)
+                break()
+            endif ()
+            file(REMOVE ${DOWNLOAD_OUTPUT_DIR})
+            if (attempt LESS 5)
+                math(EXPR delay "${attempt} * 5")
+                message(WARNING "Downloading ${ARG_URL} failed (${status_string}), retrying in ${delay} seconds")
+                execute_process(COMMAND ${CMAKE_COMMAND} -E sleep ${delay})
+            endif ()
+        endforeach ()
         if(status_code EQUAL 0)
             message(STATUS "Downloading... done")
         else ()
             file(REMOVE_RECURSE ${ARG_DOWNLOAD_DIR})
-            message(FATAL_ERROR "Error: downloading '${url}' failed
+            message(FATAL_ERROR "Error: downloading '${ARG_URL}' failed
             status_code: ${status_code}
             status_string: ${status_string}
             log:

@@ -2,22 +2,78 @@
 // Created by Lauren on 02/04/24.
 //
 
+#include <algorithm>
+#include <array>
 #include <set>
+#include <absl/strings/match.h>
 #include <api/video/builtin_video_bitrate_allocator_factory.h>
+#include <media/base/media_constants.h>
 #include <wrtc/interfaces/native_connection.hpp>
 #include <wrtc/interfaces/media/channels/outgoing_video_channel.hpp>
+#include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
+
+constexpr std::array kGroupPassthroughCodecs = {
+    wrtc::models::Codec::VP8,
+    wrtc::models::Codec::H264,
+};
 
 namespace wrtc::interfaces::media::channels {
+    std::vector<std::string> OutgoingVideoChannel::preferred_codecs(const models::VideoEncoding& encoding, const std::vector<webrtc::Codec>& codecs, const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping, const bool encrypted, const bool negotiated) {
+        std::vector<std::string> preferences;
+        if (encoding.codec && (negotiated || std::ranges::find(kGroupPassthroughCodecs, *encoding.codec) != kGroupPassthroughCodecs.end())) {
+            const auto source = video_factory::PassthroughVideoEncoder::codec_name(*encoding.codec);
+            for (const auto& codec : codecs) {
+                if (absl::EqualsIgnoreCase(codec.name, source) && (!encrypted || payload_type_mapping.contains(codec.id))) {
+                    preferences.push_back(codec.name);
+                    break;
+                }
+            }
+        }
+        preferences.emplace_back(webrtc::kH265CodecName);
+        preferences.emplace_back(webrtc::kH264CodecName);
+        return preferences;
+    }
+
+    void OutgoingVideoChannel::cap_bitrate(webrtc::RtpParameters& parameters, const int max_bitrate) {
+        if (parameters.encodings.empty()) {
+            return;
+        }
+        int lower_sum = 0;
+        for (size_t i = 0; i + 1 < parameters.encodings.size(); i++) {
+            const int layer = std::max(std::min(kLowerLayerMaxBitrates[std::min(i, kLowerLayerMaxBitrates.size() - 1)], max_bitrate / 2 - lower_sum), 0);
+            parameters.encodings[i].max_bitrate_bps = layer;
+            lower_sum += layer;
+        }
+        parameters.encodings.back().max_bitrate_bps = max_bitrate - lower_sum;
+    }
+
+    std::vector<webrtc::RtpExtension> OutgoingVideoChannel::video_extensions(const std::vector<webrtc::RtpExtension>& extensions, const std::vector<webrtc::Codec>& codecs, const bool negotiated) {
+        if (negotiated || codecs.empty() || !absl::EqualsIgnoreCase(codecs.front().name, webrtc::kAv1CodecName)) {
+            return extensions;
+        }
+        if (std::ranges::any_of(extensions, [](const webrtc::RtpExtension& extension) {
+            return extension.uri == webrtc::RtpExtension::kDependencyDescriptorUri || extension.id == webrtc::RtpHeaderExtensionId(kDependencyDescriptorDefaultId);
+        })) {
+            return extensions;
+        }
+        auto result = extensions;
+        result.emplace_back(webrtc::RtpExtension::kDependencyDescriptorUri, webrtc::RtpHeaderExtensionId(kDependencyDescriptorDefaultId));
+        return result;
+    }
+
     OutgoingVideoChannel::OutgoingVideoChannel(
         webrtc::Call* call,
         ChannelManager* channel_manager,
+        video_factory::PassthroughEncoderFactory* encoder_factory,
         webrtc::RtpTransport* rtp_transport,
         const models::MediaContent& media_content,
         utils::SafeThread& network_thread,
         LocalVideoAdapter* sink,
         const std::map<int32_t, FrameTransformer::PayloadType>& payload_type_mapping,
-        E2EEncryptor* encryptor
-    ): ssrc_(media_content.ssrc), network_thread_(network_thread), sink_(sink) {
+        E2EEncryptor* encryptor,
+        const models::VideoEncoding& encoding,
+        const bool negotiated
+    ): ssrc_(media_content.ssrc), network_thread_(network_thread), sink_(sink), encoding_(encoding), encoder_factory_(encoder_factory) {
         webrtc::VideoOptions video_options;
         video_options.is_screencast = media_content.is_screen_cast();
         bitrate_allocator_factory_ = webrtc::CreateBuiltinVideoBitrateAllocatorFactory();
@@ -34,19 +90,27 @@ namespace wrtc::interfaces::media::channels {
             channel_->SetRtpTransport(rtp_transport);
         });
         std::vector<webrtc::Codec> unsorted_codecs;
-        for (const auto& [id, name, clockrate, channels, feedbackTypes, parameters] : media_content.payload_types) {
+        for (const auto& [id, name, clockrate, channels, feedback_types, parameters] : media_content.payload_types) {
             webrtc::Codec codec = webrtc::CreateVideoCodec(id, name);
             for (const auto& [fst, snd] : parameters) {
                 codec.SetParam(fst, snd);
             }
-            for (const auto& [type, subtype] : feedbackTypes) {
+            for (const auto& [type, subtype] : feedback_types) {
                 codec.AddFeedbackParam(webrtc::FeedbackParam(type, subtype));
+            }
+            if (encoding.passthrough) {
+                if (!queue_id_) {
+                    queue_id_ = encoder_factory_->register_queue(encoding.passthrough);
+                }
+                codec.SetParam(video_factory::PassthroughEncoderFactory::kPassthroughParam, std::to_string(*queue_id_));
+            }
+            encoding.acceleration.apply(codec.params);
+            if (encoding.max_bitrate) {
+                codec.SetParam(webrtc::kCodecParamMaxBitrate, std::to_string(*encoding.max_bitrate / 1000));
             }
             unsorted_codecs.push_back(std::move(codec));
         }
-        const std::vector<std::string> codec_preferences = {
-            webrtc::kH264CodecName
-        };
+        const auto codec_preferences = preferred_codecs(encoding, unsorted_codecs, payload_type_mapping, encryptor != nullptr, negotiated);
         std::vector<webrtc::Codec> codecs;
         for (const auto& name : codec_preferences) {
             for (const auto& codec : unsorted_codecs) {
@@ -61,8 +125,9 @@ namespace wrtc::interfaces::media::channels {
             }
         }
 
+        const auto rtp_extensions = video_extensions(media_content.rtp_extensions, codecs, negotiated);
         auto outgoing_video_description = std::make_unique<webrtc::VideoContentDescription>();
-        for (const auto& rtp_extension : media_content.rtp_extensions) {
+        for (const auto& rtp_extension : rtp_extensions) {
             outgoing_video_description->AddRtpHeaderExtension(rtp_extension);
         }
         outgoing_video_description->set_rtcp_mux(true);
@@ -72,7 +137,7 @@ namespace wrtc::interfaces::media::channels {
         outgoing_video_description->set_bandwidth(-1);
         webrtc::StreamParams video_send_stream_params;
         for (const auto& [semantics, ssrcs] : media_content.ssrc_groups) {
-            for (auto ssrc : ssrcs) {
+            for (const auto ssrc : ssrcs) {
                 if (!video_send_stream_params.has_ssrc(ssrc)) {
                     video_send_stream_params.ssrcs.push_back(ssrc);
                 }
@@ -84,7 +149,7 @@ namespace wrtc::interfaces::media::channels {
         outgoing_video_description->AddStream(video_send_stream_params);
 
         auto incoming_video_description = std::make_unique<webrtc::VideoContentDescription>();
-        for (const auto& rtp_extension : media_content.rtp_extensions) {
+        for (const auto& rtp_extension : rtp_extensions) {
             incoming_video_description->AddRtpHeaderExtension(webrtc::RtpExtension(rtp_extension.uri, rtp_extension.id));
         }
         incoming_video_description->set_rtcp_mux(true);
@@ -102,6 +167,9 @@ namespace wrtc::interfaces::media::channels {
         network_thread.BlockingCall([&] {
             webrtc::RtpParameters rtp_parameters = channel_->video_media_send_channel()->GetRtpSendParameters(ssrc_);
             rtp_parameters.degradation_preference = webrtc::DegradationPreference::MAINTAIN_RESOLUTION;
+            if (encoding.max_bitrate) {
+                cap_bitrate(rtp_parameters, static_cast<int>(*encoding.max_bitrate));
+            }
             channel_->video_media_send_channel()->SetRtpSendParameters(ssrc_, rtp_parameters);
 
             if (encryptor) {
@@ -141,6 +209,9 @@ namespace wrtc::interfaces::media::channels {
             bitrate_allocator_factory_ = nullptr;
         });
         sink_ = nullptr;
+        if (queue_id_) {
+            encoder_factory_->unregister_queue(*queue_id_);
+        }
     }
 
     void OutgoingVideoChannel::set_enabled(const bool enable) const {
@@ -152,5 +223,9 @@ namespace wrtc::interfaces::media::channels {
 
     uint32_t OutgoingVideoChannel::ssrc() const {
         return ssrc_;
+    }
+
+    models::VideoEncoding OutgoingVideoChannel::encoding() const {
+        return encoding_;
     }
 } // wrtc::interfaces::media::channels

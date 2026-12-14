@@ -9,7 +9,7 @@
 
 namespace ntgcalls::media {
 
-    class BaseReceiver {
+    class BaseReceiver: public std::enable_shared_from_this<BaseReceiver> {
     protected:
         std::mutex mutex_;
         std::weak_ptr<wrtc::interfaces::media::RemoteMediaInterface> weak_sink_;

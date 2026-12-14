@@ -4,8 +4,8 @@
 
 #include <bitset>
 #include <iterator>
-#include <rtc_base/checks.h>
 #include <rtc_base/base64.h>
+#include <rtc_base/checks.h>
 #include <wrtc/interfaces/mtproto/audio_streaming_part_internal.hpp>
 
 namespace wrtc::interfaces::mtproto {
@@ -86,7 +86,7 @@ namespace wrtc::interfaces::mtproto {
                     for (size_t i2 = 0; i2 < video_channels.size(); i2++) {
                         if (video_channels[i2]) {
                             endpoint_mapping_.insert(std::make_pair(endpoint_list[endpoint_index], static_cast<int32_t>(i2)));
-                            endpoint_index++;
+                            ++endpoint_index;
                         }
                     }
                 }
@@ -240,7 +240,7 @@ namespace wrtc::interfaces::mtproto {
             return;
         }
 
-        int ret = 0;
+        int ret;
         while (true) {
             ret = av_read_frame(input_format_context_, &packet_);
             if (ret < 0) {

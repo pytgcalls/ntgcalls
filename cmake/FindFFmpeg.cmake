@@ -9,6 +9,8 @@ set(AVCODEC_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avcodec${CMAKE_STATIC_LIBRARY_SUFF
 set(AVFORMAT_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avformat${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(AVUTIL_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avutil${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(SWRESAMPLE_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}swresample${CMAKE_STATIC_LIBRARY_SUFFIX})
+set(SWSCALE_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}swscale${CMAKE_STATIC_LIBRARY_SUFFIX})
+set(AVFILTER_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}avfilter${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(VA_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}va${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(VA_DRM_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}va-drm${CMAKE_STATIC_LIBRARY_SUFFIX})
 set(VDPAU_LIB ${CMAKE_STATIC_LIBRARY_PREFIX}vdpau${CMAKE_STATIC_LIBRARY_SUFFIX})
@@ -89,6 +91,18 @@ if(NOT TARGET ffmpeg::avformat)
             INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_SRC}/include"
             IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/${AVFORMAT_LIB}")
     target_link_libraries(ffmpeg::avformat INTERFACE ffmpeg::avcodec)
+    if (WINDOWS)
+        target_link_libraries(ffmpeg::avformat INTERFACE bcrypt ws2_32)
+        if (EXISTS "${FFMPEG_LIB_DIR}/z.lib")
+            if (NOT TARGET ffmpeg::zlib)
+                add_library(ffmpeg::zlib STATIC IMPORTED GLOBAL)
+                set_target_properties(ffmpeg::zlib PROPERTIES IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/z.lib")
+            endif ()
+            target_link_libraries(ffmpeg::avformat INTERFACE ffmpeg::zlib)
+        endif ()
+    elseif (ANDROID)
+        target_link_libraries(ffmpeg::avformat INTERFACE z)
+    endif ()
 
     if (IS_LINUX)
         set_target_properties(ffmpeg::avformat PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
@@ -114,5 +128,37 @@ if (NOT TARGET ffmpeg::swresample)
 
     if (IS_LINUX)
         set_target_properties(ffmpeg::swresample PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
+    endif ()
+endif ()
+
+if (NOT TARGET ffmpeg::swscale)
+    add_library(ffmpeg::swscale STATIC IMPORTED GLOBAL)
+    set_target_properties(ffmpeg::swscale PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_SRC}/include"
+            IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/${SWSCALE_LIB}")
+
+    if (IS_LINUX)
+        set_target_properties(ffmpeg::swscale PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
+    endif ()
+endif ()
+
+if (NOT TARGET ffmpeg::avfilter)
+    add_library(ffmpeg::avfilter STATIC IMPORTED GLOBAL)
+    set_target_properties(ffmpeg::avfilter PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_SRC}/include"
+            IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/${AVFILTER_LIB}")
+
+    foreach (PLACEBO_LIB placebo glslang glslang-default-resource-limits SPIRV MachineIndependent OSDependent GenericCodeGen)
+        set(PLACEBO_LIB_PATH "${FFMPEG_LIB_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}${PLACEBO_LIB}${CMAKE_STATIC_LIBRARY_SUFFIX}")
+        if (EXISTS ${PLACEBO_LIB_PATH})
+            target_link_libraries(ffmpeg::avfilter INTERFACE ${PLACEBO_LIB_PATH})
+        endif ()
+    endforeach ()
+    if (WINDOWS AND EXISTS "${FFMPEG_LIB_DIR}/placebo.lib")
+        target_link_libraries(ffmpeg::avfilter INTERFACE shlwapi)
+    endif ()
+
+    if (IS_LINUX)
+        set_target_properties(ffmpeg::avfilter PROPERTIES IMPORTED_LINK_INTERFACE_LIBRARIES "-Wl,-Bsymbolic")
     endif ()
 endif ()

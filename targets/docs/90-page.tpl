@@ -79,6 +79,24 @@
 </page>
 @endfile
 @end
+@for u in unions
+@file @{config.docs_out}/NTgCalls/@{u.section}/@{u.title}.xml
+<page>
+    <h1>@{u.title}</h1>
+@if u.hasdesc
+    <config id="@{u.descid}"/>
+@end
+    <separator/>
+    <h2>Details</h2>
+    <lang-tabs id="languages"/>
+@insert @{config.frag_dir}/union-@{u.docid}.python.xml
+@insert @{config.frag_dir}/union-@{u.docid}.c.xml
+@insert @{config.frag_dir}/union-@{u.docid}.node.xml
+@insert @{config.frag_dir}/union-@{u.docid}.java.xml
+@insert @{config.frag_dir}/union-@{u.docid}.rust.xml
+</page>
+@endfile
+@end
 @for e in enums
 @if e.emit
 @file @{config.docs_out}/NTgCalls/@{e.section}/@{e.title}.xml

@@ -14,6 +14,7 @@
 #include <wrtc/exceptions.hpp>
 #include <wrtc/interfaces/native_network_interface.hpp>
 #include <wrtc/interfaces/wrapped_dtls_srtp_transport.hpp>
+#include <wrtc/interfaces/media/tracks/encoded_track_interface.hpp>
 #include <wrtc/models/outgoing_video_format.hpp>
 
 namespace wrtc::interfaces {
@@ -60,7 +61,7 @@ namespace wrtc::interfaces {
                 }
                 strong_listener->dtls_ready_to_send(ready_to_send);
             });
-            strong->dtls_srtp_transport_->SubscribeRtcpPacketReceived(strong.get(), [weak](const webrtc::CopyOnWriteBuffer& packet, std::optional<webrtc::Timestamp> time, webrtc::EcnMarking) {
+            strong->dtls_srtp_transport_->SubscribeRtcpPacketReceived(strong.get(), [weak](const webrtc::CopyOnWriteBuffer& packet, std::optional<webrtc::Timestamp>, webrtc::EcnMarking) {
                 const auto strong_listener = weak.lock();
                 if (!strong_listener) {
                     return;
@@ -154,10 +155,10 @@ namespace wrtc::interfaces {
                 if (too_many_channels) {
                     int64_t min_activity = INT64_MAX;
                     const auto timestamp = webrtc::TimeMillis();
-                    for (const auto& [channelId, channel] : incoming_audio_channels_) {
+                    for (const auto& [channel_id, channel] : incoming_audio_channels_) {
                         if (const auto activity = channel->get_activity(); activity < min_activity && activity < timestamp - 1000) {
                             min_activity = activity;
-                            min_activity_channel_id = channelId;
+                            min_activity_channel_id = channel_id;
                         }
                     }
                 }
@@ -184,6 +185,7 @@ namespace wrtc::interfaces {
                 audio_channel = std::make_unique<media::channels::IncomingAudioChannel>(
                     call_.get(),
                     channel_manager_.get(),
+                    factory_->audio_decoder_factory(),
                     dtls_srtp_transport_.get(),
                     media_content,
                     network_thread(),
@@ -201,7 +203,7 @@ namespace wrtc::interfaces {
             }
             update_audio_source_count();
         } else if (is_addable && media_content.type == models::MediaContent::Type::Video) {
-            auto video_codecs = models::OutgoingVideoFormat::get_video_codecs(
+            const auto video_codecs = models::OutgoingVideoFormat::get_video_codecs(
                 available_video_formats_,
                 media_content.payload_types,
                 is_group_connection() && media_content.payload_types.empty()
@@ -217,6 +219,7 @@ namespace wrtc::interfaces {
                 video_channel = std::make_unique<media::channels::IncomingVideoChannel>(
                     call_.get(),
                     channel_manager_.get(),
+                    factory_->video_decoder_factory(),
                     dtls_srtp_transport_.get(),
                     media_content.ssrc_groups,
                     media_content.user_id,
@@ -242,7 +245,7 @@ namespace wrtc::interfaces {
         int audio_channels_count = 0;
         for (const auto& content : pending_content_ | std::views::values) {
             if (content.type == models::MediaContent::Type::Audio) {
-                audio_channels_count++;
+                ++audio_channels_count;
             }
         }
         if (audio_channels_count >= 10) {
@@ -328,8 +331,8 @@ namespace wrtc::interfaces {
         );
         set_port_allocator_flags(port_allocator_.get());
         port_allocator_->Initialize();
-        auto [stunServers, turnServers] = get_stun_and_turn_servers();
-        port_allocator_->SetConfiguration(stunServers, turnServers, candidate_pool_size(), webrtc::NO_PRUNE);
+        auto [stun_servers, turn_servers] = get_stun_and_turn_servers();
+        port_allocator_->SetConfiguration(stun_servers, turn_servers, candidate_pool_size(), webrtc::NO_PRUNE);
 
         webrtc::IceTransportInit ice_transport_init(environment());
         ice_transport_init.set_port_allocator(port_allocator_.get());
@@ -394,7 +397,7 @@ namespace wrtc::interfaces {
         dtls_srtp_transport_->SetDtlsTransports(dtls_transport_.get(), nullptr);
     }
 
-    void NativeNetworkInterface::handle_role_conflict() {
+    void NativeNetworkInterface::handle_role_conflict() const {
         assert(network_thread().IsCurrent());
         if (!transport_channel_ || is_group_connection()) {
             return;
@@ -446,9 +449,9 @@ namespace wrtc::interfaces {
                     const std::lock_guard lock(strong->mutex_);
                     pending_content = strong->pending_content_;
                 }
-                for (const auto& [endpoint, mediaContent] : pending_content) {
-                    if (mediaContent.type == models::MediaContent::Type::Audio) {
-                        strong->add_incoming_smart_source(endpoint, mediaContent, true);
+                for (const auto& [endpoint, media_content] : pending_content) {
+                    if (media_content.type == models::MediaContent::Type::Audio) {
+                        strong->add_incoming_smart_source(endpoint, media_content, true);
                     }
                 }
             } else {
@@ -489,14 +492,14 @@ namespace wrtc::interfaces {
                 pending_content = strong->pending_content_;
             }
             if (enable) {
-                for (const auto& [endpoint, mediaContent] : pending_content) {
-                    if (mediaContent.type == models::MediaContent::Type::Video && mediaContent.is_screen_cast() == is_screen_cast) {
-                        strong->add_incoming_smart_source(endpoint, mediaContent, true);
+                for (const auto& [endpoint, media_content] : pending_content) {
+                    if (media_content.type == models::MediaContent::Type::Video && media_content.is_screen_cast() == is_screen_cast) {
+                        strong->add_incoming_smart_source(endpoint, media_content, true);
                     }
                 }
             } else {
-                for (const auto& [endpoint, mediaContent] : pending_content) {
-                    if (mediaContent.type == models::MediaContent::Type::Video && mediaContent.is_screen_cast() == is_screen_cast) {
+                for (const auto& [endpoint, media_content] : pending_content) {
+                    if (media_content.type == models::MediaContent::Type::Video && media_content.is_screen_cast() == is_screen_cast) {
                         decltype(strong->incoming_video_channels_)::node_type removed_channel;
                         {
                             const std::lock_guard lock(strong->mutex_);
@@ -623,15 +626,32 @@ namespace wrtc::interfaces {
                 strong->outgoing_audio_tracks_.emplace_back(audio_track);
                 audio_track->AddSink(&strong->audio_sink_);
             });
-            return std::make_unique<media::tracks::MediaTrackInterface>([weak](const bool enable) {
-                const auto strong = weak.lock();
-                if (!strong) {
-                    return;
+            return std::make_unique<media::tracks::EncodedTrackInterface<models::AudioEncoding>>(
+                [weak](const bool enable) {
+                    const auto strong = weak.lock();
+                    if (!strong) {
+                        return;
+                    }
+                    strong->network_thread().BlockingCall([&] {
+                        if (strong->audio_channel_ != nullptr) {
+                            strong->audio_channel_->set_enabled(enable);
+                        }
+                    });
+                },
+                [weak](const models::AudioEncoding& encoding) {
+                    const auto strong = weak.lock();
+                    if (!strong) {
+                        return;
+                    }
+                    bool changed = false;
+                    strong->network_thread().BlockingCall([&] {
+                        changed = std::exchange(strong->audio_encoding_, encoding) != encoding && strong->audio_channel_ != nullptr;
+                    });
+                    if (changed) {
+                        strong->create_channels();
+                    }
                 }
-                if (strong->audio_channel_ != nullptr) {
-                    strong->audio_channel_->set_enabled(enable);
-                }
-            });
+            );
         }
         if (const auto video_track = dynamic_cast<webrtc::VideoTrackInterface*>(track.get())) {
             signaling_thread().BlockingCall([weak, video_track] {
@@ -642,15 +662,32 @@ namespace wrtc::interfaces {
                 strong->outgoing_video_tracks_.emplace_back(video_track);
                 video_track->AddOrUpdateSink(&strong->video_sink_, webrtc::VideoSinkWants());
             });
-            return std::make_unique<media::tracks::MediaTrackInterface>([weak](const bool enable) {
-                const auto strong = weak.lock();
-                if (!strong) {
-                    return;
+            return std::make_unique<media::tracks::EncodedTrackInterface<models::VideoEncoding>>(
+                [weak](const bool enable) {
+                    const auto strong = weak.lock();
+                    if (!strong) {
+                        return;
+                    }
+                    strong->network_thread().BlockingCall([&] {
+                        if (strong->video_channel_ != nullptr) {
+                            strong->video_channel_->set_enabled(enable);
+                        }
+                    });
+                },
+                [weak](const models::VideoEncoding& encoding) {
+                    const auto strong = weak.lock();
+                    if (!strong) {
+                        return;
+                    }
+                    bool changed = false;
+                    strong->network_thread().BlockingCall([&] {
+                        changed = std::exchange(strong->video_encoding_, encoding) != encoding && strong->video_channel_ != nullptr;
+                    });
+                    if (changed) {
+                        strong->create_channels();
+                    }
                 }
-                if (strong->video_channel_ != nullptr) {
-                    strong->video_channel_->set_enabled(enable);
-                }
-            });
+            );
         }
         throw RTCException("Unsupported track type");
     }
@@ -722,16 +759,16 @@ namespace wrtc::interfaces {
 
         if (!h264_formats.empty()) {
             std::ranges::sort(h264_formats, [](const webrtc::SdpVideoFormat& lhs, const webrtc::SdpVideoFormat& rhs) {
-                auto [lProfileLevelId, lPacketizationMode, lLevelAssymetryAllowed] = parse_h264_format_parameters(lhs);
-                auto [rProfileLevelId, rPacketizationMode, rLevelAssymetryAllowed] = parse_h264_format_parameters(rhs);
+                auto [l_profile_level_id, l_packetization_mode, l_level_assymetry_allowed] = parse_h264_format_parameters(lhs);
+                auto [r_profile_level_id, r_packetization_mode, r_level_assymetry_allowed] = parse_h264_format_parameters(rhs);
 
-                const int lhs_level_id_priority = get_h264_profile_level_id_priority(lProfileLevelId);
-                const int lhs_packetization_mode_priority = get_h264_packetization_mode_priority(lPacketizationMode);
-                const int lhs_level_assymetry_allowed_priority = get_h264_level_assymetry_allowed_priority(lLevelAssymetryAllowed);
+                const int lhs_level_id_priority = get_h264_profile_level_id_priority(l_profile_level_id);
+                const int lhs_packetization_mode_priority = get_h264_packetization_mode_priority(l_packetization_mode);
+                const int lhs_level_assymetry_allowed_priority = get_h264_level_assymetry_allowed_priority(l_level_assymetry_allowed);
 
-                const int rhs_level_id_priority = get_h264_profile_level_id_priority(rProfileLevelId);
-                const int rhs_packetization_mode_priority = get_h264_packetization_mode_priority(rPacketizationMode);
-                const int rhs_level_assymetry_allowed_priority = get_h264_level_assymetry_allowed_priority(rLevelAssymetryAllowed);
+                const int rhs_level_id_priority = get_h264_profile_level_id_priority(r_profile_level_id);
+                const int rhs_packetization_mode_priority = get_h264_packetization_mode_priority(r_packetization_mode);
+                const int rhs_level_assymetry_allowed_priority = get_h264_level_assymetry_allowed_priority(r_level_assymetry_allowed);
 
                 if (lhs_level_id_priority != rhs_level_id_priority) {
                     return lhs_level_id_priority < rhs_level_id_priority;

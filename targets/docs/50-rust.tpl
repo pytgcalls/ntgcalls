@@ -127,6 +127,23 @@
     </lang-block>
 @endfile
 @end
+@for u in unions
+@file @{config.frag_dir}/union-@{u.docid}.rust.xml
+    <lang-block language="rust">
+        <category-title noref="true">
+            <shi>pub enum</shi> <ref src="class"><sb>@{u.name}</sb></ref>
+        </category-title>
+        <subtext>
+            <pg-title>ONE OF</pg-title>
+            <subtext>
+@for a in u.alts
+                <category-title><ref>@{u.name}::<sb>@{a.tag|pascal}</sb></ref>(<shi>@{a.name}</shi>)</category-title>
+@end
+            </subtext>
+        </subtext>
+    </lang-block>
+@endfile
+@end
 @for e in enums
 @if e.emit
 @file @{config.frag_dir}/enum-@{e.docid}.rust.xml
@@ -172,10 +189,18 @@ NTgCalls::@{m.name|snake|reserve}(
 @for p in m.params
     @{p.name|snake|reserve}@{p.sep}
 @end
+@if m.async
+).await?;
+@else
 )?;
+@end
 @else
 @@mark@@
+@if m.async
+NTgCalls::@{m.name|snake|reserve}().await?;
+@else
 NTgCalls::@{m.name|snake|reserve}()?;
+@end
 @end
 @else
 let app = NTgCalls::new();

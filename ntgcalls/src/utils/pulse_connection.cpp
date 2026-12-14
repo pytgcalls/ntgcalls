@@ -12,6 +12,15 @@
 
 namespace ntgcalls::utils {
     PulseConnection::PulseConnection() {
+        try {
+            connect();
+        } catch (...) {
+            disconnect();
+            throw;
+        }
+    }
+
+    void PulseConnection::connect() {
         pa_main_loop_ = LATE(pa_threaded_mainloop_new)();
         if (!pa_main_loop_) {
             throw MediaDeviceError("Cannot create mainloop");
@@ -74,9 +83,8 @@ namespace ntgcalls::utils {
             return pa_server_version_;
         }
         pa_lock();
-        pa_operation* pa_operation = nullptr;
-        pa_operation = LATE(pa_context_get_server_info)(pa_context_, pa_server_info_callback, this);
-        wait_for_operation_completion(pa_operation);
+        pa_operation* operation = LATE(pa_context_get_server_info)(pa_context_, pa_server_info_callback, this);
+        wait_for_operation_completion(operation);
         pa_unlock();
         version_received_ = true;
         return pa_server_version_;
@@ -146,20 +154,18 @@ namespace ntgcalls::utils {
 
     std::map<std::string, std::string> PulseConnection::get_play_devices() {
         pa_lock();
-        pa_operation* pa_operation = nullptr;
         play_devices_.clear();
-        pa_operation = LATE(pa_context_get_sink_info_list)(pa_context_, pa_sink_info_callback, this);
-        wait_for_operation_completion(pa_operation);
+        pa_operation* operation = LATE(pa_context_get_sink_info_list)(pa_context_, pa_sink_info_callback, this);
+        wait_for_operation_completion(operation);
         pa_unlock();
         return play_devices_;
     }
 
     std::map<std::string, std::string> PulseConnection::get_record_devices() {
         pa_lock();
-        pa_operation* pa_operation = nullptr;
         record_devices_.clear();
-        pa_operation = LATE(pa_context_get_source_info_list)(pa_context_, pa_source_info_callback, this);
-        wait_for_operation_completion(pa_operation);
+        pa_operation* operation = LATE(pa_context_get_source_info_list)(pa_context_, pa_source_info_callback, this);
+        wait_for_operation_completion(operation);
         pa_unlock();
         return record_devices_;
     }
@@ -226,9 +232,11 @@ namespace ntgcalls::utils {
             LATE(pa_stream_unref)(stream_);
             stream_ = nullptr;
         }
-        LATE(pa_context_disconnect)(pa_context_);
-        LATE(pa_context_unref)(pa_context_);
-        pa_context_ = nullptr;
+        if (pa_context_) {
+            LATE(pa_context_disconnect)(pa_context_);
+            LATE(pa_context_unref)(pa_context_);
+            pa_context_ = nullptr;
+        }
         pa_unlock();
         LATE(pa_threaded_mainloop_stop)(pa_main_loop_);
         LATE(pa_threaded_mainloop_free)(pa_main_loop_);

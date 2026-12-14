@@ -221,7 +221,7 @@ namespace ntgcalls::e2e {
         const int32_t limit_permissions
     ) {
         if (block.height == 0) {
-            group_state = chain::GroupState{{}, Permissions::AllPermissions};
+            group_state = chain::GroupState{.participants = {}, .external_permissions = Permissions::AllPermissions};
         }
         std::optional<tl::PublicKeyBytes> signer = block.signature_public_key;
         if (!signer && group_state != chain::GroupState{}) {

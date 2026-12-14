@@ -2,12 +2,13 @@
 // Created by Lauren on 01/10/24.
 //
 
+#include <algorithm>
 #include <random>
+#include <absl/strings/match.h>
+#include <media/base/media_constants.h>
 #include <modules/rtp_rtcp/source/rtp_header_extensions.h>
 #include <p2p/base/dtls_transport.h>
 #include <p2p/client/basic_port_allocator.h>
-#include <absl/strings/match.h>
-#include <media/base/media_constants.h>
 #include <rtc_base/time_utils.h>
 #include <wrtc/exceptions.hpp>
 #include <wrtc/interfaces/group_connection.hpp>
@@ -164,7 +165,7 @@ namespace wrtc::interfaces {
         const std::weak_ptr weak(shared_from_this());
         network_thread().PostTask([weak, candidate] {
             const auto strong = std::static_pointer_cast<const GroupConnection>(weak.lock());
-            if (!strong) {
+            if (!strong || strong->closed_) {
                 return;
             }
             strong->transport_channel_->AddRemoteCandidate(candidate);
@@ -175,7 +176,7 @@ namespace wrtc::interfaces {
         const std::weak_ptr weak(shared_from_this());
         network_thread().PostTask([weak, remote_ice_parameters = std::move(remote_ice_parameters), fingerprint = std::move(fingerprint)] {
             const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
-            if (!strong) {
+            if (!strong || strong->closed_) {
                 return;
             }
             strong->remote_parameters_ = remote_ice_parameters;
@@ -192,10 +193,11 @@ namespace wrtc::interfaces {
     }
 
     void GroupConnection::connect_media_stream() {
-        if (!mtproto_stream_) {
+        const auto stream = media_stream();
+        if (!stream) {
             throw RTCException("MTProto stream not initialized");
         }
-        mtproto_stream_->connect();
+        stream->connect();
 
         const std::weak_ptr weak(shared_from_this());
         network_thread().PostDelayedTask(
@@ -216,10 +218,9 @@ namespace wrtc::interfaces {
         const std::weak_ptr weak(shared_from_this());
         switch (kind) {
         case ConnectionMode::Rtc:
-            if (mtproto_stream_) {
+            if (media_stream()) {
                 RTC_LOG(LS_INFO) << "Migrating to RTC connection";
-                mtproto_stream_->close();
-                mtproto_stream_ = nullptr;
+                close_media_stream();
                 already_connected_ = false;
                 if (const auto audio_sink = remote_audio_sink_.lock()) {
                     audio_sink->update_audio_source_count(0);
@@ -235,42 +236,47 @@ namespace wrtc::interfaces {
             });
             break;
         case ConnectionMode::Stream:
-        case ConnectionMode::Rtmp:
-            mtproto_stream_ = std::make_shared<mtproto::MTProtoStream>(signaling_thread(), connection_mode_ == ConnectionMode::Rtmp);
-            mtproto_stream_->on_audio_frame([weak](std::unique_ptr<models::AudioFrame> frame) {
-                const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
-                if (!strong) {
-                    return;
-                }
-                if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
-                    audio_sink->send_data(std::move(frame));
-                }
-            });
-            mtproto_stream_->on_video_frame([weak](const uint32_t ssrc, const bool is_presentation, std::unique_ptr<webrtc::VideoFrame> frame) {
-                const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
-                if (!strong) {
-                    return;
-                }
-                if (is_presentation) {
-                    if (const auto video_sink = strong->remote_screen_cast_sink_.lock()) {
-                        video_sink->send_frame(ssrc, std::move(frame));
+        case ConnectionMode::Rtmp: {
+                auto stream = std::make_shared<mtproto::MTProtoStream>(signaling_thread(), connection_mode_ == ConnectionMode::Rtmp);
+                stream->on_audio_frame([weak](std::unique_ptr<models::AudioFrame> frame) {
+                    const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
+                    if (!strong) {
+                        return;
                     }
-                } else {
-                    if (const auto video_sink = strong->remote_video_sink_.lock()) {
-                        video_sink->send_frame(ssrc, std::move(frame));
+                    if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
+                        audio_sink->send_data(std::move(frame));
                     }
+                });
+                stream->on_video_frame([weak](const uint32_t ssrc, const bool is_presentation, std::unique_ptr<webrtc::VideoFrame> frame) {
+                    const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
+                    if (!strong) {
+                        return;
+                    }
+                    if (is_presentation) {
+                        if (const auto video_sink = strong->remote_screen_cast_sink_.lock()) {
+                            video_sink->send_frame(ssrc, std::move(frame));
+                        }
+                    } else {
+                        if (const auto video_sink = strong->remote_video_sink_.lock()) {
+                            video_sink->send_frame(ssrc, std::move(frame));
+                        }
+                    }
+                });
+                stream->on_update_audio_source_count([weak](const int count) {
+                    const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
+                    if (!strong) {
+                        return;
+                    }
+                    if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
+                        audio_sink->update_audio_source_count(count);
+                    }
+                });
+                {
+                    const std::lock_guard lock(stream_mutex_);
+                    mtproto_stream_ = std::move(stream);
                 }
-            });
-            mtproto_stream_->on_update_audio_source_count([weak](const int count) {
-                const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
-                if (!strong) {
-                    return;
-                }
-                if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
-                    audio_sink->update_audio_source_count(count);
-                }
-            });
-            break;
+                break;
+        }
         default:
             throw RTCException("Invalid connection mode");
         }
@@ -278,32 +284,32 @@ namespace wrtc::interfaces {
     }
 
     void GroupConnection::send_broadcast_part(const int64_t segment_id, const int32_t part_id, const models::MediaSegment::Part::Status status, const bool quality_update, const std::optional<bytes::binary>& data) const {
-        if (mtproto_stream_) {
-            mtproto_stream_->send_broadcast_part(segment_id, part_id, status, quality_update, data);
+        if (const auto stream = media_stream()) {
+            stream->send_broadcast_part(segment_id, part_id, status, quality_update, data);
         } else {
             throw RTCException("MTProto stream not initialized");
         }
     }
 
     void GroupConnection::on_request_broadcast_part(const std::function<void(models::SegmentPartRequest)>& callback) const {
-        if (mtproto_stream_) {
-            mtproto_stream_->on_request_broadcast_part(callback);
+        if (const auto stream = media_stream()) {
+            stream->on_request_broadcast_part(callback);
         } else {
             throw RTCException("MTProto stream not initialized");
         }
     }
 
     void GroupConnection::send_broadcast_timestamp(const int64_t timestamp) const {
-        if (mtproto_stream_) {
-            mtproto_stream_->send_broadcast_timestamp(timestamp);
+        if (const auto stream = media_stream()) {
+            stream->send_broadcast_timestamp(timestamp);
         } else {
             throw RTCException("MTProto stream not initialized");
         }
     }
 
     void GroupConnection::on_request_broadcast_timestamp(const std::function<void()>& callback) const {
-        if (mtproto_stream_) {
-            mtproto_stream_->on_request_broadcast_time(callback);
+        if (const auto stream = media_stream()) {
+            stream->on_request_broadcast_time(callback);
         } else {
             throw RTCException("MTProto stream not initialized");
         }
@@ -344,7 +350,6 @@ namespace wrtc::interfaces {
 
     void GroupConnection::rtp_packet_received(const webrtc::RtpPacketReceived& packet) {
         if (is_presentation_) {
-            // TODO: Support for system audio
             return;
         }
         const std::string endpoint = std::to_string(packet.Ssrc());
@@ -385,6 +390,10 @@ namespace wrtc::interfaces {
         (void) request_participants_callback_(std::move(request));
     }
 
+    void GroupConnection::create_channels() {
+        create_channels(media_config_);
+    }
+
     void GroupConnection::create_channels(const ResponsePayload::Media& media) {
         const std::weak_ptr weak(shared_from_this());
         network_thread().BlockingCall([weak, &media] {
@@ -408,7 +417,7 @@ namespace wrtc::interfaces {
                 }
             }
         });
-        if (audio_channel_ && audio_channel_->ssrc() != outgoing_audio_ssrc_) {
+        if (audio_channel_ && (audio_channel_->ssrc() != outgoing_audio_ssrc_ || audio_channel_->encoding() != audio_encoding_)) {
             audio_channel_ = nullptr;
         }
         models::MediaContent audio_content;
@@ -420,17 +429,19 @@ namespace wrtc::interfaces {
             audio_channel_ = std::make_unique<media::channels::OutgoingAudioChannel>(
                 call_.get(),
                 channel_manager_.get(),
+                factory_->audio_encoder_factory(),
                 dtls_srtp_transport_.get(),
                 audio_content,
                 network_thread(),
                 &audio_sink_,
                 payload_type_mapping_,
                 encryptor_,
-                nullptr
+                nullptr,
+                audio_encoding_
             );
         }
 
-        if (video_channel_ && video_channel_->ssrc() != outgoing_video_ssrc_) {
+        if (video_channel_ && (video_channel_->ssrc() != outgoing_video_ssrc_ || video_channel_->encoding() != video_encoding_)) {
             video_channel_ = nullptr;
         }
 
@@ -444,12 +455,15 @@ namespace wrtc::interfaces {
             video_channel_ = std::make_unique<media::channels::OutgoingVideoChannel>(
                 call_.get(),
                 channel_manager_.get(),
+                factory_->video_encoder_factory(),
                 dtls_srtp_transport_.get(),
                 video_content,
                 network_thread(),
                 &video_sink_,
                 payload_type_mapping_,
-                encryptor_
+                encryptor_,
+                video_encoding_,
+                false
             );
         }
     }
@@ -462,16 +476,20 @@ namespace wrtc::interfaces {
                 return;
             }
             strong->audio_ssrc_to_user_id_.clear();
-            for (const auto& [userID, ssrc] : audio_ssrcs) {
-                strong->audio_ssrc_to_user_id_[ssrc] = userID;
-                if (auto endpoint = std::to_string(ssrc); strong->pending_audio_ssrcs_.erase(ssrc) && !strong->incoming_audio_channels_.contains(endpoint)) {
-                    strong->add_incoming_audio(userID, ssrc, endpoint);
+            for (const auto& [user_id, ssrc] : audio_ssrcs) {
+                strong->audio_ssrc_to_user_id_[ssrc] = user_id;
+                if (const auto endpoint = std::to_string(ssrc); strong->pending_audio_ssrcs_.erase(ssrc) && !strong->incoming_audio_channels_.contains(endpoint)) {
+                    strong->add_incoming_audio(user_id, ssrc, endpoint);
                 }
             }
         });
     }
 
     uint32_t GroupConnection::add_incoming_video(const int64_t user_id, const std::string& endpoint, const std::vector<models::SsrcGroup>& ssrc_groups) {
+        if (std::ranges::all_of(ssrc_groups, [](const models::SsrcGroup& group) { return group.ssrcs.empty(); })) {
+            RTC_LOG(LS_WARNING) << "Ignoring incoming video " << endpoint << " without ssrcs";
+            return 0;
+        }
         const std::weak_ptr weak(shared_from_this());
         return network_thread().BlockingCall([weak, user_id, endpoint, ssrc_groups]() -> uint32_t {
             const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
@@ -490,8 +508,8 @@ namespace wrtc::interfaces {
             media_content.ssrc_groups = ssrc_groups;
             media_content.payload_types = strong->media_config_.video_payload_types;
             media_content.rtp_extensions = strong->media_config_.video_rtp_extensions;
-            if (strong->mtproto_stream_) {
-                strong->mtproto_stream_->add_incoming_video(
+            if (const auto stream = strong->media_stream()) {
+                stream->add_incoming_video(
                     endpoint,
                     media_content.main_ssrc(),
                     media_content.is_screen_cast()
@@ -510,16 +528,15 @@ namespace wrtc::interfaces {
             if (!strong) {
                 return false;
             }
-            if (strong->mtproto_stream_) {
-                return strong->mtproto_stream_->remove_incoming_video(endpoint);
+            if (const auto stream = strong->media_stream()) {
+                return stream->remove_incoming_video(endpoint);
             }
-            decltype(strong->incoming_video_channels_)::node_type removed_channel;
             {
                 const std::lock_guard lock(strong->mutex_);
                 if (!strong->pending_content_.contains(endpoint)) {
                     return false;
                 }
-                removed_channel = strong->incoming_video_channels_.extract(endpoint);
+                auto const removed_channel = strong->incoming_video_channels_.extract(endpoint);
                 strong->pending_content_.erase(endpoint);
             }
             return true;
@@ -545,16 +562,16 @@ namespace wrtc::interfaces {
     }
 
     void GroupConnection::enable_audio_incoming(const bool enable) {
-        if (mtproto_stream_) {
-            mtproto_stream_->enable_audio_incoming(enable);
+        if (const auto stream = media_stream()) {
+            stream->enable_audio_incoming(enable);
         } else {
             NativeNetworkInterface::enable_audio_incoming(enable);
         }
     }
 
     void GroupConnection::enable_video_incoming(const bool enable, const bool is_screen_cast) {
-        if (mtproto_stream_) {
-            mtproto_stream_->enable_video_incoming(enable, is_screen_cast);
+        if (const auto stream = media_stream()) {
+            stream->enable_video_incoming(enable, is_screen_cast);
         } else {
             NativeNetworkInterface::enable_video_incoming(enable, is_screen_cast);
         }
@@ -575,9 +592,9 @@ namespace wrtc::interfaces {
                 {
                     const std::lock_guard lock(strong->mutex_);
                     const auto timestamp = webrtc::TimeMillis();
-                    for (const auto& [channelId, channel] : strong->incoming_audio_channels_) {
+                    for (const auto& [channel_id, channel] : strong->incoming_audio_channels_) {
                         if (channel->get_activity() < timestamp - 1000) {
-                            remove_channels.push_back(channelId);
+                            remove_channels.push_back(channel_id);
                         }
                     }
                 }
@@ -596,11 +613,24 @@ namespace wrtc::interfaces {
 
     void GroupConnection::close() {
         outgoing_video_ssrc_groups_.clear();
-        if (mtproto_stream_) {
-            mtproto_stream_->close();
-            mtproto_stream_ = nullptr;
-        }
+        close_media_stream();
         NativeNetworkInterface::close();
+    }
+
+    std::shared_ptr<mtproto::MTProtoStream> GroupConnection::media_stream() const {
+        const std::lock_guard lock(stream_mutex_);
+        return mtproto_stream_;
+    }
+
+    void GroupConnection::close_media_stream() {
+        std::shared_ptr<mtproto::MTProtoStream> stream;
+        {
+            const std::lock_guard lock(stream_mutex_);
+            stream = std::move(mtproto_stream_);
+        }
+        if (stream) {
+            stream->close();
+        }
     }
 
     ResponsePayload::Media GroupConnection::get_media_config() const {
@@ -615,7 +645,7 @@ namespace wrtc::interfaces {
         return false;
     }
 
-    bool GroupConnection::get_custom_parameter_bool(const std::string& name) const {
+    bool GroupConnection::get_custom_parameter_bool(const std::string&) const {
         return false;
     }
 

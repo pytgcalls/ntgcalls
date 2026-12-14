@@ -14,12 +14,7 @@ namespace wrtc::interfaces::mtproto {
             if (stream_info_->events[i].offset < 0) {
                 continue;
             }
-            size_t end_offset = 0;
-            if (i == stream_info_->events.size() - 1) {
-                end_offset = data.size();
-            } else {
-                end_offset = stream_info_->events[i + 1].offset;
-            }
+            const size_t end_offset = i == stream_info_->events.size() - 1 ? data.size() : stream_info_->events[i + 1].offset;
             if (end_offset <= stream_info_->events[i].offset) {
                 continue;
             }
@@ -159,8 +154,8 @@ namespace wrtc::interfaces::mtproto {
 
     std::optional<std::string> VideoStreamingPartState::read_serialized_string(const bytes::binary& data, int& offset) {
         if (const auto tmp = read_bytes_as_int32(data, offset, 1)) {
-            int padding_bytes = 0;
-            int length = 0;
+            int padding_bytes;
+            int length;
             if (tmp.value() == 254) {
                 if (const auto len = read_bytes_as_int32(data, offset, 3)) {
                     length = len.value();

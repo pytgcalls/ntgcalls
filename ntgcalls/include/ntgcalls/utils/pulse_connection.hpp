@@ -15,9 +15,9 @@
 namespace ntgcalls::utils {
 
     class PulseConnection {
-        pa_threaded_mainloop* pa_main_loop_;
-        pa_mainloop_api* pa_main_loop_api_;
-        pa_context* pa_context_;
+        pa_threaded_mainloop* pa_main_loop_ = nullptr;
+        pa_mainloop_api* pa_main_loop_api_ = nullptr;
+        pa_context* pa_context_ = nullptr;
         char pa_server_version_[32]{};
         std::atomic_bool version_received_, running_, pa_state_changed_ = false;
         pa_stream* stream_{};
@@ -25,6 +25,8 @@ namespace ntgcalls::utils {
         std::map<std::string, std::string> play_devices_, record_devices_;
         wrtc::utils::synchronized_callback<void(bytes::unique_binary)> data_callback_;
         bool is_capture_ = false;
+
+        void connect();
 
         void pa_lock() const;
 

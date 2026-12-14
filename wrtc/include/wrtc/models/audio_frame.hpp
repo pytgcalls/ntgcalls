@@ -5,6 +5,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace wrtc::models {
 
@@ -16,8 +17,14 @@ namespace wrtc::models {
         int sample_rate = 0;
         size_t channels = 0;
         int64_t absolute_capture_timestamp_ms = 0;
+        bool encoded = false;
 
         explicit AudioFrame(uint32_t ssrc);
+
+        void own_data();
+
+    private:
+        std::vector<uint8_t> storage_;
     };
 
 } // wrtc::models

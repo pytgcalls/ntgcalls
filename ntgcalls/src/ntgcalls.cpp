@@ -2,15 +2,23 @@
 // Created by Lauren on 22/08/23.
 //
 
-#include <ntgcalls/ntgcalls.hpp>
 #include <ntgcalls/exceptions.hpp>
-#include <ntgcalls/media/devices/media_device.hpp>
+#include <ntgcalls/ntgcalls.hpp>
+#include <ntgcalls/instances/conference_call.hpp>
 #include <ntgcalls/instances/group_call.hpp>
 #include <ntgcalls/instances/p2p_call.hpp>
-#include <ntgcalls/instances/conference_call.hpp>
+#include <ntgcalls/media/containers/libav/libav_probe.hpp>
+#include <ntgcalls/media/devices/media_device.hpp>
 #include <ntgcalls/p2p/dh_config.hpp>
 #include <ntgcalls/utils/g_lib_loop_manager.hpp>
 #include <wrtc/video_factory/video_factory_config.hpp>
+#ifndef IS_ANDROID
+#include <wrtc/video_factory/ffmpeg/gpu_catalog.hpp>
+#else
+#include <wrtc/utils/java_context.hpp>
+#include <wrtc/video_factory/software_device.hpp>
+#include <wrtc/video_factory/hardware/android/video_factory.hpp>
+#endif
 
 namespace ntgcalls {
     NTgCalls::NTgCalls() {
@@ -35,6 +43,12 @@ namespace ntgcalls {
             remote_source_callback_ = nullptr;
             broadcast_timestamp_callback_ = nullptr;
             request_broadcast_part_callback_ = nullptr;
+            request_participants_callback_ = nullptr;
+            outbound_block_callback_ = nullptr;
+            subchain_request_callback_ = nullptr;
+            update_emojis_callback_ = nullptr;
+            e2e_failure_callback_ = nullptr;
+            e2e_participants_callback_ = nullptr;
             frames_callback_ = nullptr;
             hardware_info_ = nullptr;
         }
@@ -81,7 +95,7 @@ namespace ntgcalls {
                 END_WORKER_NO_LOG
             });
             if (connections_[chat_id]->type() & instances::CallInterface::Type::Conference) {
-                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_request_participants([this, chat_id](wrtc::models::ParticipantsRequest request) {
+                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_request_participants([this, chat_id](const wrtc::models::ParticipantsRequest& request) {
                     WORKER("onRequestParticipants", update_thread_, this, chat_id, request)
                     (void) request_participants_callback_(chat_id, request);
                     END_WORKER
@@ -94,6 +108,16 @@ namespace ntgcalls {
                 safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_subchain_request([this, chat_id](e2e::SubchainRequest subchain_request) {
                     WORKER("onSubchainRequest", update_thread_, this, chat_id, subchain_request)
                     (void) subchain_request_callback_(chat_id, subchain_request);
+                    END_WORKER
+                });
+                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_e2e_failure([this, chat_id] {
+                    WORKER("onE2EFailure", update_thread_, this, chat_id)
+                    (void) e2e_failure_callback_(chat_id);
+                    END_WORKER
+                });
+                safe_call<instances::ConferenceCall>(connections_[chat_id].get())->on_e2e_participants([this, chat_id](const std::vector<int64_t>& participants) {
+                    WORKER("onE2EParticipants", update_thread_, this, chat_id, participants)
+                    (void) e2e_participants_callback_(chat_id, participants);
                     END_WORKER
                 });
             }
@@ -193,6 +217,18 @@ namespace ntgcalls {
         return result;
     }
 
+    std::string NTgCalls::rejoin(const int64_t chat_id) {
+        const auto call = safe_connection(chat_id);
+        if (call->type() & instances::CallInterface::Type::Conference) {
+            throw InvalidParams("Conference calls must be rejoined with rejoin_conference");
+        }
+        return safe_call<instances::GroupCall>(call)->rejoin();
+    }
+
+    p2p::ConferenceJoinParams NTgCalls::rejoin_conference(const int64_t chat_id, const std::optional<bytes::binary>& last_block) {
+        return safe_call<instances::ConferenceCall>(safe_connection(chat_id))->rejoin_conference(last_block);
+    }
+
     void NTgCalls::connect(const int64_t chat_id, const std::string& params, const bool is_presentation) {
         safe_call<instances::GroupCall>(safe_connection(chat_id))->connect(params, is_presentation);
     }
@@ -215,6 +251,10 @@ namespace ntgcalls {
 
     void NTgCalls::finish_subchain_request(const int64_t chat_id, const int subchain) {
         return safe_call<instances::ConferenceCall>(safe_connection(chat_id))->finish_subchain_request(subchain);
+    }
+
+    bytes::binary NTgCalls::create_remove_block(const int64_t chat_id, const std::vector<int64_t>& user_ids) {
+        return safe_call<instances::ConferenceCall>(safe_connection(chat_id))->create_remove_block(user_ids);
     }
 
     void NTgCalls::set_stream_sources(const int64_t chat_id, const media::StreamManager::Mode mode, const media::MediaDescription& media) {
@@ -247,6 +287,18 @@ namespace ntgcalls {
 
     std::string NTgCalls::get_emojis_fingerprint(const int64_t chat_id) {
         return safe_call<instances::E2EInterface>(safe_connection(chat_id))->get_fingerprint_emojis();
+    }
+
+    std::vector<int64_t> NTgCalls::get_e2e_participants(const int64_t chat_id) {
+        return safe_call<instances::ConferenceCall>(safe_connection(chat_id))->get_e2e_participants();
+    }
+
+    bytes::binary NTgCalls::encrypt_message(const int64_t chat_id, const bytes::binary& data) {
+        return safe_call<instances::ConferenceCall>(safe_connection(chat_id))->encrypt_message(data);
+    }
+
+    bytes::binary NTgCalls::decrypt_message(const int64_t chat_id, const int64_t user_id, const bytes::binary& data) {
+        return safe_call<instances::ConferenceCall>(safe_connection(chat_id))->decrypt_message(user_id, data);
     }
 
     void NTgCalls::on_stream_end(const std::function<void(int64_t, media::StreamManager::Type, media::StreamManager::Device)>& callback) {
@@ -304,6 +356,16 @@ namespace ntgcalls {
         subchain_request_callback_ = callback;
     }
 
+    void NTgCalls::on_e2e_failure(const std::function<void(int64_t)>& callback) {
+        const std::lock_guard lock(mutex_);
+        e2e_failure_callback_ = callback;
+    }
+
+    void NTgCalls::on_e2e_participants(const std::function<void(int64_t, std::vector<int64_t>)>& callback) {
+        const std::lock_guard lock(mutex_);
+        e2e_participants_callback_ = callback;
+    }
+
     void NTgCalls::on_update_emojis(const std::function<void(int64_t, std::string)>& callback) {
         const std::lock_guard lock(mutex_);
         update_emojis_callback_ = callback;
@@ -321,7 +383,7 @@ namespace ntgcalls {
         safe_call<instances::P2PCall>(safe_connection(chat_id))->send_signaling_data(msg_key);
     }
 
-    void NTgCalls::send_external_frame(const int64_t chat_id, const media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData frame_data) {
+    void NTgCalls::send_external_frame(const int64_t chat_id, const media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData& frame_data) {
         safe_connection(chat_id)->send_external_frame(device, data, frame_data);
     }
 
@@ -402,11 +464,11 @@ namespace ntgcalls {
 
     p2p::Protocol NTgCalls::get_protocol() {
         return {
-            92,
-            92,
-            true,
-            true,
-            signaling::Signaling::supported_versions(),
+            .min_layer = 92,
+            .max_layer = 92,
+            .udp_p2p = true,
+            .udp_reflector = true,
+            .library_versions = signaling::Signaling::supported_versions(),
         };
     }
 
@@ -442,6 +504,22 @@ namespace ntgcalls {
         return "pong";
     }
 
+    media::MediaInfo NTgCalls::get_media_info(const std::string& path, const media::StreamManager::Mode mode) {
+        if (mode == media::StreamManager::Mode::Capture) {
+            return media::containers::LibAvProbe::input(path);
+        }
+        return media::containers::LibAvProbe::output(path);
+    }
+
+    std::vector<wrtc::models::GpuInfo> NTgCalls::get_gpus() {
+#ifndef IS_ANDROID
+        return ffmpeg::GpuCatalog::list();
+#else
+        auto* env = static_cast<JNIEnv*>(wrtc::utils::get_jni_env());
+        return {wrtc::video_factory::SoftwareDevice::info(android::create_software_video_decoder_factory(env)->GetSupportedFormats(), android::create_software_video_encoder_factory(env)->GetSupportedFormats())};
+#endif
+    }
+
     media::devices::MediaDevices NTgCalls::get_media_devices() {
         const auto devices = media::devices::MediaDevice::get_audio_devices();
         std::vector<media::devices::DeviceInfo> microphones, speakers;
@@ -453,10 +531,10 @@ namespace ntgcalls {
             }
         }
         return {
-            microphones,
-            speakers,
-            media::devices::MediaDevice::get_camera_devices(),
-            media::devices::MediaDevice::get_screen_devices()
+            .microphone = microphones,
+            .speaker = speakers,
+            .camera = media::devices::MediaDevice::get_camera_devices(),
+            .screen = media::devices::MediaDevice::get_screen_devices()
         };
     }
 } // ntgcalls

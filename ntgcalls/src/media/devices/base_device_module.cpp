@@ -7,7 +7,7 @@
 
 namespace ntgcalls::media::devices {
     BaseDeviceModule::BaseDeviceModule(const AudioDescription* desc, const bool is_capture): rate_(desc->sample_rate), channels_(desc->channel_count), is_capture_(is_capture) {
-        auto is_microphone = false;
+        bool is_microphone;
         try {
             device_metadata_ = json::parse(desc->input);
             is_microphone = device_metadata_["is_microphone"];

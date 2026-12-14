@@ -182,6 +182,23 @@
     </lang-block>
 @endfile
 @end
+@for u in unions
+@file @{config.frag_dir}/union-@{u.docid}.c.xml
+    <lang-block language="c">
+        <category-title noref="true">
+            <ref><shi language="c">struct</shi> <sb src="class">ntg_@{u.name|snake}</sb></ref>
+        </category-title>
+        <subtext>
+            <pg-title>ONE OF</pg-title>
+            <subtext>
+@for a in u.alts
+                <category-title><ref><sb>@{a.tag|snake}</sb></ref>: <shi language="c">ntg_@{a.name|snake}</shi> when <shi language="c">kind</shi> is <shi language="c">NTG_@{u.name|snake|upper}_@{a.tag|snake|upper}</shi></category-title>
+@end
+            </subtext>
+        </subtext>
+    </lang-block>
+@endfile
+@end
 @for e in enums
 @if e.emit
 @file @{config.frag_dir}/enum-@{e.docid}.c.xml
@@ -215,45 +232,19 @@ ntg_instance* handle = ntg_instance_create();
 ntg_on_@{m.cbtype|snake}(handle, &amp;@{m.name|snake}_callback, NULL);
 @else
 @if m.static
-@@mark@@
-ntg_result result = ntg_@{m.name|snake}(
-@for p in m.params
-@if p.bytes
-    @{p.name|snake}, @{p.name|snake}_len,
-@else
-@if p.vector
-    @{p.name|snake}, @{p.name|snake}_len,
-@else
-    @{p.name|snake},
-@end
-@end
-@end
-@if m.isvoid
-@else
-@if m.retbytes
-    &amp;out, &amp;out_len
-@else
-@if m.retvector
-    &amp;out, &amp;out_len
-@else
-@if m.retmap
-    &amp;out, &amp;out_len
-@else
-    &amp;out
-@end
-@end
-@end
-@end
-);
 @else
 ntg_instance* handle = ntg_instance_create();
 
+@end
 @@mark@@
 ntg_result result = ntg_@{m.name|snake}(
+@if m.static
+@else
 @if m.isvoid
     handle@{m.argsep}
 @else
     handle,
+@end
 @end
 @for p in m.params
 @if m.isvoid
@@ -280,22 +271,13 @@ ntg_result result = ntg_@{m.name|snake}(
 @end
 @if m.isvoid
 @else
-@if m.retbytes
-    &amp;out, &amp;out_len
-@else
-@if m.retvector
-    &amp;out, &amp;out_len
-@else
-@if m.retmap
+@if m.retseq
     &amp;out, &amp;out_len
 @else
     &amp;out
 @end
 @end
-@end
-@end
 );
-@end
 @end
 @endfile
 @end

@@ -62,20 +62,70 @@ package @{config.java_pkg}.@{s.ns};
 package @{config.java_pkg};
 @end
 
+@if s.unionof
+public class @{s.name} implements @{s.unionof} {
+@else
 public class @{s.name} {
+@end
 @for f in s.fields
+@if f.optscalar
+    public final @{f.type|box} @{f.cpp};
+@else
     public final @{f.type|type} @{f.cpp};
+@end
 @end
 
     public @{s.name}(
 @for f in s.fields
+@if f.optscalar
+        @{f.type|box} @{f.cpp}@{f.sep}
+@else
         @{f.type|type} @{f.cpp}@{f.sep}
+@end
 @end
     ) {
 @for f in s.fields
         this.@{f.cpp} = @{f.cpp};
 @end
     }
+@if s.trailingopt
+
+    public @{s.name}(
+@for f in s.fields
+@if f.trailing
+@else
+@if f.optscalar
+        @{f.type|box} @{f.cpp}@{f.leadsep}
+@else
+        @{f.type|type} @{f.cpp}@{f.leadsep}
+@end
+@end
+@end
+    ) {
+        this(
+@for f in s.fields
+@if f.trailing
+            null@{f.sep}
+@else
+            @{f.cpp}@{f.sep}
+@end
+@end
+        );
+    }
+@end
+}
+@endfile
+@end
+@for u in unions
+@if u.ns
+@file @{config.java_dir}/@{u.ns}/@{u.name}.java
+package @{config.java_pkg}.@{u.ns};
+@else
+@file @{config.java_dir}/@{u.name}.java
+package @{config.java_pkg};
+@end
+
+public interface @{u.name} {
 }
 @endfile
 @end
@@ -137,14 +187,17 @@ public class @{c.name} {
     }
 
 @for m in c.methods
-@skip m.name in enableGlibLoop
 @if m.static
     public static native @{m.ret|type} @{m.name}(
 @else
     public native @{m.ret|type} @{m.name}(
 @end
 @for p in m.params
+@if p.optional
+        @{p.type|box} @{p.name|camel}@{p.sep}
+@else
         @{p.type|type} @{p.name|camel}@{p.sep}
+@end
 @end
     );
 @end

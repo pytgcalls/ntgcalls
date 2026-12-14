@@ -15,10 +15,10 @@ on:
         default: all
         type: string
       wheels:
-        description: 'Build Python wheels'
+        description: 'Python wheels to build ("none", "all" or a comma list, e.g. cp314t,cp315t)'
         required: false
-        default: false
-        type: boolean
+        default: all
+        type: string
       use-blacksmith:
         description: 'Use Blacksmith runners (faster builds)'
         required: false
@@ -36,14 +36,16 @@ jobs:
     outputs:
       build-matrix: ${{ steps.set.outputs.build-matrix }}
       final-matrix: ${{ steps.set.outputs.final-matrix }}
+      wheels-matrix: ${{ steps.set.outputs.wheels-matrix }}
       has-build: ${{ steps.set.outputs.has-build }}
       has-final: ${{ steps.set.outputs.has-final }}
+      has-wheels: ${{ steps.set.outputs.has-wheels }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -55,11 +57,14 @@ jobs:
         run: |
           build="$(python setup.py -q matrix --targets='${{ inputs.targets }}' --platforms='${{ inputs.platforms }}')"
           final="$(python setup.py -q matrix --targets='${{ inputs.targets }}' --final)"
+          wheels="$(python setup.py -q matrix --platforms='${{ inputs.platforms }}' --wheels)"
           {
             echo "build-matrix=$build"
             echo "final-matrix=$final"
+            echo "wheels-matrix=$wheels"
             echo "has-build=$([ "$(echo "$build" | jq '.include | length')" -gt 0 ] && echo true || echo false)"
             echo "has-final=$([ "$(echo "$final" | jq '.include | length')" -gt 0 ] && echo true || echo false)"
+            echo "has-wheels=$([ "$(echo "$wheels" | jq '.include | length')" -gt 0 ] && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
 
   schema:
@@ -68,12 +73,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -84,7 +89,7 @@ jobs:
         run: python setup.py generate
 
       - name: Upload NTL schema
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ntgcalls-schema
           path: ntl-output/schema.ntl
@@ -106,12 +111,12 @@ jobs:
       matrix: ${{ fromJson(needs.setup.outputs.build-matrix) }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.container == ''
         id: python-setup
         with:
@@ -129,7 +134,7 @@ jobs:
 
       - name: Set up Node
         if: contains(matrix.tools, 'node') && !startsWith(matrix.shared_name, 'muslinux')
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
@@ -146,7 +151,7 @@ jobs:
 
       - name: Set up Java
         if: contains(matrix.tools, 'java')
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -172,7 +177,7 @@ jobs:
 
       - name: Upload artifact
         if: matrix.artifact != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: ./${{ matrix.output }}/*
@@ -180,11 +185,18 @@ jobs:
 
       - name: Upload secondary artifact
         if: matrix.artifact2 != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact2 }}
           path: ./${{ matrix.output2 }}/*
           if-no-files-found: error
+
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ntgcalls.${{ matrix.shared_name }}-${{ matrix.target }}_symbols
+          path: ./symbols/*
+          if-no-files-found: ignore
 
       - name: Resolve version
         id: version
@@ -211,8 +223,8 @@ jobs:
 
   publish-final:
     name: Publish Final (${{ matrix.target }})
-    needs: [ setup, schema, build ]
-    if: github.event.inputs.publish == 'true' && needs.setup.outputs.has-final == 'true'
+    needs: [ setup, schema, build, build-wheels ]
+    if: ${{ always() && github.event.inputs.publish == 'true' && needs.setup.outputs.has-final == 'true' && needs.build.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -222,25 +234,25 @@ jobs:
       matrix: ${{ fromJson(needs.setup.outputs.final-matrix) }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Download NTL schema
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ntgcalls-schema
           path: ntl-output
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
         with:
           python-version: "3.12"
 
       - name: Set up Node
         if: contains(matrix.tools, 'node')
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
@@ -251,7 +263,7 @@ jobs:
         shell: bash
 
       - name: Set up Maven Central Repository
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -259,12 +271,12 @@ jobs:
 
       - name: Set up Rust
         if: contains(matrix.tools, 'rust')
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Authenticate to crates.io
         id: crates-auth
         if: contains(matrix.tools, 'rust')
-        uses: rust-lang/crates-io-auth-action@v1
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Install Python Requirements
         run: |
@@ -292,7 +304,8 @@ jobs:
 
   build-wheels:
     name: Build Wheels (${{ matrix.shared_name }}) [${{ inputs.use-blacksmith == true && 'Blacksmith' || 'GitHub' }}]
-    if: github.event.inputs.wheels == 'true'
+    needs: setup
+    if: inputs.wheels != 'none' && inputs.wheels != '' && needs.setup.outputs.has-wheels == 'true'
     runs-on: ${{ inputs.use-blacksmith == true && matrix.blacksmith || matrix.os }}
     container:
       image: ${{ matrix.container }}
@@ -300,22 +313,15 @@ jobs:
       contents: read
     strategy:
       fail-fast: true
-      matrix:
-        include:
-          - { os: ubuntu-latest, blacksmith: blacksmith-4vcpu-ubuntu-2404, shared_name: linux-x86_64, cibw: manylinux_, container: ghcr.io/pytgcalls/ntgcalls/manylinux-x86_64:latest }
-          - { os: ubuntu-latest, blacksmith: blacksmith-4vcpu-ubuntu-2404, shared_name: muslinux-x86_64, cibw: musllinux_, container: ghcr.io/pytgcalls/ntgcalls/muslinux-x86_64:latest }
-          - { os: ubuntu-24.04-arm, blacksmith: blacksmith-4vcpu-ubuntu-2404-arm, shared_name: linux-arm64, cibw: manylinux_, container: ghcr.io/pytgcalls/ntgcalls/manylinux-arm64:latest }
-          - { os: ubuntu-24.04-arm, blacksmith: blacksmith-4vcpu-ubuntu-2404-arm, shared_name: muslinux-arm64, cibw: musllinux_, container: ghcr.io/pytgcalls/ntgcalls/muslinux-arm64:latest }
-          - { os: macos-latest, blacksmith: blacksmith-6vcpu-macos-15, shared_name: macos-arm64, cibw: macosx_, container: '' }
-          - { os: windows-2022, blacksmith: blacksmith-4vcpu-windows-2025, shared_name: windows-x86_64, cibw: '', container: '' }
+      matrix: ${{ fromJSON(needs.setup.outputs.wheels-matrix) }}
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.container == ''
         id: python-setup
         with:
@@ -344,35 +350,54 @@ jobs:
           }
         shell: powershell
 
+      - name: Select Python versions
+        id: cibw
+        run: |
+          spec="${{ inputs.wheels }}"
+          [ "$spec" = "all" ] && spec="cp3*"
+          build=""
+          for version in ${spec//,/ }; do
+            build="$build $version-${{ matrix.cibw }}*"
+          done
+          echo "build=${build# }" >> "$GITHUB_OUTPUT"
+        shell: bash
+
       - name: Build wheels
         run: ${{ steps.python.outputs.path }} -m cibuildwheel --output-dir wheelhouse
         env:
           CIBW_PROJECT_REQUIRES_PYTHON: ">=3.10"
-          CIBW_BUILD: cp3*-${{ matrix.cibw }}*
+          CIBW_BUILD: ${{ steps.cibw.outputs.build }}
           CIBW_TEST_COMMAND: python -m unittest discover -s {package}/tests
           CIBW_CONTAINER_ENGINE: none
           CIBW_ENVIRONMENT: "PYPI_TAGS=1"
-          CIBW_SKIP: "cp314t-win* cp315t-win*"
           CIBW_ARCHS_WINDOWS: "AMD64"
           MACOSX_DEPLOYMENT_TARGET: 14.0
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ntgcalls-${{ matrix.shared_name }}-wheels
           path: ./wheelhouse/*.whl
           if-no-files-found: error
 
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ntgcalls.${{ matrix.shared_name }}-python_symbols
+          path: ./symbols/*
+          if-no-files-found: ignore
+
   publish:
     name: Publish Release
     runs-on: ubuntu-latest
     needs: [ schema, build, build-wheels ]
-    if: ${{ always() && github.event.inputs.publish == 'true' && (needs.build.result == 'success' || needs.build-wheels.result == 'success') }}
+    if: ${{ always() && github.event.inputs.publish == 'true' && (needs.build.result == 'success' || needs.build-wheels.result == 'success') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     permissions:
       id-token: write
       contents: write
+      attestations: write
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
@@ -396,12 +421,12 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Download artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: tmp/
 
       - name: Prepare source distribution
-        if: github.event.inputs.wheels == 'true'
+        if: inputs.wheels != 'none' && inputs.wheels != ''
         run: |
           python3 -m pip install --upgrade setuptools
           python3 setup.py sdist
@@ -419,16 +444,47 @@ jobs:
             fi
           done
 
+      - name: Zip debug symbols
+        run: |
+          for dir in tmp/*_symbols; do
+            if [ -d "$dir" ]; then
+              name=$(basename "$dir" _symbols)
+              name=${name#ntgcalls.}
+              platform=${name%-*}
+              target=${name##*-}
+              mkdir -p "symbols-release/$platform/$target"
+              cp -r "$dir"/. "symbols-release/$platform/$target/"
+            fi
+          done
+          for dir in symbols-release/*; do
+            if [ -d "$dir" ]; then
+              platform=$(basename "$dir")
+              echo "$platform"
+              (cd "$dir" && zip -r -9 "../../releases/ntgcalls.${platform}_symbols.zip" .)
+            fi
+          done
+
       - name: Prepare schema asset
         if: hashFiles('tmp/ntgcalls-schema/schema.ntl') != ''
         run: |
           grep -v '^// Version' tmp/ntgcalls-schema/schema.ntl > releases/ntgcalls.ntl
           printf '\n// Version %s\n' "${{ steps.patch-version.outputs.version }}" >> releases/ntgcalls.ntl
 
+      - name: Attest build provenance
+        id: attest
+        if: hashFiles('releases/*') != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: releases/*
+
+      - name: Attach provenance
+        if: steps.attest.outputs.bundle-path != ''
+        run: cp "${{ steps.attest.outputs.bundle-path }}" releases/ntgcalls.intoto.jsonl
+
       - name: Create Release
         id: create-new-release
         if: hashFiles('releases/*') != ''
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@2a726e949f065e1636e2eec86a7436358080a028 # v3
         with:
           files: |
             ./releases/*
@@ -436,16 +492,17 @@ jobs:
           name: "NTgCalls auto build v${{ steps.patch-version.outputs.version }}"
           body: "These are the build files for the commit [${{ github.sha }}](https://github.com/${{ github.repository }}/commit/${{ github.sha }}).\nThese files were built during [this workflow run](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
           prerelease: ${{ steps.patch-version.outputs.is_dev }}
+          generate_release_notes: true
 
       - name: Extract artifacts
-        if: github.event.inputs.wheels == 'true'
+        if: inputs.wheels != 'none' && inputs.wheels != ''
         run: |
           mkdir -p dist
           find tmp -type f -name "*.whl" | xargs -I {} mv {} dist
 
       - name: Publish a Python distribution to PyPI.
-        if: github.event.inputs.wheels == 'true'
-        uses: pypa/gh-action-pypi-publish@release/v1
+        if: inputs.wheels != 'none' && inputs.wheels != ''
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
           packages-dir: dist/

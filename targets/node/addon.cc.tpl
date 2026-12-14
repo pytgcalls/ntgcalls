@@ -57,9 +57,27 @@ struct JsReader<std::vector<T>> {
     }
 };
 
+template<>
+struct JsReader<bytes::binary> {
+    static bytes::binary read(const Napi::Value& v) {
+        bytes::binary value;
+        from_js(v, value);
+        return value;
+    }
+};
+
 @for s in structs
 Napi::Value to_js(Napi::Env env, const @{s.cpp}& value);
 @end
+@for u in unions
+Napi::Value to_js(Napi::Env env, const @{u.cpp}& value);
+@end
+
+template<typename T>
+Napi::Value to_js(Napi::Env env, const std::vector<T>& value);
+
+template<typename K, typename V>
+Napi::Value to_js(Napi::Env env, const std::map<K, V>& value);
 
 template<typename T>
 Napi::Value to_js(const Napi::Env env, const std::optional<T>& value) {
@@ -89,7 +107,33 @@ Napi::Value to_js(const Napi::Env env, const std::map<K, V>& value) {
     return js;
 }
 
-@for s in structs
+@for s in typeorder
+@if s.isunion
+Napi::Value to_js(const Napi::Env env, const @{s.cpp}& value) {
+@for a in s.alts
+    if (const auto* alternative = std::get_if<@{a.cpp}>(&value)) {
+        auto obj = to_js(env, *alternative).As<Napi::Object>();
+        obj.Set("type", Napi::String::New(env, "@{a.tag|snake|camel}"));
+        return obj;
+    }
+@end
+    return env.Null();
+}
+
+template<>
+struct JsReader<@{s.cpp}> {
+    static @{s.cpp} read(const Napi::Value& v) {
+        const auto type = v.As<Napi::Object>().Get("type").As<Napi::String>().Utf8Value();
+@for a in s.alts
+        if (type == "@{a.tag|snake|camel}") {
+            return JsReader<@{a.cpp}>::read(v);
+        }
+@end
+        throw Napi::TypeError::New(v.Env(), "Unknown @{s.name} type \"" + type + "\"");
+    }
+};
+
+@else
 Napi::Value to_js(const Napi::Env env, const @{s.cpp}& value) {
     auto obj = Napi::Object::New(env);
 @for f in s.fields
@@ -126,6 +170,7 @@ struct JsReader<@{s.cpp}> {
     }
 };
 
+@end
 @end
 class NapiArgs final {
 public:
@@ -193,64 +238,56 @@ private:
         auto @{a.name|snake} = args.next<@{a.cpptype}>();
 @end
 @end
-@if m.async
+@if m.static
+@else
         auto* impl = impl_.get();
+@end
+@if m.async
 @if m.isvoid
-        return run_async_void(info.Env(), [impl@{m.argsep}
+        return run_async_void(info.Env(), [
+@else
+        return run_async(info.Env(), [
+@end
+@if m.static
+@else
+            impl@{m.argsep}
+@end
 @for a in m.args
             @{a.name|snake}@{a.sep}
 @end
         ] {
-            impl->@{m.name|snake}(
+@if m.static
+            return @{c.cpp}::@{m.name|snake}(
+@else
+            return impl->@{m.name|snake}(
+@end
 @for a in m.args
                 @{a.name|snake}@{a.sep}
 @end
             );
+@if m.isvoid
         });
 @else
-        return run_async(info.Env(), [impl@{m.argsep}
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        ] {
-            return impl->@{m.name|snake}(
-@for a in m.args
-                @{a.name|snake}@{a.sep}
-@end
-            );
         }, JsConvert{});
 @end
 @else
+@if m.isvoid
+@else
+        return to_js(info.Env(),
+@end
 @if m.static
-@if m.isvoid
-        @{c.cpp}::@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
+            @{c.cpp}::@{m.name|snake}(
+@else
+            impl->@{m.name|snake}(
 @end
-        );
+@for a in m.args
+                @{a.name|snake}@{a.sep}
+@end
+@if m.isvoid
+            );
         return info.Env().Undefined();
 @else
-        return to_js(info.Env(), @{c.cpp}::@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        ));
-@end
-@else
-@if m.isvoid
-        impl_->@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        );
-        return info.Env().Undefined();
-@else
-        return to_js(info.Env(), impl_->@{m.name|snake}(
-@for a in m.args
-            @{a.name|snake}@{a.sep}
-@end
-        ));
-@end
+            ));
 @end
 @end
     }

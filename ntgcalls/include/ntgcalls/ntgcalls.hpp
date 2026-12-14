@@ -6,6 +6,7 @@
 #include <ntgcalls/e2e/subchain_request.hpp>
 #include <ntgcalls/instances/call_interface.hpp>
 #include <ntgcalls/media/devices/media_devices.hpp>
+#include <ntgcalls/media/probe/media_info.hpp>
 #include <ntgcalls/models/remote_source_state.hpp>
 #include <ntgcalls/p2p/auth_params.hpp>
 #include <ntgcalls/p2p/conference_join_params.hpp>
@@ -15,10 +16,12 @@
 #include <ntgcalls/utils/hardware_info.hpp>
 #include <ntgcalls/utils/log_sink_impl.hpp>
 #include <ntgcalls/utils/shutdown_hook.hpp>
+#include <wrtc/models/gpu_info.hpp>
 #include <wrtc/models/media_content.hpp>
 #include <wrtc/models/participants_request.hpp>
 #include <wrtc/models/segment_part_request.hpp>
 #include <wrtc/models/ssrc_mapping.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 #define CHECK_AND_THROW_IF_EXISTS(chat_id)                                         \
     if (exists(chat_id)) {                                                         \
@@ -53,6 +56,8 @@ namespace ntgcalls {
         wrtc::utils::synchronized_callback<void(int64_t, media::StreamManager::Type, media::StreamManager::Device)> on_eof_callback_;
         wrtc::utils::synchronized_callback<void(int64_t, media::MediaState)> media_state_callback_;
         wrtc::utils::synchronized_callback<void(int64_t, std::string)> update_emojis_callback_;
+        wrtc::utils::synchronized_callback<void(int64_t)> e2e_failure_callback_;
+        wrtc::utils::synchronized_callback<void(int64_t, std::vector<int64_t>)> e2e_participants_callback_;
         wrtc::utils::synchronized_callback<void(int64_t, ConnectionInfo)> connection_change_callback_;
         wrtc::utils::synchronized_callback<void(int64_t, bytes::binary)> emit_callback_;
         wrtc::utils::synchronized_callback<void(int64_t, RemoteSource)> remote_source_callback_;
@@ -101,6 +106,10 @@ namespace ntgcalls {
 
         [[ntg::async]] p2p::ConferenceJoinParams init_conference(int64_t chat_id, int64_t user_id, const std::optional<bytes::binary>& last_block);
 
+        [[ntg::async]] std::string rejoin(int64_t chat_id);
+
+        [[ntg::async]] p2p::ConferenceJoinParams rejoin_conference(int64_t chat_id, const std::optional<bytes::binary>& last_block);
+
         [[ntg::async]] void connect(int64_t chat_id, const std::string& params, bool is_presentation);
 
         [[ntg::async]] uint32_t add_incoming_video(int64_t chat_id, int64_t user_id, const std::string& endpoint, const std::vector<wrtc::models::SsrcGroup>& ssrc_groups);
@@ -123,6 +132,12 @@ namespace ntgcalls {
 
         [[ntg::async]] std::string get_emojis_fingerprint(int64_t chat_id);
 
+        [[ntg::async]] std::vector<int64_t> get_e2e_participants(int64_t chat_id);
+
+        [[ntg::async]] bytes::binary encrypt_message(int64_t chat_id, const bytes::binary& data);
+
+        [[ntg::async]] bytes::binary decrypt_message(int64_t chat_id, int64_t user_id, const bytes::binary& data);
+
         [[ntg::async]] uint64_t time(int64_t chat_id, media::StreamManager::Mode mode);
 
         [[ntg::async]] media::MediaState get_state(int64_t chat_id);
@@ -136,6 +151,10 @@ namespace ntgcalls {
         static std::string ping();
 
         static media::devices::MediaDevices get_media_devices();
+
+        [[ntg::async]] static media::MediaInfo get_media_info(const std::string& path, media::StreamManager::Mode mode);
+
+        [[ntg::async]] static std::vector<wrtc::models::GpuInfo> get_gpus();
 
         static p2p::Protocol get_protocol();
 
@@ -167,19 +186,25 @@ namespace ntgcalls {
 
         void on_update_emojis(const std::function<void(int64_t, std::string)>& callback);
 
+        void on_e2e_failure(const std::function<void(int64_t)>& callback);
+
+        void on_e2e_participants(const std::function<void(int64_t, std::vector<int64_t>)>& callback);
+
         [[ntg::async]] void send_broadcast_timestamp(int64_t chat_id, int64_t timestamp);
 
         [[ntg::async]] void send_broadcast_part(int64_t chat_id, int64_t segment_id, int32_t part_id, wrtc::models::MediaSegment::Part::Status status, bool quality_update, const std::optional<bytes::binary>& data);
 
         [[ntg::async]] void send_signaling_data(int64_t chat_id, const bytes::binary& msg_key);
 
-        [[ntg::async]] void send_external_frame(int64_t chat_id, media::StreamManager::Device device, const bytes::binary& data, wrtc::models::FrameData frame_data);
+        [[ntg::async]] void send_external_frame(int64_t chat_id, media::StreamManager::Device device, const bytes::binary& data, const wrtc::models::FrameData& frame_data);
 
         [[ntg::async]] void update_audio_ssrc_mappings(int64_t chat_id, const std::vector<wrtc::models::SsrcMapping>& ssrc_groups);
 
         [[ntg::async]] void apply_blocks(int64_t chat_id, int subchain, int next_offset, const std::vector<bytes::binary>& blocks, bool from_short_poll);
 
         [[ntg::async]] void finish_subchain_request(int64_t chat_id, int subchain);
+
+        [[ntg::async]] bytes::binary create_remove_block(int64_t chat_id, const std::vector<int64_t>& user_ids);
 
         [[ntg::async]] std::map<int64_t, media::StreamManager::CallInfo> calls();
     };

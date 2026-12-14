@@ -61,16 +61,16 @@ namespace wrtc::interfaces {
     std::pair<webrtc::ServerAddresses, std::vector<webrtc::RelayServerConfig>> NativeConnection::get_stun_and_turn_servers() {
         webrtc::ServerAddresses stun_servers;
         std::vector<webrtc::RelayServerConfig> turn_servers;
-        for (auto& [id, host, port, login, password, isTurn, isTcp] : rtc_servers_) {
-            if (isTurn) {
+        for (auto& [id, host, port, login, password, is_turn, is_tcp] : rtc_servers_) {
+            if (is_turn) {
                 turn_servers.emplace_back(
                     webrtc::SocketAddress(host, port),
                     login,
                     password,
-                    isTcp ? webrtc::PROTO_TCP : webrtc::PROTO_UDP
+                    is_tcp ? webrtc::PROTO_TCP : webrtc::PROTO_UDP
                 );
             } else {
-                auto stun_address = webrtc::SocketAddress(host, port);
+                const auto stun_address = webrtc::SocketAddress(host, port);
                 stun_servers.insert(stun_address);
             }
         }
@@ -196,17 +196,26 @@ namespace wrtc::interfaces {
     }
 
     void NativeConnection::create_channels() {
-        auto coordinated_state = content_negotiation_context_->coordinated_state();
+        std::unique_ptr<ContentNegotiationContext::CoordinatedState> coordinated_state;
+        std::optional<uint32_t> audio_ssrc;
+        std::optional<uint32_t> video_ssrc;
+        signaling_thread().BlockingCall([&] {
+            if (!content_negotiation_context_) {
+                return;
+            }
+            coordinated_state = content_negotiation_context_->coordinated_state();
+            if (!coordinated_state) {
+                return;
+            }
+            if (audio_channel_id_) {
+                audio_ssrc = content_negotiation_context_->outgoing_channel_ssrc(*audio_channel_id_);
+            }
+            if (video_channel_id_) {
+                video_ssrc = content_negotiation_context_->outgoing_channel_ssrc(*video_channel_id_);
+            }
+        });
         if (!coordinated_state) {
             return;
-        }
-        std::optional<uint32_t> audio_ssrc;
-        if (audio_channel_id_) {
-            audio_ssrc = content_negotiation_context_->outgoing_channel_ssrc(*audio_channel_id_);
-        }
-        std::optional<uint32_t> video_ssrc;
-        if (video_channel_id_) {
-            video_ssrc = content_negotiation_context_->outgoing_channel_ssrc(*video_channel_id_);
         }
         const std::weak_ptr weak(shared_from_this());
         const std::shared_ptr state(std::move(coordinated_state));
@@ -225,7 +234,7 @@ namespace wrtc::interfaces {
             return;
         }
         if (audio_ssrc) {
-            if (audio_channel_ && audio_channel_->ssrc() != audio_ssrc.value()) {
+            if (audio_channel_ && (audio_channel_->ssrc() != audio_ssrc.value() || audio_channel_->encoding() != audio_encoding_)) {
                 audio_channel_ = nullptr;
             }
             std::optional<models::MediaContent> audio_content;
@@ -240,19 +249,21 @@ namespace wrtc::interfaces {
                     audio_channel_ = std::make_unique<media::channels::OutgoingAudioChannel>(
                         call_.get(),
                         channel_manager_.get(),
+                        factory_->audio_encoder_factory(),
                         dtls_srtp_transport_.get(),
                         *audio_content,
                         network_thread(),
                         &audio_sink_,
                         payload_type_mapping_,
                         encryptor_,
-                        nullptr
+                        nullptr,
+                        audio_encoding_
                     );
                 }
             }
         }
         if (video_ssrc) {
-            if (video_channel_ && video_channel_->ssrc() != video_ssrc.value()) {
+            if (video_channel_ && (video_channel_->ssrc() != video_ssrc.value() || video_channel_->encoding() != video_encoding_)) {
                 video_channel_ = nullptr;
             }
             std::optional<models::MediaContent> video_content;
@@ -267,12 +278,15 @@ namespace wrtc::interfaces {
                     video_channel_ = std::make_unique<media::channels::OutgoingVideoChannel>(
                         call_.get(),
                         channel_manager_.get(),
+                        factory_->video_encoder_factory(),
                         dtls_srtp_transport_.get(),
                         *video_content,
                         network_thread(),
                         &video_sink_,
                         payload_type_mapping_,
-                        encryptor_
+                        encryptor_,
+                        video_encoding_,
+                        true
                     );
                 }
             }
@@ -292,7 +306,7 @@ namespace wrtc::interfaces {
             incoming_contents.push_back(content);
             remote_channels.insert(content.ssrc);
         }
-        auto remove_channel = [&]<typename T>(T& channels) {
+        const auto remove_channel = [&]<typename T>(T& channels) {
             std::decay_t<T> removed_channels;
             {
                 const std::lock_guard lock(mutex_);
@@ -332,7 +346,9 @@ namespace wrtc::interfaces {
             } else {
                 new_value = ConnectionState::Connecting;
             }
-            strong->current_state_ = new_value;
+            if (strong->current_state_.exchange(new_value) == new_value) {
+                return;
+            }
             (void) strong->connection_change_callback_(new_value, strong->already_connected_);
             if (new_value == ConnectionState::Connected && !strong->already_connected_) {
                 strong->already_connected_ = true;
@@ -386,7 +402,9 @@ namespace wrtc::interfaces {
 
     void NativeConnection::close() {
         NativeNetworkInterface::close();
-        content_negotiation_context_ = nullptr;
+        signaling_thread().BlockingCall([this] {
+            content_negotiation_context_ = nullptr;
+        });
         relay_port_factory_ = nullptr;
     }
 
@@ -411,7 +429,7 @@ namespace wrtc::interfaces {
         const std::weak_ptr weak(shared_from_this());
         network_thread().PostTask([weak, candidate] {
             const auto strong = std::static_pointer_cast<const NativeConnection>(weak.lock());
-            if (!strong) {
+            if (!strong || strong->closed_) {
                 return;
             }
             strong->transport_channel_->AddRemoteCandidate(candidate);
@@ -455,7 +473,7 @@ namespace wrtc::interfaces {
         const std::weak_ptr weak(shared_from_this());
         network_thread().PostTask([weak, remote_ice_parameters = std::move(remote_ice_parameters), fingerprint = std::move(fingerprint), ssl_setup] {
             const auto strong = std::static_pointer_cast<NativeConnection>(weak.lock());
-            if (!strong) {
+            if (!strong || strong->closed_) {
                 return;
             }
             if (strong->remote_parameters_.ufrag != remote_ice_parameters.ufrag ||
@@ -491,22 +509,37 @@ namespace wrtc::interfaces {
     }
 
     std::unique_ptr<ContentNegotiationContext::NegotiationContents> NativeConnection::get_pending_offer() const {
-        return content_negotiation_context_->get_pending_offer();
+        return signaling_thread().BlockingCall([this]() -> std::unique_ptr<ContentNegotiationContext::NegotiationContents> {
+            if (!content_negotiation_context_) {
+                return nullptr;
+            }
+            return content_negotiation_context_->get_pending_offer();
+        });
     }
 
     std::unique_ptr<ContentNegotiationContext::NegotiationContents> NativeConnection::set_pending_answer(std::unique_ptr<ContentNegotiationContext::NegotiationContents> answer) const {
-        return content_negotiation_context_->set_pending_answer(std::move(answer));
+        return signaling_thread().BlockingCall([this, &answer]() -> std::unique_ptr<ContentNegotiationContext::NegotiationContents> {
+            if (!content_negotiation_context_) {
+                return nullptr;
+            }
+            return content_negotiation_context_->set_pending_answer(std::move(answer));
+        });
     }
 
     std::unique_ptr<media::tracks::MediaTrackInterface> NativeConnection::add_outgoing_track(const webrtc::scoped_refptr<webrtc::MediaStreamTrackInterface>& track) {
-        if (const auto audio_track = dynamic_cast<webrtc::AudioTrackInterface*>(track.get())) {
-            audio_channel_id_ = content_negotiation_context_->add_outgoing_channel(audio_track);
-        }
-        if (const auto video_track = dynamic_cast<webrtc::VideoTrackInterface*>(track.get())) {
-            if (!video_channel_id_) {
-                video_channel_id_ = content_negotiation_context_->add_outgoing_channel(video_track);
+        signaling_thread().BlockingCall([this, &track] {
+            if (!content_negotiation_context_) {
+                return;
             }
-        }
+            if (const auto audio_track = dynamic_cast<webrtc::AudioTrackInterface*>(track.get())) {
+                audio_channel_id_ = content_negotiation_context_->add_outgoing_channel(audio_track);
+            }
+            if (const auto video_track = dynamic_cast<webrtc::VideoTrackInterface*>(track.get())) {
+                if (!video_channel_id_) {
+                    video_channel_id_ = content_negotiation_context_->add_outgoing_channel(video_track);
+                }
+            }
+        });
         return NativeNetworkInterface::add_outgoing_track(track);
     }
 

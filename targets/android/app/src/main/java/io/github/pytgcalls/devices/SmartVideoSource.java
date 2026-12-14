@@ -43,6 +43,7 @@ class SmartVideoSource {
     private final int fps;
     private final int id;
     private CapturerObserver capturerObserver;
+    private Object owner;
 
     SmartVideoSource(String deviceName, int id, int width, int height, int fps) {
         this.width = width;
@@ -155,8 +156,17 @@ class SmartVideoSource {
         return eglBase.getEglBaseContext();
     }
 
-    public void setCapturerObserver(CapturerObserver capturerObserver) {
-        this.capturerObserver = capturerObserver;
+    public void setCapturerObserver(Object owner, CapturerObserver capturerObserver) {
+        synchronized (lock) {
+            this.owner = owner;
+            this.capturerObserver = capturerObserver;
+        }
+    }
+
+    private CapturerObserver activeObserver() {
+        synchronized (lock) {
+            return videoCapturerSurfaceTextureHelper == null ? null : capturerObserver;
+        }
     }
 
     private CapturerObserver getInternalObserver() {
@@ -166,32 +176,27 @@ class SmartVideoSource {
 
             @Override
             public void onCapturerStopped() {
-                synchronized (lock) {
-                    if (videoCapturerSurfaceTextureHelper == null) {
-                        return;
-                    }
-                    if (capturerObserver != null) {
-                        capturerObserver.onCapturerStopped();
-                    }
+                CapturerObserver observer = activeObserver();
+                if (observer != null) {
+                    observer.onCapturerStopped();
                 }
             }
 
             @Override
             public void onFrameCaptured(VideoFrame videoFrame) {
-                synchronized (lock) {
-                    if (videoCapturerSurfaceTextureHelper == null) {
-                        return;
-                    }
-                    if (capturerObserver != null) {
-                        capturerObserver.onFrameCaptured(videoFrame);
-                    }
+                CapturerObserver observer = activeObserver();
+                if (observer != null) {
+                    observer.onFrameCaptured(videoFrame);
                 }
             }
         };
     }
 
-    public void softRelease() {
+    public void softRelease(Object owner) {
         synchronized (lock) {
+            if (this.owner != owner) {
+                return;
+            }
             Log.d(TAG, "Soft releasing video source");
             capturerObserver = null;
             releaseRunnable = this::release;
@@ -224,7 +229,10 @@ class SmartVideoSource {
             } catch (Exception e) {
                 Log.e(TAG, "release", e);
             }
-            instance[id] = null;
+            owner = null;
+            if (instance[id] == this) {
+                instance[id] = null;
+            }
         }
         Log.d(TAG, "Released video source");
     }

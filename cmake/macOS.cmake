@@ -19,6 +19,8 @@ if (import_libraries)
         "-framework CoreAudio"
         "-framework QuartzCore"
         "-framework CoreMedia"
+        "-framework CoreImage"
+        "-framework CoreVideo"
         "-framework VideoToolbox"
         "-framework AppKit"
         "-framework Metal"

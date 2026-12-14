@@ -84,6 +84,10 @@ static @{e.cpp} from_c_@{e.name}(ntg_@{e.name|snake} value) {
 static ntg_@{s.name|snake} to_c_@{s.name}(const @{s.cpp}& value);
 static @{s.cpp} from_c_@{s.name}(const ntg_@{s.name|snake}& value);
 @end
+@for u in unions
+static ntg_@{u.name|snake} to_c_@{u.name}(const @{u.cpp}& value);
+static @{u.cpp} from_c_@{u.name}(const ntg_@{u.name|snake}& value);
+@end
 
 @for s in structs
 static ntg_@{s.name|snake} ntg_elem_to_c(const @{s.cpp}& value) { return to_c_@{s.name}(value); }
@@ -158,7 +162,11 @@ static ntg_@{s.name|snake} to_c_@{s.name}(const @{s.cpp}& value) {
 @end
 @else
 @if f.vector
+@if f.optional
+    if (value.@{f.cpp}.has_value()) { ntg_to_c_vector(*value.@{f.cpp}, &out.@{f.name|snake}, &out.@{f.name|snake}_len); } else { out.@{f.name|snake} = nullptr; out.@{f.name|snake}_len = 0; }
+@else
     ntg_to_c_vector(value.@{f.cpp}, &out.@{f.name|snake}, &out.@{f.name|snake}_len);
+@end
 @else
 @if f.optional
     if (value.@{f.cpp}.has_value()) { out.@{f.name|snake} = static_cast<@{f.type|type|snake}*>(malloc(sizeof(@{f.type|type|snake}))); *out.@{f.name|snake} = to_c_@{f.type|base}(*value.@{f.cpp}); } else { out.@{f.name|snake} = nullptr; }
@@ -198,7 +206,11 @@ static @{s.cpp} from_c_@{s.name}(const ntg_@{s.name|snake}& value) {
 @end
 @else
 @if f.vector
+@if f.optional
+        value.@{f.name|snake} ? std::optional<std::vector<@{f.elcpp}>>(ntg_from_c_vector<@{f.elcpp}>(value.@{f.name|snake}, value.@{f.name|snake}_len)) : std::nullopt@{f.sep}
+@else
         ntg_from_c_vector<@{f.elcpp}>(value.@{f.name|snake}, value.@{f.name|snake}_len)@{f.sep}
+@end
 @else
 @if f.optional
         value.@{f.name|snake} ? std::optional<@{f.cpptype}>(from_c_@{f.type|base}(*value.@{f.name|snake})) : std::nullopt@{f.sep}
@@ -211,6 +223,39 @@ static @{s.cpp} from_c_@{s.name}(const ntg_@{s.name|snake}& value) {
 @end
 @end
     );
+}
+
+@end
+@for u in unions
+static ntg_@{u.name|snake} to_c_@{u.name}(const @{u.cpp}& value) {
+    ntg_@{u.name|snake} out{};
+@for a in u.alts
+    if (const auto* alternative = std::get_if<@{a.cpp}>(&value)) {
+        out.kind = NTG_@{u.name|snake|upper}_@{a.tag|snake|upper};
+        out.@{a.tag|snake} = to_c_@{a.name}(*alternative);
+    }
+@end
+    return out;
+}
+
+static @{u.cpp} from_c_@{u.name}(const ntg_@{u.name|snake}& value) {
+    switch (value.kind) {
+@for a in u.alts
+        case NTG_@{u.name|snake|upper}_@{a.tag|snake|upper}: return from_c_@{a.name}(value.@{a.tag|snake});
+@end
+    }
+    throw ntgcalls::InvalidParams("Unknown @{u.name} kind");
+}
+
+extern "C" NTG_C_EXPORT void ntg_@{u.name|snake}_free(ntg_@{u.name|snake}* value) {
+    if (!value) {
+        return;
+    }
+    switch (value->kind) {
+@for a in u.alts
+        case NTG_@{u.name|snake|upper}_@{a.tag|snake|upper}: ntg_@{a.name|snake}_free(&value->@{a.tag|snake}); break;
+@end
+    }
 }
 
 @end
@@ -356,74 +401,7 @@ extern "C" NTG_C_EXPORT void ntg_instance_destroy(ntg_instance* handle) {
 @if m.iscb
 @else
 extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
-@if m.static
-@if m.isvoid
-@if m.params
-@else
-    void
-@end
-@end
-@else
-@if m.isvoid
-@if m.params
-    ntg_instance* handle,
-@else
-    ntg_instance* handle
-@end
-@else
-    ntg_instance* handle,
-@end
-@end
-@if m.isvoid
-@for p in m.params
-@if p.bytes
-    const uint8_t* @{p.name|snake}, size_t @{p.name|snake}_len@{p.sep}
-@else
-@if p.string
-    const char* @{p.name|snake}@{p.sep}
-@else
-@if p.vector
-    const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len@{p.sep}
-@else
-    @{p.type|type|snake} @{p.name|snake}@{p.sep}
-@end
-@end
-@end
-@end
-@else
-@for p in m.params
-@if p.bytes
-    const uint8_t* @{p.name|snake}, size_t @{p.name|snake}_len,
-@else
-@if p.string
-    const char* @{p.name|snake},
-@else
-@if p.vector
-    const @{p.type|type|snake}* @{p.name|snake}, size_t @{p.name|snake}_len,
-@else
-    @{p.type|type|snake} @{p.name|snake},
-@end
-@end
-@end
-@end
-@if m.retstring
-    char** out
-@else
-@if m.retbytes
-    uint8_t** out, size_t* out_len
-@else
-@if m.retvector
-    @{m.ret|type|snake}** out, size_t* out_len
-@else
-@if m.retmap
-    @{m.retmapval|type|snake}_entry** out, size_t* out_len
-@else
-    @{m.ret|type|snake}* out
-@end
-@end
-@end
-@end
-@end
+@include signature.inc
 ) {
 @if m.static
 @else
@@ -438,52 +416,13 @@ extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
 @else
         handle->impl->@{m.name|snake}(
 @end
-@for p in m.params
-@if p.bytes
-@if p.optional
-            @{p.name|snake} ? std::optional<bytes::binary>(ntg_to_cpp_bytes(@{p.name|snake}, @{p.name|snake}_len)) : std::nullopt@{p.sep}
-@else
-            ntg_to_cpp_bytes(@{p.name|snake}, @{p.name|snake}_len)@{p.sep}
-@end
-@else
-@if p.string
-@if p.optional
-            @{p.name|snake} ? std::optional<std::string>(@{p.name|snake}) : std::nullopt@{p.sep}
-@else
-            @{p.name|snake}@{p.sep}
-@end
-@else
-@if p.vector
-@if p.optional
-            @{p.name|snake} ? std::optional<std::vector<@{p.elcpp}>>(ntg_from_c_vector<@{p.elcpp}>(@{p.name|snake}, @{p.name|snake}_len)) : std::nullopt@{p.sep}
-@else
-            ntg_from_c_vector<@{p.elcpp}>(@{p.name|snake}, @{p.name|snake}_len)@{p.sep}
-@end
-@else
-@if p.scalar
-@if p.optional
-            @{p.name|snake} ? std::optional<@{p.cpptype}>(*@{p.name|snake}) : std::nullopt@{p.sep}
-@else
-            @{p.name|snake}@{p.sep}
-@end
-@else
-@if p.optional
-            @{p.name|snake} ? std::optional<@{p.cpptype}>(from_c_@{p.type|base}(*@{p.name|snake})) : std::nullopt@{p.sep}
-@else
-            from_c_@{p.type|base}(@{p.name|snake})@{p.sep}
-@end
-@end
-@end
-@end
-@end
-@end
-        );
 @else
 @if m.static
         auto _r = @{c.cpp}::@{m.name|snake}(
 @else
         auto _r = handle->impl->@{m.name|snake}(
 @end
+@end
 @for p in m.params
 @if p.bytes
 @if p.optional
@@ -524,6 +463,8 @@ extern "C" NTG_C_EXPORT ntg_result ntg_@{m.name|snake}(
 @end
 @end
         );
+@if m.isvoid
+@else
 @if m.retstring
         *out = ntg_dup_string(_r);
 @else

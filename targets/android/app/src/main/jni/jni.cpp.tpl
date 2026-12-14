@@ -157,7 +157,6 @@ JNIEXPORT void JNICALL Java_io_github_pytgcalls_@{c.name}_destroy(JNIEnv *env, j
 @for m in c.methods
 @if m.iscb
 @else
-@skip m.name in enableGlibLoop
 extern "C"
 JNIEXPORT @{m.ret|type} JNICALL Java_io_github_pytgcalls_@{c.name}_@{m.name}(
     JNIEnv *env,
@@ -175,7 +174,15 @@ JNIEXPORT @{m.ret|type} JNICALL Java_io_github_pytgcalls_@{c.name}_@{m.name}(
 @end
 @end
 @for p in m.params
+@if p.scalar
+@if p.optional
+    jobject @{p.name|camel}@{p.sep}
+@else
     @{p.type|type} @{p.name|camel}@{p.sep}
+@end
+@else
+    @{p.type|type} @{p.name|camel}@{p.sep}
+@end
 @end
 ) {
     try {
@@ -194,12 +201,24 @@ JNIEXPORT @{m.ret|type} JNICALL Java_io_github_pytgcalls_@{c.name}_@{m.name}(
 @end
 @for p in m.params
 @if p.vector
+@if p.optional
+                @{p.name|camel} ? std::optional<@{p.cpptype}>(parseList<@{p.elcpp}>(env, @{p.name|camel})) : std::nullopt@{p.sep}
+@else
                 parseList<@{p.elcpp}>(env, @{p.name|camel})@{p.sep}
+@end
+@else
+@if p.scalar
+@if p.optional
+                @{p.name|camel} ? std::optional<@{p.cpptype}>(convElem(env, @{p.name|camel}, static_cast<@{p.cpptype}*>(nullptr))) : std::nullopt@{p.sep}
+@else
+                @{p.name|camel|conv#argconv#p.type}@{p.sep}
+@end
 @else
 @if p.optional
                 @{p.name|camel} ? std::optional<@{p.cpptype}>(@{p.name|camel|conv#argconv#p.type}) : std::nullopt@{p.sep}
 @else
                 @{p.name|camel|conv#argconv#p.type}@{p.sep}
+@end
 @end
 @end
 @end

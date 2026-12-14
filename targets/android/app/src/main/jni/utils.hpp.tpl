@@ -16,6 +16,16 @@
 @wrapmap jnidesc Vector<*> = Ljava/util/List;
 @wrapmap jnidesc Map<*, *> = Ljava/util/Map;
 @wrapmap jnidesc * = Lio/github/pytgcalls/@;
+@wrapmap jboxdesc long = Ljava/lang/Long;
+@wrapmap jboxdesc ulong = Ljava/lang/Long;
+@wrapmap jboxdesc int = Ljava/lang/Integer;
+@wrapmap jboxdesc uint = Ljava/lang/Integer;
+@wrapmap jboxdesc int8 = Ljava/lang/Integer;
+@wrapmap jboxdesc uint8 = Ljava/lang/Integer;
+@wrapmap jboxdesc int16 = Ljava/lang/Integer;
+@wrapmap jboxdesc uint16 = Ljava/lang/Integer;
+@wrapmap jboxdesc bool = Ljava/lang/Boolean;
+@wrapmap jboxdesc double = Ljava/lang/Double;
 @wrapmap jget long = GetLongField
 @wrapmap jget ulong = GetLongField
 @wrapmap jget int = GetIntField
@@ -42,6 +52,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include <ntgcalls/ntgcalls.hpp>
 #include <ntgcalls/exceptions.hpp>
@@ -125,13 +136,17 @@ inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{e.name}(JNIEnv* env, @{e.cpp}
 inline @{s.cpp} parse@{s.name}(JNIEnv* env, jobject value);
 inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{s.name}(JNIEnv* env, const @{s.cpp}& value);
 @end
+@for u in unions
+inline @{u.cpp} parse@{u.name}(JNIEnv* env, jobject value);
+inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{u.name}(JNIEnv* env, const @{u.cpp}& value);
+@end
 
 inline std::string convElem(JNIEnv* env, jobject value, std::string*) { return parseString(env, static_cast<jstring>(value)); }
 inline bytes::binary convElem(JNIEnv* env, jobject value, bytes::binary*) { return parseByteArray(env, static_cast<jbyteArray>(value)); }
 inline jobject convElemJ(JNIEnv* env, const std::string& value) { return parseJString(env, value).Release(); }
 inline jobject convElemJ(JNIEnv* env, const bytes::binary& value) { return parseJByteArray(env, value).Release(); }
-inline int32_t convElem(JNIEnv* env, jobject value, int32_t*) { const auto c = findClass(env, "java/lang/Integer"); return env->CallIntMethod(value, env->GetMethodID(c.obj(), "intValue", "()I")); }
-inline uint32_t convElem(JNIEnv* env, jobject value, uint32_t*) { const auto c = findClass(env, "java/lang/Integer"); return static_cast<uint32_t>(env->CallIntMethod(value, env->GetMethodID(c.obj(), "intValue", "()I"))); }
+template <typename T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool> && sizeof(T) <= sizeof(jint), int> = 0>
+T convElem(JNIEnv* env, jobject value, T*) { const auto c = findClass(env, "java/lang/Integer"); return static_cast<T>(env->CallIntMethod(value, env->GetMethodID(c.obj(), "intValue", "()I"))); }
 inline int64_t convElem(JNIEnv* env, jobject value, int64_t*) { const auto c = findClass(env, "java/lang/Long"); return env->CallLongMethod(value, env->GetMethodID(c.obj(), "longValue", "()J")); }
 inline uint64_t convElem(JNIEnv* env, jobject value, uint64_t*) { const auto c = findClass(env, "java/lang/Long"); return static_cast<uint64_t>(env->CallLongMethod(value, env->GetMethodID(c.obj(), "longValue", "()J"))); }
 inline double convElem(JNIEnv* env, jobject value, double*) { const auto c = findClass(env, "java/lang/Double"); return env->CallDoubleMethod(value, env->GetMethodID(c.obj(), "doubleValue", "()D")); }
@@ -246,6 +261,11 @@ inline @{s.cpp} parse@{s.name}(JNIEnv* env, jobject value) {
     const auto clazz = webrtc::ScopedJavaLocalRef<jclass>::Adopt(env, env->GetObjectClass(value));
     return @{s.cpp}(
 @for f in s.fields
+@if f.optscalar
+        parseOptional(env, env->GetObjectField(value, env->GetFieldID(clazz.obj(), "@{f.name}", "@{f.type|conv#jboxdesc#f.type}")), [env](jobject o) {
+            return convElem(env, o, static_cast<@{f.cpptype}*>(nullptr));
+        })@{f.sep}
+@else
 @if f.scalar
         static_cast<@{f.cpptype}>(env->@{f.type|conv#jget#f.type}(value, env->GetFieldID(clazz.obj(), "@{f.name}", "@{f.type|conv#jnidesc#f.type}")))@{f.sep}
 @else
@@ -282,6 +302,7 @@ inline @{s.cpp} parse@{s.name}(JNIEnv* env, jobject value) {
 @end
 @end
 @end
+@end
     );
 }
 
@@ -293,11 +314,20 @@ inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{s.name}(JNIEnv* env, const @{
 @end
     const jmethodID ctor = env->GetMethodID(clazz.obj(), "<init>", "("
 @for f in s.fields
+@if f.optscalar
+        "@{f.type|conv#jboxdesc#f.type}"
+@else
         "@{f.type|conv#jnidesc#f.type}"
+@end
 @end
         ")V");
     return webrtc::ScopedJavaLocalRef<jobject>::Adopt(env, env->NewObject(clazz.obj(), ctor
 @for f in s.fields
+@if f.optscalar
+        , parseJOptional(env, value.@{f.cpp}, [env](const auto& o) -> jobject {
+            return convElemJ(env, o);
+        })
+@else
 @if f.scalar
         , static_cast<@{f.type|conv#jcast#f.type}>(value.@{f.cpp})
 @else
@@ -334,6 +364,31 @@ inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{s.name}(JNIEnv* env, const @{
 @end
 @end
 @end
+@end
     ));
+}
+@end
+@for u in unions
+
+inline @{u.cpp} parse@{u.name}(JNIEnv* env, jobject value) {
+@for a in u.alts
+@if a.ns
+    if (env->IsInstanceOf(value, findClass(env, "@{config.java_pkg|slash}/@{a.ns}/@{a.name}").obj())) {
+@else
+    if (env->IsInstanceOf(value, findClass(env, "@{config.java_pkg|slash}/@{a.name}").obj())) {
+@end
+        return parse@{a.name}(env, value);
+    }
+@end
+    throw ntgcalls::InvalidParams("Unknown @{u.name} implementation");
+}
+
+inline webrtc::ScopedJavaLocalRef<jobject> parseJ@{u.name}(JNIEnv* env, const @{u.cpp}& value) {
+@for a in u.alts
+    if (const auto* alternative = std::get_if<@{a.cpp}>(&value)) {
+        return parseJ@{a.name}(env, *alternative);
+    }
+@end
+    return {};
 }
 @end

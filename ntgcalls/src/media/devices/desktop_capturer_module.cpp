@@ -77,7 +77,7 @@ namespace ntgcalls::media::devices {
             if (out_h < 2) out_h = 2;
 
             const auto video_sink = dynamic_cast<VideoSink*>(sink_);
-            if (auto config = video_sink->get_config(); config->width != out_w || config->height != out_h) {
+            if (auto config = video_sink->get_config(); config && (config->width != out_w || config->height != out_h)) {
                 config->width = static_cast<int16_t>(out_w);
                 config->height = static_cast<int16_t>(out_h);
                 video_sink->set_config(config);
@@ -111,11 +111,14 @@ namespace ntgcalls::media::devices {
 
             (void) data_callback_(
                 std::move(yuv),
+                out_y_size + out_uv_size * 2,
                 {
                     0,
                     webrtc::kVideoRotation_0,
                     static_cast<uint16_t>(out_w),
                     static_cast<uint16_t>(out_h),
+                    wrtc::models::Codec::I420,
+                    true,
                 }
             );
         } else if (result == webrtc::DesktopCapturer::Result::ERROR_PERMANENT) {

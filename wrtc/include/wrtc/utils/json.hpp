@@ -122,7 +122,7 @@ namespace wrtc::utils {
             } else if constexpr (std::is_same_v<D, const char*> || std::is_same_v<D, char*>) {
                 storage_ = std::string(v);
             } else {
-                storage_ = static_cast<D>(v);
+                storage_ = static_cast<D>(std::move(v));
             }
         }
 

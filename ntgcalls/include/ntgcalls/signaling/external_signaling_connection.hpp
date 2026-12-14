@@ -5,6 +5,7 @@
 #pragma once
 
 #include <ntgcalls/signaling/signaling_interface.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 
 namespace ntgcalls::signaling {
     class ExternalSignalingConnection final: public SignalingInterface {

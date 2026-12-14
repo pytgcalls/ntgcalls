@@ -100,6 +100,29 @@ pub struct ntg_@{s.name|snake} {
 }
 
 @end
+@for u in unions
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ntg_@{u.name|snake}_kind {
+@for a in u.alts
+    NTG_@{u.name|snake|upper}_@{a.tag|snake|upper},
+@end
+}
+
+#[repr(C)]
+pub union ntg_@{u.name|snake}_data {
+@for a in u.alts
+    pub @{a.tag|snake|reserve}: std::mem::ManuallyDrop<ntg_@{a.name|snake}>,
+@end
+}
+
+#[repr(C)]
+pub struct ntg_@{u.name|snake} {
+    pub kind: ntg_@{u.name|snake}_kind,
+    pub data: ntg_@{u.name|snake}_data,
+}
+
+@end
 @for me in mapentries
 #[repr(C)]
 pub struct @{me.valtl|type|snake}_entry {
@@ -145,6 +168,9 @@ unsafe extern "C" {
     pub fn ntg_bytes_free(value: *mut c_void);
 @for s in structs
     pub fn ntg_@{s.name|snake}_free(value: *mut ntg_@{s.name|snake});
+@end
+@for u in unions
+    pub fn ntg_@{u.name|snake}_free(value: *mut ntg_@{u.name|snake});
 @end
 @for me in mapentries
     pub fn @{me.valtl|type|snake}_entry_free(entries: *mut @{me.valtl|type|snake}_entry, len: usize);

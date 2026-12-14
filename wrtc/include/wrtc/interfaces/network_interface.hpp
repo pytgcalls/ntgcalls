@@ -4,6 +4,7 @@
 
 #pragma once
 #include <atomic>
+#include <memory>
 #include <wrtc/enums.hpp>
 #include <wrtc/interfaces/media/remote_audio_sink.hpp>
 #include <wrtc/interfaces/media/remote_video_sink.hpp>
@@ -11,6 +12,7 @@
 #include <wrtc/interfaces/peer_connection/peer_connection_factory.hpp>
 #include <wrtc/models/ice_candidate.hpp>
 #include <wrtc/utils/binary.hpp>
+#include <wrtc/utils/safe_thread.hpp>
 #include <wrtc/utils/synchronized_callback.hpp>
 
 namespace wrtc::interfaces {
@@ -23,13 +25,13 @@ namespace wrtc::interfaces {
         utils::synchronized_callback<void(models::IceCandidate)> ice_candidate_callback_;
         utils::synchronized_callback<void(ConnectionState, bool)> connection_change_callback_;
         utils::synchronized_callback<void(bytes::binary)> data_channel_message_callback_;
-        ConnectionState current_state_ = ConnectionState::Connecting;
-        bool data_channel_open_ = false;
-        bool already_connected_ = false;
+        std::atomic<ConnectionState> current_state_ = ConnectionState::Connecting;
+        std::atomic_bool data_channel_open_ = false;
+        std::atomic_bool already_connected_ = false;
         std::atomic_bool closed_ = false;
-        bool audio_incoming_ = false, camera_incoming_ = false, screen_incoming_ = false;
+        std::atomic_bool audio_incoming_ = false, camera_incoming_ = false, screen_incoming_ = false;
 
-        static webrtc::IceCandidateInterface* parse_ice_candidate(const models::IceCandidate& raw_candidate);
+        static std::unique_ptr<webrtc::IceCandidate> parse_ice_candidate(const models::IceCandidate& raw_candidate);
 
     public:
         NetworkInterface();
