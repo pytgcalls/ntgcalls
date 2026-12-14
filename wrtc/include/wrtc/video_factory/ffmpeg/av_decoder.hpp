@@ -106,6 +106,8 @@ namespace ffmpeg {
 
         static bool hardware_available(AVCodecID id);
 
+        static std::optional<AVHWDeviceType> hardware_device(AVCodecID id);
+
         static bool supports(AVCodecID id, const HardwareAdapter& adapter);
 
         ~AvDecoder() override;
