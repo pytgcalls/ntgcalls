@@ -105,22 +105,13 @@ namespace ffmpeg {
     }
 
     bool AvDecoder::hardware_available(const AVCodecID id) {
-        return hardware_device(id).has_value();
-    }
-
-    std::optional<AVHWDeviceType> AvDecoder::hardware_device(const AVCodecID id) {
         static std::mutex mutex;
-        static std::map<AVCodecID, std::optional<AVHWDeviceType>> found;
+        static std::map<AVCodecID, bool> available;
         const std::lock_guard lock(mutex);
-        if (const auto it = found.find(id); it != found.end()) {
+        if (const auto it = available.find(id); it != available.end()) {
             return it->second;
         }
-        std::optional<AVHWDeviceType> result;
-        const auto codecs = candidates(id, std::nullopt);
-        if (const auto it = std::ranges::find_if(codecs, HardwareDevice::usable); it != codecs.end()) {
-            result = HardwareDevice::configs(*it, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX | AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX).front()->device_type;
-        }
-        return found[id] = result;
+        return available[id] = std::ranges::any_of(candidates(id, std::nullopt), HardwareDevice::usable);
     }
 
     bool AvDecoder::supports(const AVCodecID id, const HardwareAdapter& adapter) {

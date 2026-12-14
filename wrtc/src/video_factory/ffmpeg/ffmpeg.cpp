@@ -3,11 +3,8 @@
 //
 
 #ifndef IS_ANDROID
-#include <format>
-#include <map>
 #include <mutex>
 #include <string>
-#include <string_view>
 #include <absl/strings/str_join.h>
 #include <api/environment/environment_factory.h>
 #include <api/video_codecs/video_decoder_software_fallback_wrapper.h>
@@ -23,35 +20,21 @@
 #include <wrtc/video_factory/ffmpeg/av_decoder.hpp>
 #include <wrtc/video_factory/ffmpeg/codec_type.hpp>
 #include <wrtc/video_factory/ffmpeg/ffmpeg.hpp>
+#include <wrtc/video_factory/ffmpeg/gpu_catalog.hpp>
 #include <wrtc/video_factory/ffmpeg/hardware_encoder.hpp>
 
 namespace ffmpeg {
 
-    std::string describe_hardware_codecs(const std::map<std::string, std::vector<std::string>>& codecs) {
-        if (codecs.empty()) {
-            return "none";
-        }
-        std::vector<std::string> groups;
-        for (const auto& [api, names] : codecs) {
-            groups.push_back(std::format("{} with {}", absl::StrJoin(names, ", "), api));
-        }
-        return absl::StrJoin(groups, "; ");
+    std::string codec_names(const std::vector<std::string>& codecs) {
+        return codecs.empty() ? "nothing" : absl::StrJoin(codecs, ", ");
     }
 
-    void log_hardware_codecs() {
-        std::map<std::string, std::vector<std::string>> encoders, decoders;
-        for (const auto codec_type : kHardwareCodecs) {
-            const AVCodecID id = codec_id(codec_type);
-            if (const AVCodec* codec = HardwareEncoder::find(id)) {
-                const std::string_view name = codec->name;
-                encoders[std::string(name.substr(name.rfind('_') + 1))].emplace_back(avcodec_get_name(id));
-            }
-            if (const auto device = AvDecoder::hardware_device(id)) {
-                decoders[av_hwdevice_get_type_name(*device)].emplace_back(avcodec_get_name(id));
+    void log_gpus() {
+        for (const auto& gpu : GpuCatalog::list()) {
+            if (!gpu.is_software) {
+                RTC_LOG(LS_INFO) << "GPU " << gpu.id << " (" << gpu.name << ") decodes " << codec_names(gpu.decoders) << ", encodes " << codec_names(gpu.encoders);
             }
         }
-        RTC_LOG(LS_INFO) << "Hardware encoders: " << describe_hardware_codecs(encoders);
-        RTC_LOG(LS_INFO) << "Hardware decoders: " << describe_hardware_codecs(decoders);
     }
 
     void add_hardware_encoder(std::vector<wrtc::video_factory::VideoEncoderConfig>& encoders, webrtc::VideoCodecType codec_type, std::vector<webrtc::SdpVideoFormat> formats) {
@@ -77,7 +60,7 @@ namespace ffmpeg {
 
     void add_encoders(std::vector<wrtc::video_factory::VideoEncoderConfig>& encoders) {
         static std::once_flag logged;
-        std::call_once(logged, log_hardware_codecs);
+        std::call_once(logged, log_gpus);
         add_hardware_encoder(encoders, webrtc::kVideoCodecAV1, {webrtc::SdpVideoFormat(webrtc::kAv1CodecName, webrtc::CodecParameterMap(), webrtc::LibaomAv1EncoderSupportedScalabilityModes())});
         add_hardware_encoder(encoders, webrtc::kVideoCodecVP9, {webrtc::SdpVideoFormat::VP9Profile0()});
         add_hardware_encoder(encoders, webrtc::kVideoCodecVP8, {webrtc::SdpVideoFormat::VP8()});
