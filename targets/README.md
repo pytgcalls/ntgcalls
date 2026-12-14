@@ -250,6 +250,10 @@ Top-level lists: `classes`, `structs`, `enums`, `excs`, `callbacks`,
 > the schema records it as `// @if !X`, and a target that lists `X` under
 > `defines` in its `build.cfg` `[options]` never sees the method (nor a callback
 > only that method used). Every other target keeps it.
+>
+> Templates that describe another target without generating it (the per-language
+> docs) declare it with `@target <name>`: every method then gets `m.available`,
+> true when its `m.guard` holds under that target's `defines`.
 
 ### param (`m.params`) → `p`
 `p.name`, `p.type`, `p.sep` (`,` between, empty on last), `p.scalar`,

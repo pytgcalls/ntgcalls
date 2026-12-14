@@ -1,3 +1,4 @@
+@target android
 @config banner =
 @typemap Vector<*> = java.util.List&lt;*&gt;
 @typemap Map<*,*> = java.util.Map&lt;*, *&gt;
@@ -34,6 +35,7 @@
 @boxmap bool = Boolean
 @for m in docpages
 @file @{config.frag_dir}/@{m.docid}.java.xml
+@if m.available
     <lang-block language="java">
         <category-title noref="true">
 @if m.static
@@ -99,6 +101,11 @@
 @end
         </subtext>
     </lang-block>
+@else
+    <lang-block language="java">
+        <subtext>Not available on Android.</subtext>
+    </lang-block>
+@end
 @endfile
 @end
 @for s in structs
@@ -168,6 +175,7 @@
 @end
 @for m in docpages
 @file @{config.frag_dir}/example-@{m.docid}.java.xml
+@if m.available
 import io.github.pytgcalls.NTgCalls;
 
 @if m.iscb
@@ -209,6 +217,9 @@ app.@{m.name}(
 app.@{m.name}();
 @end
 @end
+@end
+@else
+// Not available on Android
 @end
 @endfile
 @end
