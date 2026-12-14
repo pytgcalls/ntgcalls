@@ -14,6 +14,7 @@
 #include <common_video/framerate_controller.h>
 #include <modules/video_coding/svc/scalable_video_controller.h>
 #include <rtc_base/numerics/sequence_number_unwrapper.h>
+#include <wrtc/models/resolution_limit.hpp>
 #include <wrtc/utils/encoded/encoded_queue.hpp>
 #include <wrtc/video_factory/passthrough/threaded_decoder.hpp>
 
@@ -81,6 +82,7 @@ namespace wrtc::video_factory {
         bool skipped_ = false;
         bool pipelined_ = true;
         bool adaptive_fps_;
+        models::ResolutionLimit max_resolution_;
         size_t scale_ = 0;
         size_t pending_scale_ = 0;
         int64_t scale_change_us_ = -1;

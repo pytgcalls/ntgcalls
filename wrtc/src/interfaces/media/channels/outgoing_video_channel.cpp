@@ -104,6 +104,7 @@ namespace wrtc::interfaces::media::channels {
                     queue_id_ = encoder_factory_->register_queue(encoding.passthrough);
                 }
                 codec.SetParam(video_factory::PassthroughEncoderFactory::kPassthroughParam, std::to_string(*queue_id_));
+                encoding.max_resolution.apply(codec.params);
             }
             encoding.acceleration.apply(codec.params);
             if (encoding.max_bitrate) {

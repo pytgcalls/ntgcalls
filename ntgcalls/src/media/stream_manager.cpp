@@ -228,7 +228,7 @@ namespace ntgcalls::media {
                 codec = containers::LibAvProbe::video_codec(description.input);
             }
         }
-        return {.passthrough = passthrough, .codec = codec, .acceleration = description.acceleration(), .max_bitrate = max_video_bitrate(description)};
+        return {.passthrough = passthrough, .codec = codec, .acceleration = description.acceleration(), .max_bitrate = max_video_bitrate(description), .max_resolution = {.width = description.width, .height = description.height}};
     }
 
     std::optional<uint32_t> StreamManager::max_video_bitrate(const VideoDescription& description) {

@@ -27,7 +27,7 @@
 
 namespace wrtc::video_factory {
     PassthroughVideoEncoder::PassthroughVideoEncoder(webrtc::Environment env, std::shared_ptr<utils::encoded::EncodedQueue> queue, std::unique_ptr<VideoEncoder> encoder, webrtc::VideoDecoderFactory* decoder_factory, webrtc::SdpVideoFormat format):
-    env_(std::move(env)), queue_(std::move(queue)), encoder_(std::move(encoder)), decoder_factory_(decoder_factory), format_(std::move(format)), codec_(codec_from_name(format_.name)), adaptive_fps_(models::VideoAcceleration::from(format_.parameters).adaptive_fps) {}
+    env_(std::move(env)), queue_(std::move(queue)), encoder_(std::move(encoder)), decoder_factory_(decoder_factory), format_(std::move(format)), codec_(codec_from_name(format_.name)), adaptive_fps_(models::VideoAcceleration::from(format_.parameters).adaptive_fps), max_resolution_(models::ResolutionLimit::from(format_.parameters)) {}
 
     PassthroughVideoEncoder::~PassthroughVideoEncoder() {
         PassthroughVideoEncoder::Release();
@@ -382,13 +382,16 @@ namespace wrtc::video_factory {
 
     webrtc::VideoCodec PassthroughVideoEncoder::scaled_codec(const size_t scale) const {
         auto codec = codec_settings_;
-        const int eighths = kScaleEighths[scale];
-        if (eighths == 8 || codec_settings_.width == 0 || codec_settings_.height == 0) {
+        if (codec_settings_.width == 0 || codec_settings_.height == 0) {
+            return codec;
+        }
+        const double factor = kScaleEighths[scale] / 8.0 * max_resolution_.factor(codec_settings_.width, codec_settings_.height);
+        if (factor >= 1.0) {
             return codec;
         }
         const int alignment = layer_alignment(codec_settings_);
-        codec.width = static_cast<uint16_t>(codec_settings_.width * eighths / 8 / alignment * alignment);
-        codec.height = static_cast<uint16_t>(codec_settings_.height * eighths / 8 / alignment * alignment);
+        codec.width = static_cast<uint16_t>(std::max(static_cast<int>(codec_settings_.width * factor) / alignment * alignment, alignment));
+        codec.height = static_cast<uint16_t>(std::max(static_cast<int>(codec_settings_.height * factor) / alignment * alignment, alignment));
         for (size_t i = 0; i < std::size(codec.simulcastStream); i++) {
             codec.simulcastStream[i].width = static_cast<uint16_t>(codec.width * codec_settings_.simulcastStream[i].width / codec_settings_.width);
             codec.simulcastStream[i].height = static_cast<uint16_t>(codec.height * codec_settings_.simulcastStream[i].height / codec_settings_.height);
