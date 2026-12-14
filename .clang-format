@@ -19,3 +19,4 @@ AllowShortLoopsOnASingleLine: false
 AllowShortBlocksOnASingleLine: Empty
 SortIncludes: false
 FixNamespaceComments: false
+SpacesInContainerLiterals: false

@@ -17,7 +17,6 @@ namespace ntgcalls::io {
         explicit AudioDeviceWriter(media::BaseSink* sink);
 
         void send_frames(std::vector<wrtc::models::Frame> frames) override;
-
     };
 
 } // ntgcalls::io

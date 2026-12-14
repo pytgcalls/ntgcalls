@@ -43,17 +43,18 @@ constexpr size_t kUPlaneIndex = 1;
 constexpr size_t kVPlaneIndex = 2;
 
 namespace ffmpeg {
-    AvDecoder::AvDecoder(const webrtc::VideoCodecType codec_type, const wrtc::models::VideoAcceleration& acceleration, const bool hardware_only): codec_type_(codec_type),
-                                bitstream_parser_(create_bitstream_parser(codec_type)),
-                                ffmpeg_buffer_pool_(true),
-                                hdr_(acceleration.hdr),
-                                adapter_(HardwareAdapter::parse(acceleration.decoder)),
-                                downloader_(std::make_shared<HardwareDownloader>(acceleration.hdr)),
-                                decoded_image_callback_(nullptr),
-                                has_reported_init_(false),
-                                has_reported_error_(false),
-                                hardware_only_(hardware_only),
-                                software_only_(acceleration.software_decoding()) {}
+    AvDecoder::AvDecoder(const webrtc::VideoCodecType codec_type, const wrtc::models::VideoAcceleration& acceleration, const bool hardware_only):
+    codec_type_(codec_type),
+    bitstream_parser_(create_bitstream_parser(codec_type)),
+    ffmpeg_buffer_pool_(true),
+    hdr_(acceleration.hdr),
+    adapter_(HardwareAdapter::parse(acceleration.decoder)),
+    downloader_(std::make_shared<HardwareDownloader>(acceleration.hdr)),
+    decoded_image_callback_(nullptr),
+    has_reported_init_(false),
+    has_reported_error_(false),
+    hardware_only_(hardware_only),
+    software_only_(acceleration.software_decoding()) {}
 
     AvDecoder::~AvDecoder() {
         Release();

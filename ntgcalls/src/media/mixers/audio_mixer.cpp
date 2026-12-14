@@ -20,7 +20,7 @@ namespace ntgcalls::media::mixers {
     }
 
     AudioMixer::~AudioMixer() {
-        for (const auto&[decoder, position] : sources_ | std::views::values) {
+        for (const auto& [decoder, position] : sources_ | std::views::values) {
             if (decoder) {
                 opus_decoder_destroy(decoder);
             }

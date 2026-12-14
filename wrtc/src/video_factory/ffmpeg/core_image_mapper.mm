@@ -100,10 +100,11 @@ namespace ffmpeg {
         if (!mapped) {
             return false;
         }
-        mapped = [mapped imageByApplyingTransform:CGAffineTransformMakeScale(
+        const CGAffineTransform scale = CGAffineTransformMakeScale(
             static_cast<CGFloat>(output->width) / static_cast<CGFloat>(frame->width),
             static_cast<CGFloat>(output->height) / static_cast<CGFloat>(frame->height)
-        )];
+        );
+        mapped = [mapped imageByApplyingTransform:scale];
         CIRenderDestination* destination = [[CIRenderDestination alloc] initWithPixelBuffer:reinterpret_cast<CVPixelBufferRef>(output->data[3])];
         destination.colorSpace = static_cast<CGColorSpaceRef>(color_space_);
         NSError* error = nil;

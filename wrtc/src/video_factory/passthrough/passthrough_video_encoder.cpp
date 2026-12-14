@@ -25,7 +25,7 @@
 #include <wrtc/video_factory/passthrough/passthrough_video_encoder.hpp>
 
 namespace wrtc::video_factory {
-    PassthroughVideoEncoder::PassthroughVideoEncoder(webrtc::Environment  env, std::shared_ptr<utils::encoded::EncodedQueue> queue, std::unique_ptr<VideoEncoder> encoder, webrtc::VideoDecoderFactory* decoder_factory, webrtc::SdpVideoFormat format):
+    PassthroughVideoEncoder::PassthroughVideoEncoder(webrtc::Environment env, std::shared_ptr<utils::encoded::EncodedQueue> queue, std::unique_ptr<VideoEncoder> encoder, webrtc::VideoDecoderFactory* decoder_factory, webrtc::SdpVideoFormat format):
     env_(std::move(env)), queue_(std::move(queue)), encoder_(std::move(encoder)), decoder_factory_(decoder_factory), format_(std::move(format)), codec_(codec_from_name(format_.name)), adaptive_fps_(models::VideoAcceleration::from(format_.parameters).adaptive_fps) {}
 
     PassthroughVideoEncoder::~PassthroughVideoEncoder() {

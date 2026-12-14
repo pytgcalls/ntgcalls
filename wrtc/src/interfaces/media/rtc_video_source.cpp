@@ -21,7 +21,7 @@ namespace wrtc::interfaces::media {
         return factory_->factory()->CreateVideoTrack(source_, webrtc::CreateRandomUuid());
     }
 
-    void RTCVideoSource::on_frame(const models::I420ImageData& data, const models::FrameData &additional_data) const {
+    void RTCVideoSource::on_frame(const models::I420ImageData& data, const models::FrameData& additional_data) const {
         const auto frame = webrtc::VideoFrame::Builder()
                                .set_video_frame_buffer(data.buffer())
                                .set_timestamp_rtp(0)
@@ -31,7 +31,7 @@ namespace wrtc::interfaces::media {
         source_->push_frame(frame);
     }
 
-    void RTCVideoSource::on_placeholder(const models::FrameData &additional_data) {
+    void RTCVideoSource::on_placeholder(const models::FrameData& additional_data) {
         webrtc::scoped_refptr<webrtc::I420Buffer> buffer;
         {
             const std::lock_guard lock(placeholder_mutex_);

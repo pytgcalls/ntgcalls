@@ -2,7 +2,6 @@
 // Created by Lauren on 07/10/24.
 //
 
-
 #include <utility>
 #include <rtc_base/time_utils.h>
 #include <wrtc/interfaces/media/raw_audio_sink.hpp>

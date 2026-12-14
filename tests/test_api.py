@@ -15,7 +15,9 @@ class TestStatic(unittest.TestCase):
 
     def test_protocol(self):
         protocol = ntgcalls.NTgCalls.get_protocol()
-        self.assertEqual(protocol.library_versions, ['8.0.0', '9.0.0', '12.0.0', '13.0.0'])
+        self.assertEqual(
+            protocol.library_versions, ['8.0.0', '9.0.0', '12.0.0', '13.0.0']
+        )
         self.assertEqual((protocol.min_layer, protocol.max_layer), (92, 92))
         self.assertTrue(protocol.udp_p2p)
         self.assertTrue(protocol.udp_reflector)
@@ -31,13 +33,28 @@ class TestStatic(unittest.TestCase):
                 self.assertIsInstance(device.metadata, str)
 
     def test_description_defaults(self):
-        audio = ntgcalls.AudioDescription(ntgcalls.MediaSource.FILE, 48000, 2, 'input.ogg', False)
-        self.assertEqual((audio.sample_rate, audio.channel_count, audio.input), (48000, 2, 'input.ogg'))
+        audio = ntgcalls.AudioDescription(
+            ntgcalls.MediaSource.FILE, 48000, 2, 'input.ogg', False
+        )
+        self.assertEqual(
+            (audio.sample_rate, audio.channel_count, audio.input),
+            (48000, 2, 'input.ogg'),
+        )
         self.assertIsNone(audio.format)
         self.assertIsNone(audio.bitrate)
         self.assertIsNone(audio.max_delay_ms)
-        video = ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 1280, 720, 30, 'input.mkv', False, format=ntgcalls.Format.I420)
-        self.assertEqual((video.width, video.height, video.fps), (1280, 720, 30))
+        video = ntgcalls.VideoDescription(
+            ntgcalls.MediaSource.FILE,
+            1280,
+            720,
+            30,
+            'input.mkv',
+            False,
+            format=ntgcalls.Format.I420,
+        )
+        self.assertEqual(
+            (video.width, video.height, video.fps), (1280, 720, 30)
+        )
         self.assertEqual(video.format, ntgcalls.Format.I420)
         self.assertIsNone(video.decoder)
         self.assertIsNone(video.encoder)
@@ -45,12 +62,32 @@ class TestStatic(unittest.TestCase):
         self.assertIsNone(video.adaptive_fps)
 
     def test_video_acceleration(self):
-        video = ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 3840, 2160, 30, 'input.mkv', False, decoder='vaapi:0', encoder='software', hdr=ntgcalls.HdrMapping.CPU)
-        self.assertEqual((video.decoder, video.encoder), ('vaapi:0', 'software'))
+        video = ntgcalls.VideoDescription(
+            ntgcalls.MediaSource.FILE,
+            3840,
+            2160,
+            30,
+            'input.mkv',
+            False,
+            decoder='vaapi:0',
+            encoder='software',
+            hdr=ntgcalls.HdrMapping.CPU,
+        )
+        self.assertEqual(
+            (video.decoder, video.encoder), ('vaapi:0', 'software')
+        )
         self.assertEqual(video.hdr, ntgcalls.HdrMapping.CPU)
 
     def test_fixed_fps(self):
-        video = ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 1920, 1080, 60, 'input.mkv', False, adaptive_fps=False)
+        video = ntgcalls.VideoDescription(
+            ntgcalls.MediaSource.FILE,
+            1920,
+            1080,
+            60,
+            'input.mkv',
+            False,
+            adaptive_fps=False,
+        )
         self.assertFalse(video.adaptive_fps)
 
 
@@ -82,9 +119,14 @@ class TestMediaInfo(unittest.IsolatedAsyncioTestCase):
             file.setsampwidth(2)
             file.setframerate(48000)
             file.writeframes(bytes(48000 * 4))
-        info = await ntgcalls.NTgCalls.get_media_info(path, ntgcalls.StreamMode.CAPTURE)
+        info = await ntgcalls.NTgCalls.get_media_info(
+            path, ntgcalls.StreamMode.CAPTURE
+        )
         self.assertEqual(info.container, 'wav')
-        self.assertEqual((info.audio.codec, info.audio.sample_rate, info.audio.channels), ('pcm_s16le', 48000, 2))
+        self.assertEqual(
+            (info.audio.codec, info.audio.sample_rate, info.audio.channels),
+            ('pcm_s16le', 48000, 2),
+        )
         self.assertTrue(info.audio.supported)
         self.assertFalse(info.audio.passthrough)
         self.assertIsNone(info.video)
@@ -92,18 +134,27 @@ class TestMediaInfo(unittest.IsolatedAsyncioTestCase):
 
     async def test_probe_missing_file(self):
         with self.assertRaises(ntgcalls.FileError):
-            await ntgcalls.NTgCalls.get_media_info(os.path.join(tempfile.gettempdir(), 'ntgcalls-missing.mp3'), ntgcalls.StreamMode.CAPTURE)
+            await ntgcalls.NTgCalls.get_media_info(
+                os.path.join(tempfile.gettempdir(), 'ntgcalls-missing.mp3'),
+                ntgcalls.StreamMode.CAPTURE,
+            )
 
     async def test_output_info(self):
-        info = await ntgcalls.NTgCalls.get_media_info('record.ogg', ntgcalls.StreamMode.PLAYBACK)
+        info = await ntgcalls.NTgCalls.get_media_info(
+            'record.ogg', ntgcalls.StreamMode.PLAYBACK
+        )
         self.assertEqual((info.container, info.audio.codec), ('ogg', 'opus'))
         self.assertTrue(info.audio.passthrough)
         self.assertIsNone(info.video)
-        info = await ntgcalls.NTgCalls.get_media_info('record.m4a', ntgcalls.StreamMode.PLAYBACK)
+        info = await ntgcalls.NTgCalls.get_media_info(
+            'record.m4a', ntgcalls.StreamMode.PLAYBACK
+        )
         self.assertEqual(info.audio.codec, 'aac')
         self.assertFalse(info.audio.passthrough)
         self.assertTrue(info.video.supported)
-        info = await ntgcalls.NTgCalls.get_media_info('record.mp3', ntgcalls.StreamMode.PLAYBACK)
+        info = await ntgcalls.NTgCalls.get_media_info(
+            'record.mp3', ntgcalls.StreamMode.PLAYBACK
+        )
         self.assertIsNone(info.audio)
         self.assertIsNone(info.video)
 
@@ -125,8 +176,13 @@ class TestGroupCall(unittest.IsolatedAsyncioTestCase):
     async def test_call_registry(self):
         await self.calls.create_call(CHAT_ID)
         self.assertIn(CHAT_ID, await self.calls.calls())
-        self.assertEqual(await self.calls.get_call_type(CHAT_ID), ntgcalls.CallType.GROUP)
-        self.assertEqual(await self.calls.get_connection_mode(CHAT_ID), ntgcalls.ConnectionMode.NONE)
+        self.assertEqual(
+            await self.calls.get_call_type(CHAT_ID), ntgcalls.CallType.GROUP
+        )
+        self.assertEqual(
+            await self.calls.get_connection_mode(CHAT_ID),
+            ntgcalls.ConnectionMode.NONE,
+        )
         await self.calls.stop(CHAT_ID)
         self.assertNotIn(CHAT_ID, await self.calls.calls())
 
@@ -139,7 +195,11 @@ class TestGroupCall(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ntgcalls.ConnectionNotFound):
             await self.calls.mute(CHAT_ID)
         with self.assertRaises(ntgcalls.ConnectionNotFound):
-            await self.calls.set_stream_sources(CHAT_ID, ntgcalls.StreamMode.CAPTURE, ntgcalls.MediaDescription())
+            await self.calls.set_stream_sources(
+                CHAT_ID,
+                ntgcalls.StreamMode.CAPTURE,
+                ntgcalls.MediaDescription(),
+            )
 
     async def test_invalid_join_response(self):
         await self.calls.create_call(CHAT_ID)
@@ -151,38 +211,108 @@ class TestGroupCall(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_formats(self):
         await self.calls.create_call(CHAT_ID)
         with self.assertRaises(ntgcalls.InvalidParams):
-            await self.calls.set_stream_sources(CHAT_ID, ntgcalls.StreamMode.CAPTURE, ntgcalls.MediaDescription(
-                microphone=ntgcalls.AudioDescription(ntgcalls.MediaSource.FILE, 48000, 2, 'input.raw', False, format=ntgcalls.Format.I420),
-            ))
+            await self.calls.set_stream_sources(
+                CHAT_ID,
+                ntgcalls.StreamMode.CAPTURE,
+                ntgcalls.MediaDescription(
+                    microphone=ntgcalls.AudioDescription(
+                        ntgcalls.MediaSource.FILE,
+                        48000,
+                        2,
+                        'input.raw',
+                        False,
+                        format=ntgcalls.Format.I420,
+                    ),
+                ),
+            )
         with self.assertRaises(ntgcalls.InvalidParams):
-            await self.calls.set_stream_sources(CHAT_ID, ntgcalls.StreamMode.CAPTURE, ntgcalls.MediaDescription(
-                camera=ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 1280, 720, 30, 'input.raw', False, format=ntgcalls.Format.PCM),
-            ))
+            await self.calls.set_stream_sources(
+                CHAT_ID,
+                ntgcalls.StreamMode.CAPTURE,
+                ntgcalls.MediaDescription(
+                    camera=ntgcalls.VideoDescription(
+                        ntgcalls.MediaSource.FILE,
+                        1280,
+                        720,
+                        30,
+                        'input.raw',
+                        False,
+                        format=ntgcalls.Format.PCM,
+                    ),
+                ),
+            )
         with self.assertRaises(ntgcalls.InvalidParams):
-            await self.calls.set_stream_sources(CHAT_ID, ntgcalls.StreamMode.PLAYBACK, ntgcalls.MediaDescription(
-                camera=ntgcalls.VideoDescription(ntgcalls.MediaSource.FILE, 0, 0, 0, 'output.mkv', False),
-            ))
+            await self.calls.set_stream_sources(
+                CHAT_ID,
+                ntgcalls.StreamMode.PLAYBACK,
+                ntgcalls.MediaDescription(
+                    camera=ntgcalls.VideoDescription(
+                        ntgcalls.MediaSource.FILE, 0, 0, 0, 'output.mkv', False
+                    ),
+                ),
+            )
 
     async def test_missing_file(self):
         await self.calls.create_call(CHAT_ID)
-        path = os.path.join(tempfile.gettempdir(), 'ntgcalls-missing-input.raw')
+        path = os.path.join(
+            tempfile.gettempdir(), 'ntgcalls-missing-input.raw'
+        )
         with self.assertRaises(ntgcalls.FileError):
-            await self.calls.set_stream_sources(CHAT_ID, ntgcalls.StreamMode.CAPTURE, ntgcalls.MediaDescription(
-                microphone=ntgcalls.AudioDescription(ntgcalls.MediaSource.FILE, 48000, 2, path, False, format=ntgcalls.Format.PCM),
-            ))
+            await self.calls.set_stream_sources(
+                CHAT_ID,
+                ntgcalls.StreamMode.CAPTURE,
+                ntgcalls.MediaDescription(
+                    microphone=ntgcalls.AudioDescription(
+                        ntgcalls.MediaSource.FILE,
+                        48000,
+                        2,
+                        path,
+                        False,
+                        format=ntgcalls.Format.PCM,
+                    ),
+                ),
+            )
 
     async def test_controls_before_connecting(self):
         await self.calls.create_call(CHAT_ID)
         self.assertTrue(await self.calls.mute(CHAT_ID))
         self.assertTrue(await self.calls.unmute(CHAT_ID))
-        self.assertEqual(await self.calls.time(CHAT_ID, ntgcalls.StreamMode.CAPTURE), 0)
+        self.assertEqual(
+            await self.calls.time(CHAT_ID, ntgcalls.StreamMode.CAPTURE), 0
+        )
 
     async def test_incoming_video_without_ssrcs(self):
         await self.calls.create_call(CHAT_ID)
-        self.assertEqual(await self.calls.add_incoming_video(CHAT_ID, 1, 'empty', []), 0)
-        self.assertEqual(await self.calls.add_incoming_video(CHAT_ID, 1, 'empty-groups', [ntgcalls.SsrcGroup('SIM', []), ntgcalls.SsrcGroup('FID', [])]), 0)
-        self.assertEqual(await self.calls.add_incoming_video(CHAT_ID, 2, 'single', [ntgcalls.SsrcGroup('FID', [31, 32])]), 31)
-        self.assertEqual(await self.calls.add_incoming_video(CHAT_ID, 3, 'simulcast', [ntgcalls.SsrcGroup('SIM', [41, 42, 43]), ntgcalls.SsrcGroup('FID', [41, 44])]), 41)
+        self.assertEqual(
+            await self.calls.add_incoming_video(CHAT_ID, 1, 'empty', []), 0
+        )
+        self.assertEqual(
+            await self.calls.add_incoming_video(
+                CHAT_ID,
+                1,
+                'empty-groups',
+                [ntgcalls.SsrcGroup('SIM', []), ntgcalls.SsrcGroup('FID', [])],
+            ),
+            0,
+        )
+        self.assertEqual(
+            await self.calls.add_incoming_video(
+                CHAT_ID, 2, 'single', [ntgcalls.SsrcGroup('FID', [31, 32])]
+            ),
+            31,
+        )
+        self.assertEqual(
+            await self.calls.add_incoming_video(
+                CHAT_ID,
+                3,
+                'simulcast',
+                [
+                    ntgcalls.SsrcGroup('SIM', [41, 42, 43]),
+                    ntgcalls.SsrcGroup('FID', [41, 44]),
+                ],
+            ),
+            41,
+        )
 
 
 class TestPrivateCall(unittest.IsolatedAsyncioTestCase):
@@ -194,7 +324,9 @@ class TestPrivateCall(unittest.IsolatedAsyncioTestCase):
         await self.calls.stop(1)
 
     async def test_call_type(self):
-        self.assertEqual(await self.calls.get_call_type(1), ntgcalls.CallType.P2P)
+        self.assertEqual(
+            await self.calls.get_call_type(1), ntgcalls.CallType.P2P
+        )
 
     async def test_connect_without_key(self):
         with self.assertRaises(ntgcalls.ConnectionNotFound):
@@ -208,7 +340,9 @@ class TestPrivateCall(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_dh_config(self):
         for g, p in ((2, b'\x07'), (1, b'\xff' * 256), (9, b'\xff' * 256)):
             with self.assertRaises(ntgcalls.InvalidParams):
-                await self.calls.init_exchange(1, ntgcalls.DhConfig(g, p, os.urandom(256)), None)
+                await self.calls.init_exchange(
+                    1, ntgcalls.DhConfig(g, p, os.urandom(256)), None
+                )
 
 
 if __name__ == '__main__':

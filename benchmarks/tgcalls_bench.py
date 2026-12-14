@@ -17,7 +17,12 @@ async def sample(process, seconds):
         await asyncio.sleep(1)
         peak = max(peak, process.memory_info().rss)
     end_times = process.cpu_times()
-    spent = end_times.user + end_times.system - start_times.user - start_times.system
+    spent = (
+        end_times.user
+        + end_times.system
+        - start_times.user
+        - start_times.system
+    )
     return spent / (time.monotonic() - start) * 100, peak
 
 
@@ -28,7 +33,11 @@ async def main():
     parser.add_argument('--seconds', type=int, default=40)
     args = parser.parse_args()
 
-    client = TelegramClient(StringSession(os.environ['TG_SESSION']), int(os.environ['TG_API_ID']), os.environ['TG_API_HASH'])
+    client = TelegramClient(
+        StringSession(os.environ['TG_SESSION']),
+        int(os.environ['TG_API_ID']),
+        os.environ['TG_API_HASH'],
+    )
     await client.connect()
     try:
         await client.get_dialogs(limit=30)
@@ -38,7 +47,9 @@ async def main():
     await asyncio.sleep(3)
     base_cpu, base_rss = await sample(process, 15)
 
-    factory = GroupCallFactory(client, GroupCallFactory.MTPROTO_CLIENT_TYPE.TELETHON)
+    factory = GroupCallFactory(
+        client, GroupCallFactory.MTPROTO_CLIENT_TYPE.TELETHON
+    )
     calls = []
     for chat in args.chats:
         call = factory.get_file_group_call(args.source)
@@ -53,7 +64,12 @@ async def main():
 
     call_cpu, call_rss = await sample(process, args.seconds)
     connected = sum(call.is_connected for call in calls)
-    print(f'calls={len(calls)} connected={connected} cpu={call_cpu:.2f}% idle_cpu={base_cpu:.2f}% rss_delta={(call_rss - base_rss) / 1048576:.1f}MiB', flush=True)
+    print(
+        f'calls={len(calls)} connected={connected} cpu={call_cpu:.2f}% '
+        f'idle_cpu={base_cpu:.2f}% '
+        f'rss_delta={(call_rss - base_rss) / 1048576:.1f}MiB',
+        flush=True,
+    )
 
     for call in calls:
         await call.stop()

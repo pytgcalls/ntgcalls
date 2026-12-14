@@ -65,11 +65,15 @@ namespace ffmpeg {
         add_hardware_encoder(encoders, webrtc::kVideoCodecVP9, {webrtc::SdpVideoFormat::VP9Profile0()});
         add_hardware_encoder(encoders, webrtc::kVideoCodecVP8, {webrtc::SdpVideoFormat::VP8()});
         add_hardware_encoder(encoders, webrtc::kVideoCodecH265, {webrtc::SdpVideoFormat(webrtc::kH265CodecName)});
-        add_hardware_encoder(encoders, webrtc::kVideoCodecH264, {
-            CreateH264Format(webrtc::H264Profile::kProfileConstrainedHigh, webrtc::H264Level::kLevel3_1, "1", true),
-            CreateH264Format(webrtc::H264Profile::kProfileBaseline, webrtc::H264Level::kLevel3_1, "1", true),
-            CreateH264Format(webrtc::H264Profile::kProfileConstrainedBaseline, webrtc::H264Level::kLevel3_1, "1", true),
-        });
+        add_hardware_encoder(
+            encoders,
+            webrtc::kVideoCodecH264,
+            {
+                CreateH264Format(webrtc::H264Profile::kProfileConstrainedHigh, webrtc::H264Level::kLevel3_1, "1", true),
+                CreateH264Format(webrtc::H264Profile::kProfileBaseline, webrtc::H264Level::kLevel3_1, "1", true),
+                CreateH264Format(webrtc::H264Profile::kProfileConstrainedBaseline, webrtc::H264Level::kLevel3_1, "1", true),
+            }
+        );
     }
 
     void add_hardware_decoder(std::vector<wrtc::video_factory::VideoDecoderConfig>& decoders, webrtc::VideoCodecType codec_type, webrtc::SdpVideoFormat format, std::function<std::unique_ptr<webrtc::VideoDecoder>()> software) {

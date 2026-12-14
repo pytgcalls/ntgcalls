@@ -237,45 +237,45 @@ namespace wrtc::interfaces {
             break;
         case ConnectionMode::Stream:
         case ConnectionMode::Rtmp: {
-                auto stream = std::make_shared<mtproto::MTProtoStream>(signaling_thread(), connection_mode_ == ConnectionMode::Rtmp);
-                stream->on_audio_frame([weak](std::unique_ptr<models::AudioFrame> frame) {
-                    const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
-                    if (!strong) {
-                        return;
-                    }
-                    if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
-                        audio_sink->send_data(std::move(frame));
-                    }
-                });
-                stream->on_video_frame([weak](const uint32_t ssrc, const bool is_presentation, std::unique_ptr<webrtc::VideoFrame> frame) {
-                    const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
-                    if (!strong) {
-                        return;
-                    }
-                    if (is_presentation) {
-                        if (const auto video_sink = strong->remote_screen_cast_sink_.lock()) {
-                            video_sink->send_frame(ssrc, std::move(frame));
-                        }
-                    } else {
-                        if (const auto video_sink = strong->remote_video_sink_.lock()) {
-                            video_sink->send_frame(ssrc, std::move(frame));
-                        }
-                    }
-                });
-                stream->on_update_audio_source_count([weak](const int count) {
-                    const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
-                    if (!strong) {
-                        return;
-                    }
-                    if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
-                        audio_sink->update_audio_source_count(count);
-                    }
-                });
-                {
-                    const std::lock_guard lock(stream_mutex_);
-                    mtproto_stream_ = std::move(stream);
+            auto stream = std::make_shared<mtproto::MTProtoStream>(signaling_thread(), connection_mode_ == ConnectionMode::Rtmp);
+            stream->on_audio_frame([weak](std::unique_ptr<models::AudioFrame> frame) {
+                const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
+                if (!strong) {
+                    return;
                 }
-                break;
+                if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
+                    audio_sink->send_data(std::move(frame));
+                }
+            });
+            stream->on_video_frame([weak](const uint32_t ssrc, const bool is_presentation, std::unique_ptr<webrtc::VideoFrame> frame) {
+                const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
+                if (!strong) {
+                    return;
+                }
+                if (is_presentation) {
+                    if (const auto video_sink = strong->remote_screen_cast_sink_.lock()) {
+                        video_sink->send_frame(ssrc, std::move(frame));
+                    }
+                } else {
+                    if (const auto video_sink = strong->remote_video_sink_.lock()) {
+                        video_sink->send_frame(ssrc, std::move(frame));
+                    }
+                }
+            });
+            stream->on_update_audio_source_count([weak](const int count) {
+                const auto strong = std::static_pointer_cast<GroupConnection>(weak.lock());
+                if (!strong) {
+                    return;
+                }
+                if (const auto audio_sink = strong->remote_audio_sink_.lock()) {
+                    audio_sink->update_audio_source_count(count);
+                }
+            });
+            {
+                const std::lock_guard lock(stream_mutex_);
+                mtproto_stream_ = std::move(stream);
+            }
+            break;
         }
         default:
             throw RTCException("Invalid connection mode");

@@ -11,8 +11,8 @@
     LATESYM_GET(webrtc::adm_linux_alsa::AlsaSymbolTable, GetAlsaSymbolTable(), sym)
 
 #undef snd_ctl_card_info_alloca
-#define snd_ctl_card_info_alloca(ptr)                           \
-    do {                                                        \
+#define snd_ctl_card_info_alloca(ptr)                             \
+    do {                                                          \
         *(ptr) = (snd_ctl_card_info_t*) __builtin_alloca(         \
             LATE(snd_ctl_card_info_sizeof)()                      \
         );                                                        \
@@ -20,8 +20,8 @@
     } while (0)
 
 #undef snd_pcm_info_alloca
-#define snd_pcm_info_alloca(pInfo)                                                \
-    do {                                                                          \
+#define snd_pcm_info_alloca(pInfo)                                                  \
+    do {                                                                            \
         *(pInfo) = (snd_pcm_info_t*) __builtin_alloca(LATE(snd_pcm_info_sizeof)()); \
         std::memset(*(pInfo), 0, LATE(snd_pcm_info_sizeof)());                      \
     } while (0)

@@ -40,7 +40,10 @@ namespace ffmpeg {
     }
 
     bool HardwareDevice::superseded(const AVHWDeviceType type) {
-        return type == AV_HWDEVICE_TYPE_VDPAU && std::ranges::any_of(kDevicePriority, [](const AVHWDeviceType other) {
+        if (type != AV_HWDEVICE_TYPE_VDPAU) {
+            return false;
+        }
+        return std::ranges::any_of(kDevicePriority, [](const AVHWDeviceType other) {
             return other != AV_HWDEVICE_TYPE_VDPAU && available(other);
         });
     }

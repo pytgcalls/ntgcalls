@@ -20,9 +20,9 @@ namespace wrtc::interfaces::media {
 
         [[nodiscard]] webrtc::scoped_refptr<webrtc::VideoTrackInterface> create_track() const;
 
-        void on_frame(const models::I420ImageData& data, const models::FrameData &additional_data) const;
+        void on_frame(const models::I420ImageData& data, const models::FrameData& additional_data) const;
 
-        void on_placeholder(const models::FrameData &additional_data);
+        void on_placeholder(const models::FrameData& additional_data);
 
     private:
         std::mutex placeholder_mutex_;

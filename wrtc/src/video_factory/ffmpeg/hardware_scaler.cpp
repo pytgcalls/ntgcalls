@@ -51,9 +51,10 @@ namespace ffmpeg {
     }
 
     std::string HardwareScaler::arguments(const AVHWDeviceType type, const int width, const int height, const AVPixelFormat format, const bool colors) {
-        const std::string size = type == AV_HWDEVICE_TYPE_D3D11VA
-            ? "width=" + std::to_string(width) + ":height=" + std::to_string(height)
-            : "w=" + std::to_string(width) + ":h=" + std::to_string(height);
+        std::string size = "w=" + std::to_string(width) + ":h=" + std::to_string(height);
+        if (type == AV_HWDEVICE_TYPE_D3D11VA) {
+            size = "width=" + std::to_string(width) + ":height=" + std::to_string(height);
+        }
         const std::string output = ":format=" + std::string(av_get_pix_fmt_name(format));
         if (type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX) {
             return colors ? size + output + ":color_primaries=bt709:color_transfer=bt709:color_matrix=bt709" : size;

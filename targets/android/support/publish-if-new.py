@@ -54,7 +54,10 @@ def main() -> int:
         print(f'skip {spec} (already in Maven Central)', flush=True)
         return 0
     if in_central_portal(args.group, args.artifact, args.version):
-        print(f'skip {spec} (already published on the Central Portal)', flush=True)
+        print(
+            f'skip {spec} (already published on the Central Portal)',
+            flush=True,
+        )
         return 0
     return subprocess.run(command).returncode
 

@@ -24,7 +24,7 @@ namespace ffmpeg {
 
         static std::optional<std::string> vaapi_name(const HardwareAdapter& adapter);
 
-        template <typename Config>
+        template<typename Config>
         static std::vector<webrtc::SdpVideoFormat> formats(const std::vector<Config>& configs);
 
         static wrtc::models::GpuInfo software();

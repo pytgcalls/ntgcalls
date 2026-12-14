@@ -29,7 +29,10 @@ def main() -> int:
     if not command:
         parser.error('missing the publish command')
     if in_crates_io(args.crate, args.version):
-        print(f'skip {args.crate}@{args.version} (already on crates.io)', flush=True)
+        print(
+            f'skip {args.crate}@{args.version} (already on crates.io)',
+            flush=True,
+        )
         return 0
     return subprocess.run(command).returncode
 

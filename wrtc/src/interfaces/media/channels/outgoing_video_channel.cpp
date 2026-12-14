@@ -51,9 +51,10 @@ namespace wrtc::interfaces::media::channels {
         if (negotiated || codecs.empty() || !absl::EqualsIgnoreCase(codecs.front().name, webrtc::kAv1CodecName)) {
             return extensions;
         }
-        if (std::ranges::any_of(extensions, [](const webrtc::RtpExtension& extension) {
+        const bool present = std::ranges::any_of(extensions, [](const webrtc::RtpExtension& extension) {
             return extension.uri == webrtc::RtpExtension::kDependencyDescriptorUri || extension.id == webrtc::RtpHeaderExtensionId(kDependencyDescriptorDefaultId);
-        })) {
+        });
+        if (present) {
             return extensions;
         }
         auto result = extensions;

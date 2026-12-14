@@ -362,16 +362,16 @@ namespace ffmpeg {
         const uint8_t* source_u = buffer->DataU() + y / 2 * buffer->StrideU() + x / 2;
         const uint8_t* source_v = buffer->DataV() + y / 2 * buffer->StrideV() + x / 2;
         if (frame_->format == AV_PIX_FMT_NV12) {
-            return libyuv::I420ToNV12(
+            return !libyuv::I420ToNV12(
                 source_y, buffer->StrideY(),
                 source_u, buffer->StrideU(),
                 source_v, buffer->StrideV(),
                 frame_->data[0], frame_->linesize[0],
                 frame_->data[1], frame_->linesize[1],
                 frame_->width, frame_->height
-            ) == 0;
+            );
         }
-        return libyuv::I420Copy(
+        return !libyuv::I420Copy(
             source_y, buffer->StrideY(),
             source_u, buffer->StrideU(),
             source_v, buffer->StrideV(),
@@ -379,7 +379,7 @@ namespace ffmpeg {
             frame_->data[1], frame_->linesize[1],
             frame_->data[2], frame_->linesize[2],
             frame_->width, frame_->height
-        ) == 0;
+        );
     }
 
     std::unique_ptr<AVFrame, AVFrameDeleter> HardwareEncoder::gpu_frame(const webrtc::VideoFrame& frame) {

@@ -139,7 +139,7 @@ namespace ffmpeg {
         }
     }
 
-    template <typename Config>
+    template<typename Config>
     std::vector<webrtc::SdpVideoFormat> GpuCatalog::formats(const std::vector<Config>& configs) {
         std::vector<webrtc::SdpVideoFormat> result;
         for (const auto& config : configs) {

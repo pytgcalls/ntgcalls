@@ -44,6 +44,9 @@ test = ['pytest>=6.0']
 [tool.setuptools]
 packages = []
 
+[tool.codespell]
+ignore-words-list = "intoto,renderd"
+
 [tool.ruff]
 line-length = 79
 target-version = "py310"
