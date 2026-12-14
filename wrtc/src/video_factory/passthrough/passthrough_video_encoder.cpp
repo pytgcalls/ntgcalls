@@ -16,6 +16,7 @@
 #include <wrtc/models/video_acceleration.hpp>
 #include <modules/video_coding/include/video_error_codes.h>
 #include <modules/video_coding/svc/create_scalability_structure.h>
+#include <modules/video_coding/utility/simulcast_utility.h>
 #include <rtc_base/bitstream_reader.h>
 #include <rtc_base/cpu_info.h>
 #include <rtc_base/logging.h>
@@ -416,8 +417,12 @@ namespace wrtc::video_factory {
         return scale;
     }
 
+    bool PassthroughVideoEncoder::adapts_resolution() const {
+        return adaptive_fps_ && codec_settings_.width > 0 && codec_settings_.height > 0 && webrtc::SimulcastUtility::NumberOfSimulcastStreams(codec_settings_) <= 1;
+    }
+
     void PassthroughVideoEncoder::update_scale(const double bps, const int64_t timestamp_us) {
-        if (!adaptive_fps_ || bps <= 0 || codec_settings_.width == 0 || codec_settings_.height == 0) {
+        if (!adapts_resolution() || bps <= 0) {
             return;
         }
         size_t desired = affordable_scale(bps);
@@ -464,7 +469,7 @@ namespace wrtc::video_factory {
 
     int PassthroughVideoEncoder::target_fps() const {
         const int fps = static_cast<int>(codec_settings_.maxFramerate);
-        if (!adaptive_fps_ || !rates_ || fps <= 0 || codec_settings_.width == 0 || codec_settings_.height == 0) {
+        if (!adapts_resolution() || !rates_ || fps <= 0) {
             return fps;
         }
         const int affordable = affordable_fps(static_cast<double>(rates_->bitrate.get_sum_bps()), scaled_codec(scale_)) / kAdaptiveFpsStep * kAdaptiveFpsStep;
