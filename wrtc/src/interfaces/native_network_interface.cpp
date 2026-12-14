@@ -3,6 +3,7 @@
 //
 
 #include <ranges>
+#include <api/transport/bandwidth_estimation_settings.h>
 #include <p2p/base/basic_async_resolver_factory.h>
 #include <p2p/base/p2p_constants.h>
 #include <p2p/client/basic_port_allocator.h>
@@ -105,6 +106,7 @@ namespace wrtc::interfaces {
             webrtc::CallConfig call_config(strong->environment(), strong->network_thread(), strong->network_thread());
             call_config.audio_state = strong->factory_->media_engine()->voice().GetAudioState();
             strong->call_ = strong->factory_->media_factory()->CreateCall(std::move(call_config));
+            strong->call_->GetTransportControllerSend()->ReconfigureBandwidthEstimation({.allow_probe_without_media = true});
             strong->payload_type_suggester_ = std::make_unique<webrtc::SdpPayloadTypeSuggester>(
                 webrtc::PeerConnectionInterface::kBundlePolicyMaxBundle,
                 strong->environment()
