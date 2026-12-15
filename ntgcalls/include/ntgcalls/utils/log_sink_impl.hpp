@@ -5,12 +5,13 @@
 #pragma once
 #include <api/ref_count.h>
 #include <rtc_base/logging.h>
+#include <ntgcalls/utils/log_forwarder.hpp>
 #include <wrtc/utils/safe_thread.hpp>
 #include <wrtc/utils/synchronized_callback.hpp>
 
 namespace ntgcalls::utils {
 
-    class LogSink: public webrtc::LogSink, public webrtc::RefCountInterface {
+    class LogSink: public webrtc::RefCountInterface {
     public:
         enum class Level {
             Debug = 1 << 0,
@@ -39,23 +40,26 @@ namespace ntgcalls::utils {
 
         ~LogSink() override;
 
-        void OnLogMessage(const std::string& msg, webrtc::LoggingSeverity severity, const char* tag) override;
-
-        void OnLogMessage(const std::string& message, webrtc::LoggingSeverity severity) override;
-
-        void OnLogMessage(const std::string& message) override;
+        void post(const webrtc::LogLineRef& line) const;
 
         static void get_or_create();
 
         static void un_ref();
 
     private:
+#ifdef DEBUG
+        static constexpr auto kDebugSeverity = webrtc::LS_VERBOSE;
+#else
+        static constexpr auto kDebugSeverity = webrtc::LS_INFO;
+#endif
+
         static Level parse_severity(webrtc::LoggingSeverity severity);
 
-        static bool parse_message(const std::string& message, std::string& file_name, std::string& extension, uint32_t& line_number, std::string& body);
+        static LogForwarder* install();
 
-        void register_log_message(const std::string& message, webrtc::LoggingSeverity severity) const;
+        static void forward_to(const LogSink* sink);
 
+        static LogForwarder* const kForwarder;
         static webrtc::scoped_refptr<LogSink> instance_;
         static std::mutex mutex_;
         static uint32_t references_;
