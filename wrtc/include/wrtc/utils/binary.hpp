@@ -48,6 +48,10 @@ namespace bytes {
         return std::make_unique<uint8_t[]>(size);
     }
 
+    inline unique_binary make_unique_binary_for_overwrite(const size_t size) {
+        return unique_binary(new byte[size]);
+    }
+
     inline unique_binary make_unique_binary(const void* data, const size_t size) {
         auto buffer = std::make_unique<uint8_t[]>(size);
         std::memcpy(buffer.get(), data, size);

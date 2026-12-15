@@ -101,7 +101,7 @@ namespace ntgcalls::io {
     }
 
     bytes::unique_binary ShellStream::read(const int64_t size) {
-        auto data = bytes::make_unique_binary(size);
+        auto data = bytes::make_unique_binary_for_overwrite(size);
         boost::system::error_code ec;
         asio::read(std_out_, asio::buffer(data.get(), size), ec);
         if (ec) {
