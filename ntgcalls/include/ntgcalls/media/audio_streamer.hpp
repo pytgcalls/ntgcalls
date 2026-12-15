@@ -12,6 +12,8 @@
 
 namespace ntgcalls::media {
     class AudioStreamer final: public AudioSink, public BaseStreamer {
+        static constexpr size_t kMaxQueuedPackets = 100;
+
         std::unique_ptr<wrtc::interfaces::media::RTCAudioSource> audio_;
         std::shared_ptr<wrtc::utils::encoded::EncodedQueue> encoded_;
         std::unique_ptr<wrtc::audio_factory::OpusLevel> level_;

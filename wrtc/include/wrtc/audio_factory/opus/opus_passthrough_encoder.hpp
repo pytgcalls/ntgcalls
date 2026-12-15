@@ -15,6 +15,7 @@ namespace wrtc::audio_factory {
         static constexpr size_t kMaxFrames = 12;
         static constexpr int kMaxPacketSamples = 5760;
         static constexpr int64_t kBitrateWindowMs = 10000;
+        static constexpr int64_t kMaxQueueDelayMs = 300;
 
         std::shared_ptr<utils::encoded::EncodedQueue> queue_;
         std::unique_ptr<AudioEncoder> encoder_;

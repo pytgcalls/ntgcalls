@@ -14,11 +14,11 @@ namespace wrtc::utils::encoded {
         std::deque<EncodedFrame> frames_;
 
     public:
-        void push(EncodedFrame frame);
+        void push(EncodedFrame frame, size_t limit = 0);
 
         void push_front(EncodedFrame frame);
 
-        std::optional<EncodedFrame> pop();
+        std::optional<EncodedFrame> pop(int64_t min_arrival_ms = 0);
 
         void clear();
     };
