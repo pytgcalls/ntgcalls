@@ -26,7 +26,7 @@
 #include <wrtc/utils/binary.hpp>
 
 namespace wrtc::interfaces {
-    ReflectorPort::ReflectorPort(const webrtc::CreateRelayPortArgs& args, webrtc::SocketFactory* underlying_socket_factory, webrtc::AsyncPacketSocket* socket, const uint8_t server_id, const int server_priority, const bool standalone_reflector_mode, const uint32_t standalone_reflector_role_id):
+    ReflectorPort::ReflectorPort(webrtc::CreateRelayPortArgs args, webrtc::SocketFactory* underlying_socket_factory, webrtc::AsyncPacketSocket* socket, const uint8_t server_id, const int server_priority, const bool standalone_reflector_mode, const uint32_t standalone_reflector_role_id):
     Port(
         PortParametersRef{
             .env = args.env,
@@ -35,6 +35,7 @@ namespace wrtc::interfaces {
             .network = args.network,
             .ice_username_fragment = args.username,
             .ice_password = args.password,
+            .callbacks = std::move(args.callbacks),
         },
         webrtc::IceCandidateType::kRelay
     ),
@@ -68,7 +69,7 @@ namespace wrtc::interfaces {
         peer_tag_.AppendData(reinterpret_cast<bytes::byte*>(&random_tag_), 4);
     }
 
-    ReflectorPort::ReflectorPort(const webrtc::CreateRelayPortArgs& args, webrtc::SocketFactory* underlying_socket_factory, const uint16_t min_port, const uint16_t max_port, const uint8_t server_id, const int server_priority, const bool standalone_reflector_mode, const uint32_t standalone_reflector_role_id):
+    ReflectorPort::ReflectorPort(webrtc::CreateRelayPortArgs args, webrtc::SocketFactory* underlying_socket_factory, const uint16_t min_port, const uint16_t max_port, const uint8_t server_id, const int server_priority, const bool standalone_reflector_mode, const uint32_t standalone_reflector_role_id):
     Port(
         PortParametersRef{
             .env = args.env,
@@ -77,6 +78,7 @@ namespace wrtc::interfaces {
             .network = args.network,
             .ice_username_fragment = args.username,
             .ice_password = args.password,
+            .callbacks = std::move(args.callbacks),
         },
         webrtc::IceCandidateType::kRelay,
         min_port,
@@ -134,7 +136,7 @@ namespace wrtc::interfaces {
     }
 
     std::unique_ptr<ReflectorPort> ReflectorPort::create(
-        const webrtc::CreateRelayPortArgs& args,
+        webrtc::CreateRelayPortArgs args,
         webrtc::SocketFactory* underlying_socket_factory,
         webrtc::AsyncPacketSocket* s,
         const uint8_t server_id,
@@ -146,11 +148,11 @@ namespace wrtc::interfaces {
             RTC_LOG(LS_ERROR) << "Attempt to use REFLECTOR with a too long username of length " << args.config->credentials.username.size();
             return nullptr;
         }
-        return absl::WrapUnique(new ReflectorPort(args, underlying_socket_factory, s, server_id, server_priority, standalone_reflector_mode, standalone_reflector_role_id));
+        return absl::WrapUnique(new ReflectorPort(std::move(args), underlying_socket_factory, s, server_id, server_priority, standalone_reflector_mode, standalone_reflector_role_id));
     }
 
     std::unique_ptr<ReflectorPort> ReflectorPort::create(
-        const webrtc::CreateRelayPortArgs& args,
+        webrtc::CreateRelayPortArgs args,
         webrtc::SocketFactory* underlying_socket_factory,
         const uint16_t min_port,
         const uint16_t max_port,
@@ -163,7 +165,7 @@ namespace wrtc::interfaces {
             RTC_LOG(LS_ERROR) << "Attempt to use TURN with a too long username of length " << args.config->credentials.username.size();
             return nullptr;
         }
-        return absl::WrapUnique(new ReflectorPort(args, underlying_socket_factory, min_port, max_port, server_id, server_priority, standalone_reflector_mode, standalone_reflector_role_id));
+        return absl::WrapUnique(new ReflectorPort(std::move(args), underlying_socket_factory, min_port, max_port, server_id, server_priority, standalone_reflector_mode, standalone_reflector_role_id));
     }
 
     webrtc::SocketAddress ReflectorPort::get_local_address() const {

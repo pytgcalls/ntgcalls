@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <map>
+#include <api/rtp_parameters.h>
 #include <optional>
 #include <string>
 #include <wrtc/models/hdr_mapping.hpp>
@@ -26,9 +26,9 @@ namespace wrtc::models {
 
         [[nodiscard]] bool software_encoding() const;
 
-        void apply(std::map<std::string, std::string>& parameters) const;
+        void apply(webrtc::CodecParameterMap& parameters) const;
 
-        static VideoAcceleration from(const std::map<std::string, std::string>& parameters);
+        static VideoAcceleration from(const webrtc::CodecParameterMap& parameters);
 
         bool operator==(const VideoAcceleration& rhs) const = default;
     };

@@ -103,7 +103,7 @@ namespace wrtc::interfaces {
             if (!strong) {
                 return;
             }
-            webrtc::CallConfig call_config(strong->environment(), strong->network_thread(), strong->network_thread());
+            auto call_config = webrtc::CallConfig::CreateWithJoinedWorkerAndNetworkQueue(strong->environment(), strong->network_thread());
             call_config.audio_state = strong->factory_->media_engine()->voice().GetAudioState();
             strong->call_ = strong->factory_->media_factory()->CreateCall(std::move(call_config));
             strong->call_->GetTransportControllerSend()->ReconfigureBandwidthEstimation({.allow_probe_without_media = true});

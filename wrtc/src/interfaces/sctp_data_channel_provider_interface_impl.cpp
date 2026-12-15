@@ -25,6 +25,7 @@ namespace wrtc::interfaces {
         data_channel_init.open_handshake_role = is_outgoing ? webrtc::InternalDataChannelInit::kOpener : webrtc::InternalDataChannelInit::kAcker;
         data_channel_ = webrtc::SctpDataChannel::Create(
             weak_factory_.GetWeakPtr(),
+            kDataChannelId,
             "data",
             true,
             data_channel_init,

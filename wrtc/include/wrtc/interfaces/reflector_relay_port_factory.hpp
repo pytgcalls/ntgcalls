@@ -25,9 +25,9 @@ namespace wrtc::interfaces {
 
         ~ReflectorRelayPortFactory() override = default;
 
-        std::unique_ptr<webrtc::Port> Create(const webrtc::CreateRelayPortArgs& args, webrtc::AsyncPacketSocket* udp_socket) override;
+        std::unique_ptr<webrtc::Port> Create(webrtc::CreateRelayPortArgs&& args, webrtc::AsyncPacketSocket* udp_socket) override;
 
-        std::unique_ptr<webrtc::Port> Create(const webrtc::CreateRelayPortArgs& args, int min_port, int max_port) override;
+        std::unique_ptr<webrtc::Port> Create(webrtc::CreateRelayPortArgs&& args, int min_port, int max_port) override;
     };
 
 } // wrtc::interfaces

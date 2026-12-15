@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <map>
+#include <api/rtp_parameters.h>
 #include <string>
 
 namespace wrtc::models {
@@ -19,11 +19,11 @@ namespace wrtc::models {
 
         [[nodiscard]] double factor(int source_width, int source_height) const;
 
-        void apply(std::map<std::string, std::string>& parameters) const;
+        void apply(webrtc::CodecParameterMap& parameters) const;
 
-        static int parse(const std::map<std::string, std::string>& parameters, const std::string& key);
+        static int parse(const webrtc::CodecParameterMap& parameters, const std::string& key);
 
-        static ResolutionLimit from(const std::map<std::string, std::string>& parameters);
+        static ResolutionLimit from(const webrtc::CodecParameterMap& parameters);
 
         bool operator==(const ResolutionLimit& rhs) const = default;
     };

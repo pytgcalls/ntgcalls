@@ -18,14 +18,14 @@ namespace wrtc::models {
         return std::min({1.0, static_cast<double>(width) / source_width, static_cast<double>(height) / source_height});
     }
 
-    void ResolutionLimit::apply(std::map<std::string, std::string>& parameters) const {
+    void ResolutionLimit::apply(webrtc::CodecParameterMap& parameters) const {
         if (active()) {
             parameters[kWidthParam] = std::to_string(width);
             parameters[kHeightParam] = std::to_string(height);
         }
     }
 
-    int ResolutionLimit::parse(const std::map<std::string, std::string>& parameters, const std::string& key) {
+    int ResolutionLimit::parse(const webrtc::CodecParameterMap& parameters, const std::string& key) {
         const auto it = parameters.find(key);
         if (it == parameters.end()) {
             return 0;
@@ -37,7 +37,7 @@ namespace wrtc::models {
         return value;
     }
 
-    ResolutionLimit ResolutionLimit::from(const std::map<std::string, std::string>& parameters) {
+    ResolutionLimit ResolutionLimit::from(const webrtc::CodecParameterMap& parameters) {
         return {.width = parse(parameters, kWidthParam), .height = parse(parameters, kHeightParam)};
     }
 } // wrtc::models

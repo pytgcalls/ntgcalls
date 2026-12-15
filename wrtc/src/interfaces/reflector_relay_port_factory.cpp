@@ -12,7 +12,7 @@ namespace wrtc::interfaces {
     standalone_reflector_role_id_(standalone_reflector_role_id),
     underlying_socket_factory_(underlying_socket_factory) {}
 
-    std::unique_ptr<webrtc::Port> ReflectorRelayPortFactory::Create(const webrtc::CreateRelayPortArgs& args, webrtc::AsyncPacketSocket* udp_socket) {
+    std::unique_ptr<webrtc::Port> ReflectorRelayPortFactory::Create(webrtc::CreateRelayPortArgs&& args, webrtc::AsyncPacketSocket* udp_socket) {
         if (args.config->credentials.username == "reflector") {
             uint8_t found_id = 0;
             for (const auto& [id, host, port, login, password, is_turn, is_tcp] : servers_) {
@@ -25,7 +25,7 @@ namespace wrtc::interfaces {
                 return nullptr;
             }
             auto port = ReflectorPort::create(
-                args,
+                std::move(args),
                 underlying_socket_factory_,
                 udp_socket,
                 found_id,
@@ -38,16 +38,10 @@ namespace wrtc::interfaces {
             }
             return port;
         }
-        auto port = webrtc::TurnPort::Create(args, udp_socket);
-        if (!port) {
-            return nullptr;
-        }
-        port->SetTlsCertPolicy(args.config->tls_cert_policy);
-        port->SetTurnLoggingId(args.config->turn_logging_id);
-        return port;
+        return webrtc::TurnPort::Create(std::move(args), udp_socket);
     }
 
-    std::unique_ptr<webrtc::Port> ReflectorRelayPortFactory::Create(const webrtc::CreateRelayPortArgs& args, const int min_port, const int max_port) {
+    std::unique_ptr<webrtc::Port> ReflectorRelayPortFactory::Create(webrtc::CreateRelayPortArgs&& args, const int min_port, const int max_port) {
         if (args.config->credentials.username == "reflector") {
             uint8_t found_id = 0;
             for (const auto& [id, host, port, login, password, is_turn, is_tcp] : servers_) {
@@ -60,7 +54,7 @@ namespace wrtc::interfaces {
                 return nullptr;
             }
             auto port = ReflectorPort::create(
-                args,
+                std::move(args),
                 underlying_socket_factory_,
                 min_port,
                 max_port,
@@ -74,12 +68,6 @@ namespace wrtc::interfaces {
             }
             return port;
         }
-        auto port = webrtc::TurnPort::Create(args, min_port, max_port);
-        if (!port) {
-            return nullptr;
-        }
-        port->SetTlsCertPolicy(args.config->tls_cert_policy);
-        port->SetTurnLoggingId(args.config->turn_logging_id);
-        return port;
+        return webrtc::TurnPort::Create(std::move(args), min_port, max_port);
     }
 } // wrtc::interfaces

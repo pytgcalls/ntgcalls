@@ -14,7 +14,7 @@ namespace wrtc::models {
         return encoder == kSoftware;
     }
 
-    void VideoAcceleration::apply(std::map<std::string, std::string>& parameters) const {
+    void VideoAcceleration::apply(webrtc::CodecParameterMap& parameters) const {
         if (decoder) {
             parameters[kDecoderParam] = *decoder;
         }
@@ -29,7 +29,7 @@ namespace wrtc::models {
         }
     }
 
-    VideoAcceleration VideoAcceleration::from(const std::map<std::string, std::string>& parameters) {
+    VideoAcceleration VideoAcceleration::from(const webrtc::CodecParameterMap& parameters) {
         VideoAcceleration acceleration;
         if (const auto it = parameters.find(kDecoderParam); it != parameters.end()) {
             acceleration.decoder = it->second;

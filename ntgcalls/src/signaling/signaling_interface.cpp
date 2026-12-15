@@ -2,6 +2,7 @@
 // Created by Lauren on 16/03/24.
 //
 
+#include <span>
 #include <utility>
 #include <ntgcalls/signaling/signaling_interface.hpp>
 #include <wrtc/utils/g_zip.hpp>
@@ -64,7 +65,7 @@ namespace ntgcalls::signaling {
     std::vector<bytes::binary> SignalingInterface::pre_read_data(const bytes::binary& data, const bool is_raw) {
         const std::lock_guard lock(mutex_);
         RTC_LOG(LS_VERBOSE) << "Decrypting packets";
-        const auto raw = signaling_encryption_->decrypt(webrtc::CopyOnWriteBuffer(data.data(), data.size()), is_raw);
+        const auto raw = signaling_encryption_->decrypt(webrtc::CopyOnWriteBuffer(std::span<const uint8_t>(data)), is_raw);
         if (raw.empty()) {
             return {};
         }
@@ -94,7 +95,7 @@ namespace ntgcalls::signaling {
             packet_data = std::move(bytes::GZip::zip(packet_data));
         }
         RTC_LOG(LS_VERBOSE) << "Encrypting packet";
-        const auto packet = signaling_encryption_->encrypt(webrtc::CopyOnWriteBuffer(packet_data.data(), packet_data.size()), is_raw);
+        const auto packet = signaling_encryption_->encrypt(webrtc::CopyOnWriteBuffer(std::span<const uint8_t>(packet_data)), is_raw);
         if (!packet.has_value()) {
             RTC_LOG(LS_ERROR) << "Failed to encrypt packet";
             return {};

@@ -59,7 +59,6 @@ namespace wrtc::interfaces::media {
         }
         return std::make_unique<webrtc::BaseChannel>(
             network_thread_,
-            network_thread_,
             signaling_thread_,
             std::move(send_media_channel),
             std::move(receive_media_channel),
@@ -120,7 +119,6 @@ namespace wrtc::interfaces::media {
             on_frame_delivered
         );
         return std::make_unique<webrtc::BaseChannel>(
-            network_thread_,
             network_thread_,
             signaling_thread_,
             std::move(send_media_channel),

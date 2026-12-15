@@ -3,6 +3,7 @@
 //
 
 #pragma once
+#include <api/rtp_parameters.h>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -16,7 +17,7 @@ namespace wrtc::utils::encoded {
         uint64_t next_id_ = 1;
 
     protected:
-        std::shared_ptr<EncodedQueue> find_queue(const std::map<std::string, std::string>& parameters);
+        std::shared_ptr<EncodedQueue> find_queue(const webrtc::CodecParameterMap& parameters);
 
     public:
         static constexpr auto kPassthroughParam = "x-ntg-passthrough";

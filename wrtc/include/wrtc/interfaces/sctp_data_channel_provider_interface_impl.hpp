@@ -13,6 +13,8 @@
 namespace wrtc::interfaces {
 
     class SctpDataChannelProviderInterfaceImpl final: public webrtc::SctpDataChannelControllerInterface, public webrtc::DataChannelObserver, public webrtc::DataChannelSink {
+        static constexpr int kDataChannelId = 0;
+
         webrtc::WeakPtrFactory<SctpDataChannelProviderInterfaceImpl> weak_factory_;
         std::unique_ptr<webrtc::SctpTransportFactory> sctp_transport_factory_;
         std::unique_ptr<webrtc::SctpTransportInternal> sctp_transport_;

@@ -17,7 +17,7 @@ namespace wrtc::utils::encoded {
         queues_.erase(id);
     }
 
-    std::shared_ptr<EncodedQueue> EncodedQueueRegistry::find_queue(const std::map<std::string, std::string>& parameters) {
+    std::shared_ptr<EncodedQueue> EncodedQueueRegistry::find_queue(const webrtc::CodecParameterMap& parameters) {
         const auto param = parameters.find(kPassthroughParam);
         if (param == parameters.end()) {
             return nullptr;

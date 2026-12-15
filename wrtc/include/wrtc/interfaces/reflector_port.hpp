@@ -29,7 +29,7 @@ namespace wrtc::interfaces {
         ~ReflectorPort() override;
 
         static std::unique_ptr<ReflectorPort> create(
-            const webrtc::CreateRelayPortArgs& args,
+            webrtc::CreateRelayPortArgs args,
             webrtc::SocketFactory* underlying_socket_factory,
             webrtc::AsyncPacketSocket* s,
             uint8_t server_id,
@@ -39,7 +39,7 @@ namespace wrtc::interfaces {
         );
 
         static std::unique_ptr<ReflectorPort> create(
-            const webrtc::CreateRelayPortArgs& args,
+            webrtc::CreateRelayPortArgs args,
             webrtc::SocketFactory* underlying_socket_factory,
             uint16_t min_port,
             uint16_t max_port,
@@ -79,7 +79,7 @@ namespace wrtc::interfaces {
 
     protected:
         ReflectorPort(
-            const webrtc::CreateRelayPortArgs& args,
+            webrtc::CreateRelayPortArgs args,
             webrtc::SocketFactory* underlying_socket_factory,
             webrtc::AsyncPacketSocket* socket,
             uint8_t server_id,
@@ -89,7 +89,7 @@ namespace wrtc::interfaces {
         );
 
         ReflectorPort(
-            const webrtc::CreateRelayPortArgs& args,
+            webrtc::CreateRelayPortArgs args,
             webrtc::SocketFactory* underlying_socket_factory,
             uint16_t min_port,
             uint16_t max_port,
