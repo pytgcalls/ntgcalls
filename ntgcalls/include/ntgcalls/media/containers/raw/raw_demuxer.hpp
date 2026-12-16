@@ -10,6 +10,8 @@
 namespace ntgcalls::media::containers {
 
     class RawDemuxer final: public Demuxer {
+        static constexpr size_t kDirectReadSize = 64 * 1024;
+
         size_t frame_size_;
         std::chrono::nanoseconds frame_time_;
         size_t batch_size_;

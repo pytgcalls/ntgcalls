@@ -32,6 +32,9 @@ namespace ntgcalls::io {
 
     public:
         StreamIO(const std::string& input, media::BaseSink* sink): BaseIO(sink), Format(sink), Stream(input, BaseStream::Mode::Read) {
+            if constexpr (requires(Stream& stream) { stream.reserve(size_t{}); }) {
+                Stream::reserve(static_cast<size_t>(sink->frame_size()));
+            }
             if constexpr (std::same_as<Stream, FileStream>) {
                 Format::prepare();
             }

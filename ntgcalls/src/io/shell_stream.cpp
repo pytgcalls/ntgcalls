@@ -7,9 +7,11 @@
 #include <boost/process/v2/windows/default_launcher.hpp>
 #else
 #include <csignal>
+#include <fcntl.h>
 #include <unistd.h>
 #include <boost/process/v2/posix/vfork_launcher.hpp>
 #endif
+#include <algorithm>
 #include <thread>
 #include <ntgcalls/exceptions.hpp>
 #include <ntgcalls/io/shell_stream.hpp>
@@ -101,7 +103,7 @@ namespace ntgcalls::io {
     }
 
     bytes::unique_binary ShellStream::read(const int64_t size) {
-        auto data = bytes::make_unique_binary(size);
+        auto data = std::make_unique_for_overwrite<bytes::byte[]>(size);
         boost::system::error_code ec;
         asio::read(std_out_, asio::buffer(data.get(), size), ec);
         if (ec) {
@@ -109,6 +111,15 @@ namespace ntgcalls::io {
             throw EOFError("Reached end of the stream");
         }
         return std::move(data);
+    }
+
+    void ShellStream::reserve([[maybe_unused]] const size_t size) {
+#ifdef F_SETPIPE_SZ
+        const auto pipe_size = static_cast<int>(std::min(size, kMaxPipeSize));
+        if (pipe_size > fcntl(std_out_.native_handle(), F_GETPIPE_SZ)) {
+            (void) fcntl(std_out_.native_handle(), F_SETPIPE_SZ, pipe_size);
+        }
+#endif
     }
 
     size_t ShellStream::read_some(uint8_t* data, const size_t size) {

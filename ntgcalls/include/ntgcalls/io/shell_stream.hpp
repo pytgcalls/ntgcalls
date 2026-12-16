@@ -41,6 +41,7 @@ namespace ntgcalls::io {
         Mode mode_;
 
         static constexpr auto kExitTimeout = std::chrono::seconds(2);
+        static constexpr size_t kMaxPipeSize = 1 << 20;
 
         static bp::filesystem::path executable(const bp::shell& cmd);
 
@@ -58,6 +59,8 @@ namespace ntgcalls::io {
         bytes::unique_binary read(int64_t size) override;
 
         size_t read_some(uint8_t* data, size_t size) override;
+
+        void reserve(size_t size);
 
         void write(const bytes::unique_binary& data, size_t size) override;
 
