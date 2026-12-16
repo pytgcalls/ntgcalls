@@ -3,6 +3,7 @@
 //
 
 #include <rtc_base/logging.h>
+#include <rtc_base/time_utils.h>
 #include <third_party/opus/src/include/opus.h>
 #include <wrtc/audio_factory/opus/opus_packet.hpp>
 #include <wrtc/audio_factory/opus/opus_passthrough_encoder.hpp>
@@ -101,9 +102,20 @@ namespace wrtc::audio_factory {
         return forward(rtp_timestamp, encoded);
     }
 
+    std::optional<utils::encoded::EncodedFrame> OpusPassthroughEncoder::pop_recent() const {
+        auto frame = queue_->pop();
+        if (frame && webrtc::TimeMillis() - frame->arrival_ms > kMaxQueueDelayMs) {
+            queue_->trim(1);
+            if (auto latest = queue_->pop()) {
+                frame = std::move(latest);
+            }
+        }
+        return frame;
+    }
+
     webrtc::AudioEncoder::EncodedInfo OpusPassthroughEncoder::forward(const uint32_t rtp_timestamp, webrtc::Buffer* encoded) {
         if (!pending_) {
-            pending_ = queue_->pop();
+            pending_ = pop_recent();
             if (!pending_) {
                 return {};
             }
@@ -138,7 +150,7 @@ namespace wrtc::audio_factory {
     webrtc::AudioEncoder::EncodedInfo OpusPassthroughEncoder::transcode(const uint32_t rtp_timestamp, webrtc::Buffer* encoded) {
         const auto frame_size = static_cast<size_t>(kFrameSamples) * channels_;
         while (decoded_.size() < frame_size) {
-            const auto packet = queue_->pop();
+            const auto packet = pop_recent();
             if (!packet) {
                 break;
             }

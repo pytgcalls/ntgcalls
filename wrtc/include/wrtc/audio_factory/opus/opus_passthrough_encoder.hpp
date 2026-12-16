@@ -15,6 +15,7 @@ namespace wrtc::audio_factory {
         static constexpr size_t kMaxFrames = 12;
         static constexpr int kMaxPacketSamples = 5760;
         static constexpr int64_t kBitrateWindowMs = 10000;
+        static constexpr int64_t kMaxQueueDelayMs = 1000 * kFrameSamples / kSampleRate;
 
         std::shared_ptr<utils::encoded::EncodedQueue> queue_;
         std::unique_ptr<AudioEncoder> encoder_;
@@ -32,6 +33,8 @@ namespace wrtc::audio_factory {
         std::vector<int16_t> decoded_;
 
         bool compatible(const bytes::binary& packet);
+
+        [[nodiscard]] std::optional<utils::encoded::EncodedFrame> pop_recent() const;
 
         EncodedInfo forward(uint32_t rtp_timestamp, webrtc::Buffer* encoded);
 

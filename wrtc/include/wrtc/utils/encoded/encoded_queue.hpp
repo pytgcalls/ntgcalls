@@ -20,6 +20,8 @@ namespace wrtc::utils::encoded {
 
         std::optional<EncodedFrame> pop();
 
+        void trim(size_t limit);
+
         void clear();
     };
 } // wrtc::utils::encoded

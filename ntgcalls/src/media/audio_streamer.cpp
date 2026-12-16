@@ -3,6 +3,7 @@
 //
 
 #include <ntgcalls/media/audio_streamer.hpp>
+#include <rtc_base/time_utils.h>
 #include <wrtc/audio_factory/opus/opus_packet.hpp>
 
 namespace ntgcalls::media {
@@ -45,7 +46,8 @@ namespace ntgcalls::media {
         if (frames == 0) {
             return;
         }
-        encoded_->push({.payload = {packet, packet + size}, .frame_data = additional_data});
+        encoded_->push({.payload = {packet, packet + size}, .frame_data = additional_data, .arrival_ms = webrtc::TimeMillis()});
+        encoded_->trim(kMaxQueuedPackets);
         if (!level_) {
             level_ = std::make_unique<wrtc::audio_factory::OpusLevel>(channel_count);
         }

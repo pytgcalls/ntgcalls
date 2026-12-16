@@ -25,6 +25,13 @@ namespace wrtc::utils::encoded {
         return frame;
     }
 
+    void EncodedQueue::trim(const size_t limit) {
+        const std::lock_guard lock(mutex_);
+        while (frames_.size() > limit) {
+            frames_.pop_front();
+        }
+    }
+
     void EncodedQueue::clear() {
         const std::lock_guard lock(mutex_);
         frames_.clear();
