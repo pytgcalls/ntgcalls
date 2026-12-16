@@ -33,5 +33,6 @@ if (import_libraries)
         bcrypt.lib
         ntdll.lib
         userenv.lib
+        Synchronization.lib
     )
 endif ()
