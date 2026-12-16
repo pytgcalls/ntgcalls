@@ -17,7 +17,7 @@ The prebuilt binaries (Python wheels, npm packages, Android AAR, C shared/static
 | AMF | 1.5.3 | MIT | <https://github.com/GPUOpen-LibrariesAndSDKs/AMF> | <https://github.com/pytgcalls/ffmpeg> | Linux, Windows |
 | libva | 2.24.1 | MIT | <https://github.com/intel/libva> | <https://github.com/pytgcalls/ffmpeg> | Linux |
 | libvdpau | 1.5 | MIT | <https://gitlab.freedesktop.org/vdpau/libvdpau> | <https://github.com/pytgcalls/ffmpeg> | Linux |
-| OpenH264 | 2.7.0 | BSD-2-Clause | <https://github.com/cisco/openh264> | <https://github.com/pytgcalls/openh264> | Linux, macOS, Windows |
+| OpenH264 | 2.7.1 | BSD-2-Clause | <https://github.com/cisco/openh264> | <https://github.com/pytgcalls/openh264> | Linux, macOS, Windows |
 | GLib | 2.90.1 | LGPL-2.1-or-later | <https://github.com/GNOME/glib> | <https://github.com/pytgcalls/glib> | Linux |
 | libffi | 3.5.2 | MIT | <https://github.com/libffi/libffi> | <https://github.com/pytgcalls/glib> | Linux |
 | PCRE2 | 10.46 | BSD-3-Clause WITH PCRE2-exception | <https://github.com/PCRE2Project/pcre2> | <https://github.com/pytgcalls/glib> | Linux |

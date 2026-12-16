@@ -107,7 +107,7 @@ add_notice(NAME "libvdpau" VERSION 1.5 LICENSE "MIT"
     PLATFORMS "Linux" URL https://gitlab.freedesktop.org/vdpau/libvdpau/-/raw/{version}/COPYING)
 add_notice(NAME "OpenH264" VERSION_KEY version.openh264 LICENSE "BSD-2-Clause"
     UPSTREAM https://github.com/cisco/openh264 BUILD https://github.com/pytgcalls/openh264
-    PLATFORMS "Linux, macOS, Windows" URL https://raw.githubusercontent.com/cisco/openh264/v{version}/LICENSE)
+    PLATFORMS "Linux, macOS, Windows" URL https://raw.githubusercontent.com/cisco/openh264/master/LICENSE)
 add_notice(NAME "GLib" VERSION_KEY version.glib LICENSE "LGPL-2.1-or-later"
     UPSTREAM https://github.com/GNOME/glib BUILD https://github.com/pytgcalls/glib
     PLATFORMS "Linux" LGPL)
