@@ -105,14 +105,21 @@ fn main() {
         Ok("macos") => {
             println!("cargo:rustc-link-lib=dylib=c++");
             println!("cargo:rustc-link-lib=dylib=z");
-            println!("cargo:rustc-link-lib=framework=Foundation");
-            println!("cargo:rustc-link-lib=framework=CoreFoundation");
+            println!("cargo:rustc-link-lib=dylib=bz2");
+            for framework in [
+                "Foundation", "CoreFoundation", "AppKit", "AudioToolbox", "AVFoundation",
+                "CoreAudio", "CoreGraphics", "CoreImage", "CoreMedia", "CoreVideo",
+                "IOSurface", "ScreenCaptureKit", "VideoToolbox",
+            ] {
+                println!("cargo:rustc-link-lib=framework={framework}");
+            }
         }
         Ok("windows") => {
             for lib in [
                 "winmm", "ws2_32", "strmiids", "dmoguids", "iphlpapi", "msdmo",
                 "secur32", "wmcodecdspuuid", "d3d11", "dxgi", "dwmapi", "shcore",
                 "bcrypt", "ntdll", "crypt32", "userenv", "gdi32", "user32",
+                "shell32", "shlwapi",
             ] {
                 println!("cargo:rustc-link-lib=dylib={lib}");
             }
