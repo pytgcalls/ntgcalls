@@ -260,6 +260,7 @@ namespace wrtc::interfaces::mtproto {
                         }
                         prev_buffer->data = std::move(output);
                     }
+                    strong->update_audio_source_count_callback_(static_cast<int>(interleaved_audio_by_ssrc.size()));
                     for (const auto& buffer : interleaved_audio_by_ssrc | std::views::values) {
                         auto frame = std::make_unique<models::AudioFrame>(buffer->ssrc);
                         frame->channels = buffer->channels;
