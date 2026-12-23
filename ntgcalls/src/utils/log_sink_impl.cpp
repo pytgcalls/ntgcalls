@@ -25,7 +25,6 @@ namespace ntgcalls::utils {
         forward_to(nullptr);
         thread_->Stop();
         thread_ = nullptr;
-        on_log_message_ = nullptr;
     }
 
     LogSink::Level LogSink::parse_severity(const webrtc::LoggingSeverity severity) {
