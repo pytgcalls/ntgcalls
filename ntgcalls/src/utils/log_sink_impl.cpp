@@ -9,6 +9,8 @@
 namespace ntgcalls::utils {
     std::mutex LogSink::mutex_{};
     uint32_t LogSink::references_ = 0;
+    std::atomic<int> LogSink::min_webrtc_level_{static_cast<int>(Level::Debug)};
+    std::atomic<int> LogSink::min_self_level_{static_cast<int>(Level::Debug)};
     wrtc::utils::synchronized_callback<void(LogSink::LogMessage)> LogSink::on_log_message_{};
     webrtc::scoped_refptr<LogSink> LogSink::instance_ = nullptr;
     LogForwarder* const LogSink::kForwarder = install();
@@ -42,12 +44,14 @@ namespace ntgcalls::utils {
     }
 
     void LogSink::post(const webrtc::LogLineRef& line) const {
-        if (!on_log_message_) {
-            return;
-        }
-        const auto file_name = std::string(line.filename());
+        const auto file_name = line.filename();
         const auto dot = file_name.rfind('.');
         if (dot == std::string::npos) {
+            return;
+        }
+        const auto level = parse_severity(line.severity());
+        const auto source = file_name.substr(dot + 1) == "cpp" ? Source::Self : Source::WebRTC;
+        if (static_cast<int>(level) < min_level(source).load(std::memory_order_relaxed) || !on_log_message_) {
             return;
         }
         auto body = line.message();
@@ -55,9 +59,9 @@ namespace ntgcalls::utils {
             body = body.substr(0, end_of_line);
         }
         LogMessage message{
-            .level = parse_severity(line.severity()),
-            .source = file_name.substr(dot + 1) == "cpp" ? Source::Self : Source::WebRTC,
-            .file = file_name,
+            .level = level,
+            .source = source,
+            .file = std::string(file_name),
             .line = static_cast<uint32_t>(line.line()),
             .message = std::string(body),
         };
@@ -68,6 +72,14 @@ namespace ntgcalls::utils {
 
     void LogSink::register_logger(std::function<void(LogMessage)> callback) {
         on_log_message_ = std::move(callback);
+    }
+
+    void LogSink::set_min_level(const Source source, const std::optional<Level> level) {
+        min_level(source).store(level ? static_cast<int>(*level) : kDisabledLevel, std::memory_order_relaxed);
+    }
+
+    std::atomic<int>& LogSink::min_level(const Source source) {
+        return source == Source::Self ? min_self_level_ : min_webrtc_level_;
     }
 
     LogForwarder* LogSink::install() {

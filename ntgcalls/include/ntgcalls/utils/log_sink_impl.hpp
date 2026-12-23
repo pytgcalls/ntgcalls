@@ -3,6 +3,9 @@
 //
 
 #pragma once
+#include <atomic>
+#include <limits>
+#include <optional>
 #include <api/ref_count.h>
 #include <rtc_base/logging.h>
 #include <ntgcalls/utils/log_forwarder.hpp>
@@ -36,6 +39,8 @@ namespace ntgcalls::utils {
 
         static void register_logger(std::function<void(LogMessage)> callback);
 
+        static void set_min_level(Source source, std::optional<Level> level);
+
         explicit LogSink();
 
         ~LogSink() override;
@@ -53,6 +58,10 @@ namespace ntgcalls::utils {
         static constexpr auto kDebugSeverity = webrtc::LS_INFO;
 #endif
 
+        static constexpr auto kDisabledLevel = std::numeric_limits<int>::max();
+
+        static std::atomic<int>& min_level(Source source);
+
         static Level parse_severity(webrtc::LoggingSeverity severity);
 
         static LogForwarder* install();
@@ -63,6 +72,8 @@ namespace ntgcalls::utils {
         static webrtc::scoped_refptr<LogSink> instance_;
         static std::mutex mutex_;
         static uint32_t references_;
+        static std::atomic<int> min_webrtc_level_;
+        static std::atomic<int> min_self_level_;
         static wrtc::utils::synchronized_callback<void(LogMessage)> on_log_message_;
         std::unique_ptr<wrtc::utils::SafeThread> thread_;
     };
