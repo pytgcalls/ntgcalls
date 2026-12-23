@@ -3,45 +3,22 @@ import asyncio
 import time
 
 import psutil
-from pyrogram import Client
+from account import connect
 from pytgcalls import PyTgCalls
 from pytgcalls.types import MediaStream
 from pytgcalls.types.raw import AudioParameters
-
-
-def cpu_seconds(processes):
-    total = 0.0
-    for process in processes:
-        try:
-            times = process.cpu_times()
-            total += times.user + times.system
-        except psutil.NoSuchProcess:
-            pass
-    return total
-
-
-async def sample(process, seconds):
-    start_cpu = cpu_seconds([process])
-    start = time.monotonic()
-    peak = 0
-    for _ in range(seconds):
-        await asyncio.sleep(1)
-        peak = max(peak, process.memory_info().rss)
-    return (cpu_seconds([process]) - start_cpu) / (
-        time.monotonic() - start
-    ) * 100, peak
+from sampling import cpu_seconds
+from sampling import sample
 
 
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('source')
     parser.add_argument('chats', type=int, nargs='+')
-    parser.add_argument('--session', default='bench')
-    parser.add_argument('--workdir', default='.')
     parser.add_argument('--seconds', type=int, default=40)
     args = parser.parse_args()
 
-    calls = PyTgCalls(Client(args.session, workdir=args.workdir))
+    calls = PyTgCalls(await connect())
     await calls.start()
     process = psutil.Process()
     await asyncio.sleep(3)

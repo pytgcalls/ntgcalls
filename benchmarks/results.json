@@ -1,0 +1,90 @@
+{
+  "title": "Telegram group calls: CPU usage",
+  "subtitle": "Share of one CPU core used while streaming 48 kHz stereo audio. Lower is better.",
+  "engines": [
+    {
+      "id": "ntgcalls",
+      "name": "NTgCalls",
+      "badge": "NT",
+      "color": "blue"
+    },
+    {
+      "id": "madeline",
+      "name": "MadelineProto",
+      "url": "https://github.com/danog/MadelineProto",
+      "badge": "MP",
+      "color": "orange"
+    },
+    {
+      "id": "tgcalls",
+      "name": "Official tgcalls",
+      "url": "https://github.com/TelegramMessenger/tgcalls",
+      "badge": "TG",
+      "color": "aqua"
+    },
+    {
+      "id": "aytgcalls",
+      "name": "aytgcalls",
+      "url": "https://github.com/Sinchu-xD/aytgcalls",
+      "badge": "AY",
+      "color": "yellow"
+    },
+    {
+      "id": "gotgcall",
+      "name": "gotgcall",
+      "url": "https://github.com/annihilatorrrr/gotgcall",
+      "badge": "GO",
+      "color": "violet"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "1 call, PCM",
+      "calls": 1,
+      "source": "pcm",
+      "values": [
+        1.27,
+        1.38,
+        1.62,
+        17.34,
+        1.1
+      ]
+    },
+    {
+      "name": "1 call, Opus",
+      "calls": 1,
+      "source": "opus",
+      "values": [
+        0.77,
+        1.01,
+        2.28,
+        null,
+        1.22
+      ]
+    },
+    {
+      "name": "5 calls, PCM",
+      "calls": 5,
+      "source": "pcm",
+      "values": [
+        3.85,
+        null,
+        5.19,
+        83.87,
+        4.19
+      ]
+    },
+    {
+      "name": "5 calls, Opus",
+      "calls": 5,
+      "source": "opus",
+      "values": [
+        1.65,
+        2.12,
+        8.47,
+        88.59,
+        4.99
+      ]
+    }
+  ]
+}

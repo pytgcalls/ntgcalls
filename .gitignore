@@ -50,3 +50,9 @@ uv.lock
 /docs-output
 graphify-out/
 symbols/
+*.madeline/
+MadelineProto.log
+benchmarks/madeline.php
+madeline-*.phar
+madeline-*.phar.lock
+madeline.version

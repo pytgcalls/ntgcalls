@@ -8,45 +8,54 @@ Each script starts its client, measures the idle process for 15 seconds, joins o
 - `cpu`: the CPU used while streaming, as a share of one core.
 - `idle_cpu`: the CPU used before joining.
 - `rss_delta`: the memory added by the calls.
-- `ffmpeg_cpu` (NTgCalls only): the CPU used by the FFmpeg processes that read the source.
+- `ffmpeg_cpu` (all but the official tgcalls): the CPU used by the FFmpeg processes that read the source. Add it to `cpu` for the total.
+- `connected` (tgcalls, aytgcalls and gotgcall): the calls still connected at the end. Discard a run if it is lower than `calls`.
 
-## Setup
-- Two or more groups with an active video chat, where the account can speak. Telegram accepts about six joins in a short time from one account, so keep five calls or fewer per run and wait a few minutes between runs.
-- A source file, for example a lossless track converted to the formats below:
+## Run everything
+You need Podman or Docker, FFmpeg, `pip install py-tgcalls psutil`, and an account in at least 5 groups with an active video chat where it can speak. With 10 groups the runner alternates them, which makes failed joins rarer.
 
-```bash
-ffmpeg -i track.flac -t 75 -f s16le -ac 2 -ar 48000 input.raw
-ffmpeg -f s16le -ar 48000 -ac 2 -i input.raw input.wav
-ffmpeg -i input.wav -c:a libopus -b:a 128k input.ogg
-```
-
-## NTgCalls
-Requires Py-TgCalls 4.0 and `psutil`. The session is a Pyrogram session in the working directory.
+Create `~/.config/ntgbench.env`, readable only by you. It gives full access to the account: never share or commit it.
 
 ```bash
-pip install py-tgcalls psutil
-python ntgcalls_bench.py input.ogg -1001111111111 -1002222222222 --session bench
-python ntgcalls_bench.py input.wav -1001111111111 -1002222222222 --session bench
+TG_API_ID=12345
+TG_API_HASH=...
+TG_SESSION=...
+TG_CHATS=-1001111111111 -1002222222222 ...
 ```
 
-`input.ogg` is sent without re-encoding; `input.wav` is encoded to Opus like any PCM source.
-
-## Official tgcalls
-The official engine is driven through its Python binding, which only runs up to Python 3.9 and only reads raw PCM. A container keeps it apart from the rest of the system:
+`TG_SESSION` is a Telethon string session:
 
 ```bash
-docker run --rm --network host -v "$PWD:/bench" \
-    -e TG_SESSION -e TG_API_ID -e TG_API_HASH \
-    python:3.9-slim sh -c "pip install -q 'pytgcalls[telethon]==2.1.0' 'telethon==1.24.0' psutil && \
-    python /bench/tgcalls_bench.py /bench/input.raw -1001111111111 -1002222222222"
+pip install telethon
+python -c "from telethon.sync import TelegramClient as C; from telethon.sessions import StringSession as S; print(C(S(), int(input('API ID: ')), input('API hash: ')).start().session.save())"
 ```
 
-`TG_SESSION` is a Telethon string session of the same account, and `TG_API_ID` and `TG_API_HASH` are its API credentials.
-
-To compare an Opus source, add the CPU FFmpeg needs to decode one stream in real time, once per call:
+Then run everything with one command. `--source` is only needed the first time:
 
 ```bash
-/usr/bin/time -f "%U %S %e" ffmpeg -re -i input.ogg -t 40 -f s16le -ac 2 -ar 48000 - > /dev/null
+python benchmarks/run.py --source track.flac
 ```
 
-The decoding share is `(user + system) / elapsed`.
+It builds one container per engine, takes three valid runs per row, and updates [results.json](results.json), the banner and the table in the main README. The first time, MadelineProto also asks to log in. Close the other programs: the run takes a few hours, mostly pauses that keep Telegram from limiting the account.
+
+- `--quick` tries one call per engine without saving anything.
+- `--resume` continues an interrupted run.
+- `--engines ntgcalls gotgcall` measures only those engines.
+- `--runs 5` changes the number of valid runs.
+
+The same test can change by 20% or more during the day, so compare only values measured in the same session.
+
+A run is discarded if a call does not connect or drops during the measurement. After three discarded runs a row is given up, and it stays "not measured" if it has no valid run. The official tgcalls only accepts PCM, so its Opus rows are its PCM result plus the CPU FFmpeg needs to decode each stream. Audio files, logs and the MadelineProto session are kept in `~/.cache/ntgcalls-benchmarks`.
+
+To measure a local build of NTgCalls, set `PYTHONPATH` to its folder:
+
+```bash
+PYTHONPATH=build/ntgcalls python benchmarks/run.py
+```
+
+## Add an engine
+1. Write a script that takes a source and the chats, and prints the values above on one line starting with `calls=`.
+2. Add `containers/<id>.Containerfile` to run it.
+3. Add the engine to `engines` in [results.json](results.json) and a `null` to every scenario. `color` is one of `blue`, `orange`, `aqua`, `yellow`, `magenta`, `green`, `violet` and `red`; without it, the first free color is used.
+
+`python benchmarks/banner.py` redraws the banner alone.

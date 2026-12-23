@@ -62,18 +62,24 @@ NTgCalls is a lightweight open-source library for media streaming in Telegram ca
 - Pre-built wheels for Python, npm packages for Node.js, crates for Rust & AAR SDK library for Android
 
 ## Benchmarks
-CPU and memory used while streaming 60 seconds of the same 48 kHz stereo audio into group calls, compared with the official [tgcalls](https://github.com/TelegramMessenger/tgcalls) engine driven through its Python binding. Each value is the median of three runs; CPU is a share of one core.
+<img src="https://raw.githubusercontent.com/pytgcalls/ntgcalls/master/.github/images/benchmark.svg" alt="CPU used by NTgCalls, MadelineProto, the official tgcalls, aytgcalls and gotgcall in Telegram group calls" />
 
-| Calls | Source | NTgCalls | Official tgcalls | NTgCalls uses |
-|:-----:|:-------|:--------:|:----------------:|:-------------:|
-| 1     | PCM    | 1.1%     | 1.4%             | 21% less CPU  |
-| 5     | PCM    | 3.6%     | 5.4%             | 33% less CPU  |
-| 1     | Opus   | 0.7%     | 2.0%             | 65% less CPU  |
-| 5     | Opus   | 2.5%     | 8.4%             | 70% less CPU  |
+CPU used while streaming the same 48 kHz stereo audio into group calls, as a share of one core. In brackets: CPU used compared with NTgCalls.
 
-- **Opus sources** (WebM, Ogg, most YouTube streams) are sent by NTgCalls without re-encoding, at their original bitrate: 148 kbps in this test, against the 32 kbps sent by the official engine. The official engine only accepts PCM, so its Opus rows add the 0.6% of CPU that FFmpeg spends decoding each stream in real time.
-- **Memory** added by the calls: about 13 MiB for one call and 15 MiB for five with NTgCalls, against 10 MiB and 19 MiB with the official engine.
-- Measured on an AMD Ryzen 7 7700X, Linux, NTgCalls 4.0 with Py-TgCalls 4.0 on Python 3.15. The scripts and the steps to repeat the test are in [benchmarks](benchmarks/README.md).
+<!-- benchmark:start -->
+| Calls | Source | NTgCalls | [MadelineProto](https://github.com/danog/MadelineProto) | [Official tgcalls](https://github.com/TelegramMessenger/tgcalls) | [aytgcalls](https://github.com/Sinchu-xD/aytgcalls) | [gotgcall](https://github.com/annihilatorrrr/gotgcall) |
+| :-----: | :------- | :------: | :------: | :------: | :------: | :------: |
+| 1 | PCM | **1.27%** | 1.38% (1.1×) | 1.62% (1.3×) | 17.3% (14×) | 1.10% (0.9×) |
+| 1 | Opus | **0.77%** | 1.01% (1.3×) | 2.28% (3.0×) | not measured | 1.22% (1.6×) |
+| 5 | PCM | **3.85%** | not measured | 5.19% (1.3×) | 83.9% (22×) | 4.19% (1.1×) |
+| 5 | Opus | **1.65%** | 2.12% (1.3×) | 8.47% (5.1×) | 88.6% (54×) | 4.99% (3.0×) |
+<!-- benchmark:end -->
+
+- **Runs:** each value is the median of the valid runs, three or more unless listed here. Two runs: MadelineProto with 5 Opus calls, aytgcalls in all its measured rows. One run: NTgCalls and gotgcall with 5 PCM calls, so that row does not show which of the two is lighter. "Not measured" means that no run was valid, because the calls did not connect or stay connected.
+- **Precision:** the same test can change by 20% or more during the day. The rows with 1 call and all the NTgCalls and MadelineProto results come from the same session; with 5 calls, the aytgcalls results, the gotgcall PCM result and most of the official tgcalls and gotgcall Opus runs were taken a few hours earlier.
+- **Opus sources** (WebM, Ogg, most YouTube streams) are sent by NTgCalls without re-encoding, at their original bitrate: 148 kbps in this test, against the 32 kbps sent by the official engine. The official engine only accepts PCM, so its Opus rows are its PCM result plus the 0.7% of CPU per call that FFmpeg spends decoding each stream in real time.
+- **Memory** added by one call and by five calls with a PCM source: about 59 and 65 MiB with NTgCalls, 10 and 19 MiB with the official engine, 65 and 290 MiB with aytgcalls, 4 and 6 MiB with gotgcall. MadelineProto adds about 10 MiB with one PCM call and 15 MiB with five Opus calls. The FFmpeg processes started by MadelineProto and gotgcall are not included. Much of the memory used by NTgCalls is the GPU drivers, loaded once at the first call.
+- **Versions:** NTgCalls 4.0 with Py-TgCalls 4.0 on Python 3.15, MadelineProto 8.26.0, aytgcalls 0.7.0 and gotgcall at commit `cd38866`, on an AMD Ryzen 7 7700X with Linux. The scripts and the steps to repeat the test are in [benchmarks](benchmarks/README.md).
 
 ## Installing
 Prebuilt packages are published for every supported language, so most users never need to compile anything.

@@ -1,29 +1,12 @@
 import argparse
 import asyncio
 import os
-import time
 
 import psutil
 from pytgcalls import GroupCallFactory
+from sampling import sample
 from telethon import TelegramClient
 from telethon.sessions import StringSession
-
-
-async def sample(process, seconds):
-    start_times = process.cpu_times()
-    start = time.monotonic()
-    peak = 0
-    for _ in range(seconds):
-        await asyncio.sleep(1)
-        peak = max(peak, process.memory_info().rss)
-    end_times = process.cpu_times()
-    spent = (
-        end_times.user
-        + end_times.system
-        - start_times.user
-        - start_times.system
-    )
-    return spent / (time.monotonic() - start) * 100, peak
 
 
 async def main():
