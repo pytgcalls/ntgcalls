@@ -22,6 +22,9 @@ namespace ntgcalls::media::codecs {
         }
         const std::vector<int16_t> silence(static_cast<size_t>(kFrameSamples) * channels_, 0);
         silence_ = encode(silence.data());
+        opus_encoder_ctl(encoder_, OPUS_RESET_STATE);
+        opus_encoder_ctl(encoder_, OPUS_SET_PREDICTION_DISABLED(1));
+        independent_frames_ = kIndependentFrames;
     }
 
     OpusPacketEncoder::~OpusPacketEncoder() {
@@ -30,9 +33,12 @@ namespace ntgcalls::media::codecs {
         }
     }
 
-    bytes::binary OpusPacketEncoder::encode(const int16_t* pcm) const {
+    bytes::binary OpusPacketEncoder::encode(const int16_t* pcm) {
         std::array<uint8_t, 4000> packet{};
         const int size = opus_encode(encoder_, pcm, kFrameSamples, packet.data(), packet.size());
+        if (independent_frames_ > 0 && --independent_frames_ == 0) {
+            opus_encoder_ctl(encoder_, OPUS_SET_PREDICTION_DISABLED(0));
+        }
         if (size <= 0) {
             return silence_;
         }
