@@ -217,10 +217,11 @@ def failure_reason(output):
     return lines[-1][:160] if lines else 'no output'
 
 
-def load_runs(resume):
-    if not resume or not RUNS.exists():
+def load_runs(cells, resume):
+    if not RUNS.exists():
         return []
-    return [json.loads(line) for line in RUNS.read_text().splitlines()]
+    runs = [json.loads(line) for line in RUNS.read_text().splitlines()]
+    return [run for run in runs if resume or tuple(run['cell']) not in cells]
 
 
 def save_runs(store, runs):
@@ -235,6 +236,10 @@ def is_pending(runs, cell, wanted):
     done = matching(runs, cell)
     valid = sum(run['cpu'] is not None for run in done)
     return valid < wanted and len(done) - valid < MAX_FAILURES
+
+
+def row_name(scenario):
+    return f'{scenario["calls"]}-{scenario["source"]}'
 
 
 def list_cells(engines, scenarios):
@@ -300,6 +305,11 @@ def median_cpu(runs, cell):
     return statistics.median(values) if values else None
 
 
+def is_measured(runs, engine, scenario):
+    source = 'pcm' if engine == 'tgcalls' else scenario['source']
+    return bool(matching(runs, (engine, scenario['calls'], source)))
+
+
 def cell_value(runs, engine, scenario, decoding):
     calls = scenario['calls']
     if (engine, scenario['source']) != ('tgcalls', 'opus'):
@@ -360,7 +370,7 @@ def write_results(data):
     README.write_text(updated, encoding='utf-8')
 
 
-def parse_arguments(identifiers):
+def parse_arguments(identifiers, rows):
     parser = argparse.ArgumentParser(
         description='Measure every engine and update the README and banner'
     )
@@ -369,6 +379,7 @@ def parse_arguments(identifiers):
     parser.add_argument(
         '--engines', nargs='+', choices=identifiers, default=identifiers
     )
+    parser.add_argument('--rows', nargs='+', choices=rows, default=rows)
     parser.add_argument('--runs', type=int, default=3)
     parser.add_argument(
         '--resume', action='store_true', help='keep the runs already done'
@@ -383,10 +394,14 @@ def parse_arguments(identifiers):
 
 def main():
     data = json.loads(RESULTS.read_text(encoding='utf-8'))
-    args = parse_arguments([engine['id'] for engine in data['engines']])
+    args = parse_arguments(
+        [engine['id'] for engine in data['engines']],
+        [row_name(scenario) for scenario in data['scenarios']],
+    )
     env = read_env(args.env)
     chats = env['TG_CHATS'].replace(',', ' ').split()
-    scenarios = data['scenarios'][:1] if args.quick else data['scenarios']
+    scenarios = [s for s in data['scenarios'] if row_name(s) in args.rows]
+    scenarios = scenarios[:1] if args.quick else scenarios
     needed = max(scenario['calls'] for scenario in scenarios)
     if len(chats) < needed:
         raise SystemExit(f'TG_CHATS needs at least {needed} chats')
@@ -410,14 +425,17 @@ def main():
     if args.quick:
         measure_cells(tool, process_env, chats, cells, wanted, [])
         return
-    runs = load_runs(args.resume)
+    runs = load_runs(cells, args.resume)
     measure_cells(tool, process_env, chats, cells, wanted, runs, RUNS)
     decoding = measure_decoding() if 'tgcalls' in args.engines else 0
-    for scenario in data['scenarios']:
+    for scenario in scenarios:
         for index, engine in enumerate(data['engines']):
-            if engine['id'] in args.engines:
+            identifier = engine['id']
+            if identifier in args.engines and is_measured(
+                runs, identifier, scenario
+            ):
                 scenario['values'][index] = cell_value(
-                    runs, engine['id'], scenario, decoding
+                    runs, identifier, scenario, decoding
                 )
     write_results(data)
     print(render_table(data))

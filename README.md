@@ -69,16 +69,15 @@ CPU used while streaming the same 48 kHz stereo audio into group calls, as a sha
 <!-- benchmark:start -->
 | Calls | Source | NTgCalls | [MadelineProto](https://github.com/danog/MadelineProto) | [Official tgcalls](https://github.com/TelegramMessenger/tgcalls) | [aytgcalls](https://github.com/Sinchu-xD/aytgcalls) | [gotgcall](https://github.com/annihilatorrrr/gotgcall) |
 | :-----: | :------- | :------: | :------: | :------: | :------: | :------: |
-| 1 | PCM | **1.27%** | 1.38% (1.1×) | 1.62% (1.3×) | 17.3% (14×) | 1.10% (0.9×) |
-| 1 | Opus | **0.77%** | 1.01% (1.3×) | 2.28% (3.0×) | not measured | 1.22% (1.6×) |
-| 5 | PCM | **3.85%** | not measured | 5.19% (1.3×) | 83.9% (22×) | 4.19% (1.1×) |
-| 5 | Opus | **1.65%** | 2.12% (1.3×) | 8.47% (5.1×) | 88.6% (54×) | 4.99% (3.0×) |
+| 1 | PCM | **1.15%** | 1.36% (1.2×) | 1.62% (1.4×) | 17.9% (16×) | 1.20% (1.0×) |
+| 1 | Opus | **0.70%** | 0.92% (1.3×) | 2.28% (3.3×) | 19.4% (28×) | 1.22% (1.7×) |
+| 5 | PCM | **4.00%** | 5.05% (1.3×) | 5.19% (1.3×) | 82.9% (21×) | 4.05% (1.0×) |
+| 5 | Opus | **1.80%** | 2.48% (1.4×) | 8.47% (4.7×) | 93.4% (52×) | 5.07% (2.8×) |
 <!-- benchmark:end -->
 
-- **Runs:** each value is the median of the valid runs, three or more unless listed here. Two runs: MadelineProto with 5 Opus calls, aytgcalls in all its measured rows. One run: NTgCalls and gotgcall with 5 PCM calls, so that row does not show which of the two is lighter. "Not measured" means that no run was valid, because the calls did not connect or stay connected.
-- **Precision:** the same test can change by 20% or more during the day. The rows with 1 call and all the NTgCalls and MadelineProto results come from the same session; with 5 calls, the aytgcalls results, the gotgcall PCM result and most of the official tgcalls and gotgcall Opus runs were taken a few hours earlier.
+- **Precision:** the same test can change by 20% or more during the day. All the results were taken in one evening, except those of the official tgcalls and the aytgcalls result with 1 Opus call, which were taken earlier the same day: in the evening, aytgcalls did not connect with that source.
 - **Opus sources** (WebM, Ogg, most YouTube streams) are sent by NTgCalls without re-encoding, at their original bitrate: 148 kbps in this test, against the 32 kbps sent by the official engine. The official engine only accepts PCM, so its Opus rows are its PCM result plus the 0.7% of CPU per call that FFmpeg spends decoding each stream in real time.
-- **Memory** added by one call and by five calls with a PCM source: about 59 and 65 MiB with NTgCalls, 10 and 19 MiB with the official engine, 65 and 290 MiB with aytgcalls, 4 and 6 MiB with gotgcall. MadelineProto adds about 10 MiB with one PCM call and 15 MiB with five Opus calls. The FFmpeg processes started by MadelineProto and gotgcall are not included. Much of the memory used by NTgCalls is the GPU drivers, loaded once at the first call.
+- **Memory** added by one call and by five calls with a PCM source: about 59 and 65 MiB with NTgCalls, 10 and 20 MiB with MadelineProto, 10 and 19 MiB with the official engine, 66 and 294 MiB with aytgcalls, 5 MiB in both cases with gotgcall. The FFmpeg processes started by MadelineProto and gotgcall are not included. Much of the memory used by NTgCalls is the GPU drivers, loaded once at the first call.
 - **Versions:** NTgCalls 4.0 with Py-TgCalls 4.0 on Python 3.15, MadelineProto 8.26.0, aytgcalls 0.7.0 and gotgcall at commit `cd38866`, on an AMD Ryzen 7 7700X with Linux. The scripts and the steps to repeat the test are in [benchmarks](benchmarks/README.md).
 
 ## Installing

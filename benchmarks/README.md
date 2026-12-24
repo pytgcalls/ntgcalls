@@ -41,7 +41,10 @@ It builds one container per engine, takes three valid runs per row, and updates 
 - `--quick` tries one call per engine without saving anything.
 - `--resume` continues an interrupted run.
 - `--engines ntgcalls gotgcall` measures only those engines.
+- `--rows 5-opus` measures only those rows: `1-pcm`, `1-opus`, `5-pcm` and `5-opus`.
 - `--runs 5` changes the number of valid runs.
+
+The processor and the versions at the bottom of the banner are the `note` in [results.json](results.json): update it by hand when they change.
 
 The same test can change by 20% or more during the day, so compare only values measured in the same session.
 

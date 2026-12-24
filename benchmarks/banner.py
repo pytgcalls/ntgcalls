@@ -25,17 +25,25 @@ SANS = (
     'Helvetica, Arial, sans-serif'
 )
 SERIF = "'Source Serif 4', 'Noto Serif', Georgia, 'Times New Roman', serif"
-MARGIN = 56
-AXIS_WIDTH = 56
-PLOT_TOP = 250
+TITLE_SIZE = 52
+SUBTITLE_SIZE = 25
+PANEL_SIZE = 27
+NAME_SIZE = 22
+VALUE_SIZE = 20.5
+AXIS_SIZE = 20
+BADGE_SIZE = 17
+NOTE_SIZE = 21
+MARGIN = 44
+AXIS_WIDTH = 60
+PLOT_TOP = 240
 PLOT_HEIGHT = 380
-BAR_WIDTH = 60
-BAR_PITCH = 82
-PANEL_GAP = 56
-BADGE = 34
-LABEL_HEIGHT = 230
+BAR_WIDTH = 62
+BAR_PITCH = 72
+PANEL_GAP = 44
+BADGE = 42
+LABEL_HEIGHT = 250
+NOTE_HEIGHT = 60
 MAX_GRID_STEPS = 5
-HEADROOM = 1.1
 
 
 def tag(name, content='', **attributes):
@@ -122,7 +130,7 @@ def draw_bar(x, value, limit, color):
     if value is None:
         return [
             box(*track, 'url(#missing)'),
-            text(center, bottom - 12, 'n/a', 18, MUTED, 'middle'),
+            text(center, bottom - 12, 'n/a', VALUE_SIZE, MUTED, 'middle'),
         ]
     height = value / limit * PLOT_HEIGHT
     top = bottom - height
@@ -136,11 +144,19 @@ def draw_bar(x, value, limit, color):
     return [
         box(*track, color, fill_opacity=0.08),
         tag('path', d=outline, fill=color),
-        text(center, top - 10, format_share(value), 18, INK, 'middle', 600),
+        text(
+            center,
+            top - 10,
+            format_share(value),
+            VALUE_SIZE,
+            INK,
+            'middle',
+            600,
+        ),
     ]
 
 
-def draw_name(x, engine, fill, ink):
+def draw_name(x, engine, fill, ink, weight):
     top = PLOT_TOP + PLOT_HEIGHT + 14
     center = x + BAR_WIDTH / 2
     name_x = center + 6
@@ -149,9 +165,9 @@ def draw_name(x, engine, fill, ink):
         box(center - BADGE / 2, top, BADGE, BADGE, fill, rx=9),
         text(
             center,
-            top + BADGE / 2 + 5,
+            top + BADGE / 2 + 6,
             engine['badge'],
-            14,
+            BADGE_SIZE,
             ink,
             'middle',
             700,
@@ -160,10 +176,18 @@ def draw_name(x, engine, fill, ink):
             name_x,
             name_y,
             engine['name'],
-            18,
+            NAME_SIZE,
             anchor='end',
+            weight=weight,
             transform=f'rotate(-55 {name_x:g} {name_y})',
         ),
+    ]
+
+
+def draw_note(note, top, left, right):
+    return [
+        tag('line', x1=left, x2=right, y1=top, y2=top, stroke=BORDER),
+        text(left, top + 37, note, NOTE_SIZE, MUTED),
     ]
 
 
@@ -182,7 +206,7 @@ def render(data):
         for value in scenario['values']
         if value is not None
     ]
-    highest = max(values) * HEADROOM
+    highest = max(values)
     step = axis_step(highest)
     steps = math.ceil(highest / step)
     limit = step * steps
@@ -194,18 +218,27 @@ def render(data):
         + (len(scenarios) - 1) * PANEL_GAP
     )
     width = plot_right + MARGIN
-    height = PLOT_TOP + PLOT_HEIGHT + LABEL_HEIGHT
+    note_top = PLOT_TOP + PLOT_HEIGHT + LABEL_HEIGHT
+    height = note_top + NOTE_HEIGHT
     shapes = []
     for panel, scenario in enumerate(scenarios):
         left = plot_left + panel * (panel_width + PANEL_GAP)
         shapes.append(
-            text(left, PLOT_TOP - 26, scenario['name'], 22, INK, weight=600)
+            text(
+                left,
+                PLOT_TOP - 26,
+                scenario['name'],
+                PANEL_SIZE,
+                INK,
+                weight=600,
+            )
         )
         for slot, index in enumerate(rank(scenario['values'])):
             x = left + slot * BAR_PITCH
             value = scenario['values'][index]
             shapes += draw_bar(x, value, limit, colors[index][0])
-            shapes += draw_name(x, engines[index], *colors[index])
+            weight = 400 if index else 700
+            shapes += draw_name(x, engines[index], *colors[index], weight)
     grid = []
     for line in range(steps + 1):
         y = PLOT_TOP + PLOT_HEIGHT * (1 - line / steps)
@@ -219,13 +252,20 @@ def render(data):
                 stroke=GRID,
                 stroke_dasharray='3 5',
             ),
-            text(plot_left - 18, y + 6, f'{line * step:g}%', 17, MUTED, 'end'),
+            text(
+                plot_left - 18,
+                y + 6,
+                f'{line * step:g}%',
+                AXIS_SIZE,
+                MUTED,
+                'end',
+            ),
         ]
     legend = []
     if any(None in scenario['values'] for scenario in scenarios):
         legend = [
-            box(plot_right - 154, 66, 26, 20, 'url(#missing)', rx=3),
-            text(plot_right, 82, 'Not measured', 18, anchor='end'),
+            box(plot_right - 186, 66, 26, 20, 'url(#missing)', rx=3),
+            text(plot_right, 82, 'Not measured', NAME_SIZE, anchor='end'),
         ]
     hatch = tag(
         'pattern',
@@ -248,11 +288,12 @@ def render(data):
             stroke=BORDER,
             stroke_width=2,
         ),
-        text(MARGIN, 88, data['title'], 44, family=SERIF),
-        text(MARGIN, 130, data['subtitle'], 21, MUTED),
+        text(MARGIN, 88, data['title'], TITLE_SIZE, family=SERIF),
+        text(MARGIN, 130, data['subtitle'], SUBTITLE_SIZE, MUTED),
         *legend,
         *grid,
         *shapes,
+        *draw_note(data['note'], note_top, MARGIN, plot_right),
     ]
     return (
         tag(

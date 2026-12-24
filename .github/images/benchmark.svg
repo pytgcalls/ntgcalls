@@ -1,143 +1,145 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1888 860" width="1888" height="860" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 930" width="1680" height="930" role="img">
 <title>Telegram group calls: CPU usage</title>
 <defs><pattern id="missing" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect x="0" y="0" width="12" height="12" fill="#f4f4f4"></rect><rect x="0" y="0" width="5" height="12" fill="#dcdcdc"></rect></pattern></defs>
-<rect x="1" y="1" width="1886" height="858" fill="#ffffff" stroke="#e0e0e0" stroke-width="2"></rect>
-<text x="56" y="88" font-family="'Source Serif 4', 'Noto Serif', Georgia, 'Times New Roman', serif" font-size="44" font-weight="400" fill="#191919" text-anchor="start">Telegram group calls: CPU usage</text>
-<text x="56" y="130" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#666666" text-anchor="start">Share of one CPU core used while streaming 48 kHz stereo audio. Lower is better.</text>
-<rect x="1678" y="66" width="26" height="20" fill="url(#missing)" rx="3"></rect>
-<text x="1832" y="82" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end">Not measured</text>
-<line x1="104" x2="1840" y1="630" y2="630" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
-<text x="94" y="636" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#666666" text-anchor="end">0%</text>
-<line x1="104" x2="1840" y1="554" y2="554" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
-<text x="94" y="560" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#666666" text-anchor="end">20%</text>
-<line x1="104" x2="1840" y1="478" y2="478" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
-<text x="94" y="484" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#666666" text-anchor="end">40%</text>
-<line x1="104" x2="1840" y1="402" y2="402" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
-<text x="94" y="408" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#666666" text-anchor="end">60%</text>
-<line x1="104" x2="1840" y1="326" y2="326" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
-<text x="94" y="332" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#666666" text-anchor="end">80%</text>
-<line x1="104" x2="1840" y1="250" y2="250" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
-<text x="94" y="256" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#666666" text-anchor="end">100%</text>
-<text x="112" y="224" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#191919" text-anchor="start">1 call, PCM</text>
-<rect x="112" y="250" width="60" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
-<path d="M112 630 V629.82 q0 -4 4 -4 H168 q4 0 4 4 V630 Z" fill="#6a4ce2"></path>
-<text x="142" y="615.82" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">1.10%</text>
-<rect x="125" y="644" width="34" height="34" fill="#6a4ce2" rx="9"></rect>
-<text x="142" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
-<text x="148" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 148 698)">gotgcall</text>
-<rect x="194" y="250" width="60" height="380" fill="#257de0" fill-opacity="0.08"></rect>
-<path d="M194 630 V629.174 q0 -4 4 -4 H250 q4 0 4 4 V630 Z" fill="#257de0"></path>
-<text x="224" y="615.174" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">1.27%</text>
-<rect x="207" y="644" width="34" height="34" fill="#257de0" rx="9"></rect>
-<text x="224" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
-<text x="230" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 230 698)">NTgCalls</text>
-<rect x="276" y="250" width="60" height="380" fill="#f47230" fill-opacity="0.08"></rect>
-<path d="M276 630 V628.756 q0 -4 4 -4 H332 q4 0 4 4 V630 Z" fill="#f47230"></path>
-<text x="306" y="614.756" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">1.38%</text>
-<rect x="289" y="644" width="34" height="34" fill="#f47230" rx="9"></rect>
-<text x="306" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
-<text x="312" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 312 698)">MadelineProto</text>
-<rect x="358" y="250" width="60" height="380" fill="#00b894" fill-opacity="0.08"></rect>
-<path d="M358 630 V627.844 q0 -4 4 -4 H414 q4 0 4 4 V630 Z" fill="#00b894"></path>
-<text x="388" y="613.844" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">1.62%</text>
-<rect x="371" y="644" width="34" height="34" fill="#00b894" rx="9"></rect>
-<text x="388" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
-<text x="394" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 394 698)">Official tgcalls</text>
-<rect x="440" y="250" width="60" height="380" fill="#f2a600" fill-opacity="0.08"></rect>
-<path d="M440 630 V568.108 q0 -4 4 -4 H496 q4 0 4 4 V630 Z" fill="#f2a600"></path>
-<text x="470" y="554.108" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">17.3%</text>
-<rect x="453" y="644" width="34" height="34" fill="#f2a600" rx="9"></rect>
-<text x="470" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
-<text x="476" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 476 698)">aytgcalls</text>
-<text x="556" y="224" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#191919" text-anchor="start">1 call, Opus</text>
-<rect x="556" y="250" width="60" height="380" fill="#257de0" fill-opacity="0.08"></rect>
-<path d="M556 630 V630 q0 -2.926 2.926 -2.926 H613.074 q2.926 0 2.926 2.926 V630 Z" fill="#257de0"></path>
-<text x="586" y="617.074" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">0.77%</text>
-<rect x="569" y="644" width="34" height="34" fill="#257de0" rx="9"></rect>
-<text x="586" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
-<text x="592" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 592 698)">NTgCalls</text>
-<rect x="638" y="250" width="60" height="380" fill="#f47230" fill-opacity="0.08"></rect>
-<path d="M638 630 V630 q0 -3.838 3.838 -3.838 H694.162 q3.838 0 3.838 3.838 V630 Z" fill="#f47230"></path>
-<text x="668" y="616.162" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">1.01%</text>
-<rect x="651" y="644" width="34" height="34" fill="#f47230" rx="9"></rect>
-<text x="668" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
-<text x="674" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 674 698)">MadelineProto</text>
-<rect x="720" y="250" width="60" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
-<path d="M720 630 V629.364 q0 -4 4 -4 H776 q4 0 4 4 V630 Z" fill="#6a4ce2"></path>
-<text x="750" y="615.364" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">1.22%</text>
-<rect x="733" y="644" width="34" height="34" fill="#6a4ce2" rx="9"></rect>
-<text x="750" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
-<text x="756" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 756 698)">gotgcall</text>
-<rect x="802" y="250" width="60" height="380" fill="#00b894" fill-opacity="0.08"></rect>
-<path d="M802 630 V625.336 q0 -4 4 -4 H858 q4 0 4 4 V630 Z" fill="#00b894"></path>
-<text x="832" y="611.336" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">2.28%</text>
-<rect x="815" y="644" width="34" height="34" fill="#00b894" rx="9"></rect>
-<text x="832" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
-<text x="838" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 838 698)">Official tgcalls</text>
-<rect x="884" y="250" width="60" height="380" fill="url(#missing)"></rect>
-<text x="914" y="618" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#666666" text-anchor="middle">n/a</text>
-<rect x="897" y="644" width="34" height="34" fill="#f2a600" rx="9"></rect>
-<text x="914" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
-<text x="920" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 920 698)">aytgcalls</text>
-<text x="1000" y="224" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#191919" text-anchor="start">5 calls, PCM</text>
-<rect x="1000" y="250" width="60" height="380" fill="#257de0" fill-opacity="0.08"></rect>
-<path d="M1000 630 V619.37 q0 -4 4 -4 H1056 q4 0 4 4 V630 Z" fill="#257de0"></path>
-<text x="1030" y="605.37" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">3.85%</text>
-<rect x="1013" y="644" width="34" height="34" fill="#257de0" rx="9"></rect>
-<text x="1030" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
-<text x="1036" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1036 698)">NTgCalls</text>
-<rect x="1082" y="250" width="60" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
-<path d="M1082 630 V618.078 q0 -4 4 -4 H1138 q4 0 4 4 V630 Z" fill="#6a4ce2"></path>
-<text x="1112" y="604.078" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">4.19%</text>
-<rect x="1095" y="644" width="34" height="34" fill="#6a4ce2" rx="9"></rect>
-<text x="1112" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
-<text x="1118" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1118 698)">gotgcall</text>
-<rect x="1164" y="250" width="60" height="380" fill="#00b894" fill-opacity="0.08"></rect>
-<path d="M1164 630 V614.278 q0 -4 4 -4 H1220 q4 0 4 4 V630 Z" fill="#00b894"></path>
-<text x="1194" y="600.278" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">5.19%</text>
-<rect x="1177" y="644" width="34" height="34" fill="#00b894" rx="9"></rect>
-<text x="1194" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
-<text x="1200" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1200 698)">Official tgcalls</text>
-<rect x="1246" y="250" width="60" height="380" fill="#f2a600" fill-opacity="0.08"></rect>
-<path d="M1246 630 V315.294 q0 -4 4 -4 H1302 q4 0 4 4 V630 Z" fill="#f2a600"></path>
-<text x="1276" y="301.294" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">83.9%</text>
-<rect x="1259" y="644" width="34" height="34" fill="#f2a600" rx="9"></rect>
-<text x="1276" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
-<text x="1282" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1282 698)">aytgcalls</text>
-<rect x="1328" y="250" width="60" height="380" fill="url(#missing)"></rect>
-<text x="1358" y="618" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#666666" text-anchor="middle">n/a</text>
-<rect x="1341" y="644" width="34" height="34" fill="#f47230" rx="9"></rect>
-<text x="1358" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
-<text x="1364" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1364 698)">MadelineProto</text>
-<text x="1444" y="224" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#191919" text-anchor="start">5 calls, Opus</text>
-<rect x="1444" y="250" width="60" height="380" fill="#257de0" fill-opacity="0.08"></rect>
-<path d="M1444 630 V627.73 q0 -4 4 -4 H1500 q4 0 4 4 V630 Z" fill="#257de0"></path>
-<text x="1474" y="613.73" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">1.65%</text>
-<rect x="1457" y="644" width="34" height="34" fill="#257de0" rx="9"></rect>
-<text x="1474" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
-<text x="1480" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1480 698)">NTgCalls</text>
-<rect x="1526" y="250" width="60" height="380" fill="#f47230" fill-opacity="0.08"></rect>
-<path d="M1526 630 V625.944 q0 -4 4 -4 H1582 q4 0 4 4 V630 Z" fill="#f47230"></path>
-<text x="1556" y="611.944" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">2.12%</text>
-<rect x="1539" y="644" width="34" height="34" fill="#f47230" rx="9"></rect>
-<text x="1556" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
-<text x="1562" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1562 698)">MadelineProto</text>
-<rect x="1608" y="250" width="60" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
-<path d="M1608 630 V615.038 q0 -4 4 -4 H1664 q4 0 4 4 V630 Z" fill="#6a4ce2"></path>
-<text x="1638" y="601.038" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">4.99%</text>
-<rect x="1621" y="644" width="34" height="34" fill="#6a4ce2" rx="9"></rect>
-<text x="1638" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
-<text x="1644" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1644 698)">gotgcall</text>
-<rect x="1690" y="250" width="60" height="380" fill="#00b894" fill-opacity="0.08"></rect>
-<path d="M1690 630 V601.814 q0 -4 4 -4 H1746 q4 0 4 4 V630 Z" fill="#00b894"></path>
-<text x="1720" y="587.814" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">8.47%</text>
-<rect x="1703" y="644" width="34" height="34" fill="#00b894" rx="9"></rect>
-<text x="1720" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
-<text x="1726" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1726 698)">Official tgcalls</text>
-<rect x="1772" y="250" width="60" height="380" fill="#f2a600" fill-opacity="0.08"></rect>
-<path d="M1772 630 V297.358 q0 -4 4 -4 H1828 q4 0 4 4 V630 Z" fill="#f2a600"></path>
-<text x="1802" y="283.358" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#191919" text-anchor="middle">88.6%</text>
-<rect x="1785" y="644" width="34" height="34" fill="#f2a600" rx="9"></rect>
-<text x="1802" y="666" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
-<text x="1808" y="698" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1808 698)">aytgcalls</text>
+<rect x="1" y="1" width="1678" height="928" fill="#ffffff" stroke="#e0e0e0" stroke-width="2"></rect>
+<text x="44" y="88" font-family="'Source Serif 4', 'Noto Serif', Georgia, 'Times New Roman', serif" font-size="52" font-weight="400" fill="#191919" text-anchor="start">Telegram group calls: CPU usage</text>
+<text x="44" y="130" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#666666" text-anchor="start">Share of one CPU core used while streaming 48 kHz stereo audio. Lower is better.</text>
+<line x1="96" x2="1644" y1="620" y2="620" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
+<text x="86" y="626" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#666666" text-anchor="end">0%</text>
+<line x1="96" x2="1644" y1="544" y2="544" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
+<text x="86" y="550" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#666666" text-anchor="end">20%</text>
+<line x1="96" x2="1644" y1="468" y2="468" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
+<text x="86" y="474" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#666666" text-anchor="end">40%</text>
+<line x1="96" x2="1644" y1="392" y2="392" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
+<text x="86" y="398" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#666666" text-anchor="end">60%</text>
+<line x1="96" x2="1644" y1="316" y2="316" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
+<text x="86" y="322" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#666666" text-anchor="end">80%</text>
+<line x1="96" x2="1644" y1="240" y2="240" stroke="#c2c2c2" stroke-dasharray="3 5"></line>
+<text x="86" y="246" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#666666" text-anchor="end">100%</text>
+<text x="104" y="214" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" fill="#191919" text-anchor="start">1 call, PCM</text>
+<rect x="104" y="240" width="62" height="380" fill="#257de0" fill-opacity="0.08"></rect>
+<path d="M104 620 V619.63 q0 -4 4 -4 H162 q4 0 4 4 V620 Z" fill="#257de0"></path>
+<text x="135" y="605.63" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">1.15%</text>
+<rect x="114" y="634" width="42" height="42" fill="#257de0" rx="9"></rect>
+<text x="135" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
+<text x="141" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#191919" text-anchor="end" transform="rotate(-55 141 696)">NTgCalls</text>
+<rect x="176" y="240" width="62" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
+<path d="M176 620 V619.44 q0 -4 4 -4 H234 q4 0 4 4 V620 Z" fill="#6a4ce2"></path>
+<text x="207" y="605.44" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">1.20%</text>
+<rect x="186" y="634" width="42" height="42" fill="#6a4ce2" rx="9"></rect>
+<text x="207" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
+<text x="213" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 213 696)">gotgcall</text>
+<rect x="248" y="240" width="62" height="380" fill="#f47230" fill-opacity="0.08"></rect>
+<path d="M248 620 V618.832 q0 -4 4 -4 H306 q4 0 4 4 V620 Z" fill="#f47230"></path>
+<text x="279" y="604.832" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">1.36%</text>
+<rect x="258" y="634" width="42" height="42" fill="#f47230" rx="9"></rect>
+<text x="279" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
+<text x="285" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 285 696)">MadelineProto</text>
+<rect x="320" y="240" width="62" height="380" fill="#00b894" fill-opacity="0.08"></rect>
+<path d="M320 620 V617.844 q0 -4 4 -4 H378 q4 0 4 4 V620 Z" fill="#00b894"></path>
+<text x="351" y="603.844" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">1.62%</text>
+<rect x="330" y="634" width="42" height="42" fill="#00b894" rx="9"></rect>
+<text x="351" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
+<text x="357" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 357 696)">Official tgcalls</text>
+<rect x="392" y="240" width="62" height="380" fill="#f2a600" fill-opacity="0.08"></rect>
+<path d="M392 620 V555.79 q0 -4 4 -4 H450 q4 0 4 4 V620 Z" fill="#f2a600"></path>
+<text x="423" y="541.79" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">17.9%</text>
+<rect x="402" y="634" width="42" height="42" fill="#f2a600" rx="9"></rect>
+<text x="423" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
+<text x="429" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 429 696)">aytgcalls</text>
+<text x="498" y="214" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" fill="#191919" text-anchor="start">1 call, Opus</text>
+<rect x="498" y="240" width="62" height="380" fill="#257de0" fill-opacity="0.08"></rect>
+<path d="M498 620 V620 q0 -2.66 2.66 -2.66 H557.34 q2.66 0 2.66 2.66 V620 Z" fill="#257de0"></path>
+<text x="529" y="607.34" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">0.70%</text>
+<rect x="508" y="634" width="42" height="42" fill="#257de0" rx="9"></rect>
+<text x="529" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
+<text x="535" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#191919" text-anchor="end" transform="rotate(-55 535 696)">NTgCalls</text>
+<rect x="570" y="240" width="62" height="380" fill="#f47230" fill-opacity="0.08"></rect>
+<path d="M570 620 V620 q0 -3.496 3.496 -3.496 H628.504 q3.496 0 3.496 3.496 V620 Z" fill="#f47230"></path>
+<text x="601" y="606.504" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">0.92%</text>
+<rect x="580" y="634" width="42" height="42" fill="#f47230" rx="9"></rect>
+<text x="601" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
+<text x="607" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 607 696)">MadelineProto</text>
+<rect x="642" y="240" width="62" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
+<path d="M642 620 V619.364 q0 -4 4 -4 H700 q4 0 4 4 V620 Z" fill="#6a4ce2"></path>
+<text x="673" y="605.364" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">1.22%</text>
+<rect x="652" y="634" width="42" height="42" fill="#6a4ce2" rx="9"></rect>
+<text x="673" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
+<text x="679" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 679 696)">gotgcall</text>
+<rect x="714" y="240" width="62" height="380" fill="#00b894" fill-opacity="0.08"></rect>
+<path d="M714 620 V615.336 q0 -4 4 -4 H772 q4 0 4 4 V620 Z" fill="#00b894"></path>
+<text x="745" y="601.336" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">2.28%</text>
+<rect x="724" y="634" width="42" height="42" fill="#00b894" rx="9"></rect>
+<text x="745" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
+<text x="751" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 751 696)">Official tgcalls</text>
+<rect x="786" y="240" width="62" height="380" fill="#f2a600" fill-opacity="0.08"></rect>
+<path d="M786 620 V550.28 q0 -4 4 -4 H844 q4 0 4 4 V620 Z" fill="#f2a600"></path>
+<text x="817" y="536.28" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">19.4%</text>
+<rect x="796" y="634" width="42" height="42" fill="#f2a600" rx="9"></rect>
+<text x="817" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
+<text x="823" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 823 696)">aytgcalls</text>
+<text x="892" y="214" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" fill="#191919" text-anchor="start">5 calls, PCM</text>
+<rect x="892" y="240" width="62" height="380" fill="#257de0" fill-opacity="0.08"></rect>
+<path d="M892 620 V608.8 q0 -4 4 -4 H950 q4 0 4 4 V620 Z" fill="#257de0"></path>
+<text x="923" y="594.8" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">4.00%</text>
+<rect x="902" y="634" width="42" height="42" fill="#257de0" rx="9"></rect>
+<text x="923" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
+<text x="929" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#191919" text-anchor="end" transform="rotate(-55 929 696)">NTgCalls</text>
+<rect x="964" y="240" width="62" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
+<path d="M964 620 V608.61 q0 -4 4 -4 H1022 q4 0 4 4 V620 Z" fill="#6a4ce2"></path>
+<text x="995" y="594.61" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">4.05%</text>
+<rect x="974" y="634" width="42" height="42" fill="#6a4ce2" rx="9"></rect>
+<text x="995" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
+<text x="1001" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1001 696)">gotgcall</text>
+<rect x="1036" y="240" width="62" height="380" fill="#f47230" fill-opacity="0.08"></rect>
+<path d="M1036 620 V604.81 q0 -4 4 -4 H1094 q4 0 4 4 V620 Z" fill="#f47230"></path>
+<text x="1067" y="590.81" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">5.05%</text>
+<rect x="1046" y="634" width="42" height="42" fill="#f47230" rx="9"></rect>
+<text x="1067" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
+<text x="1073" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1073 696)">MadelineProto</text>
+<rect x="1108" y="240" width="62" height="380" fill="#00b894" fill-opacity="0.08"></rect>
+<path d="M1108 620 V604.278 q0 -4 4 -4 H1166 q4 0 4 4 V620 Z" fill="#00b894"></path>
+<text x="1139" y="590.278" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">5.19%</text>
+<rect x="1118" y="634" width="42" height="42" fill="#00b894" rx="9"></rect>
+<text x="1139" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
+<text x="1145" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1145 696)">Official tgcalls</text>
+<rect x="1180" y="240" width="62" height="380" fill="#f2a600" fill-opacity="0.08"></rect>
+<path d="M1180 620 V308.828 q0 -4 4 -4 H1238 q4 0 4 4 V620 Z" fill="#f2a600"></path>
+<text x="1211" y="294.828" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">82.9%</text>
+<rect x="1190" y="634" width="42" height="42" fill="#f2a600" rx="9"></rect>
+<text x="1211" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
+<text x="1217" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1217 696)">aytgcalls</text>
+<text x="1286" y="214" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" fill="#191919" text-anchor="start">5 calls, Opus</text>
+<rect x="1286" y="240" width="62" height="380" fill="#257de0" fill-opacity="0.08"></rect>
+<path d="M1286 620 V617.16 q0 -4 4 -4 H1344 q4 0 4 4 V620 Z" fill="#257de0"></path>
+<text x="1317" y="603.16" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">1.80%</text>
+<rect x="1296" y="634" width="42" height="42" fill="#257de0" rx="9"></rect>
+<text x="1317" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">NT</text>
+<text x="1323" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#191919" text-anchor="end" transform="rotate(-55 1323 696)">NTgCalls</text>
+<rect x="1358" y="240" width="62" height="380" fill="#f47230" fill-opacity="0.08"></rect>
+<path d="M1358 620 V614.576 q0 -4 4 -4 H1416 q4 0 4 4 V620 Z" fill="#f47230"></path>
+<text x="1389" y="600.576" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">2.48%</text>
+<rect x="1368" y="634" width="42" height="42" fill="#f47230" rx="9"></rect>
+<text x="1389" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">MP</text>
+<text x="1395" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1395 696)">MadelineProto</text>
+<rect x="1430" y="240" width="62" height="380" fill="#6a4ce2" fill-opacity="0.08"></rect>
+<path d="M1430 620 V604.734 q0 -4 4 -4 H1488 q4 0 4 4 V620 Z" fill="#6a4ce2"></path>
+<text x="1461" y="590.734" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">5.07%</text>
+<rect x="1440" y="634" width="42" height="42" fill="#6a4ce2" rx="9"></rect>
+<text x="1461" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
+<text x="1467" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1467 696)">gotgcall</text>
+<rect x="1502" y="240" width="62" height="380" fill="#00b894" fill-opacity="0.08"></rect>
+<path d="M1502 620 V591.814 q0 -4 4 -4 H1560 q4 0 4 4 V620 Z" fill="#00b894"></path>
+<text x="1533" y="577.814" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">8.47%</text>
+<rect x="1512" y="634" width="42" height="42" fill="#00b894" rx="9"></rect>
+<text x="1533" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">TG</text>
+<text x="1539" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1539 696)">Official tgcalls</text>
+<rect x="1574" y="240" width="62" height="380" fill="#f2a600" fill-opacity="0.08"></rect>
+<path d="M1574 620 V269.118 q0 -4 4 -4 H1632 q4 0 4 4 V620 Z" fill="#f2a600"></path>
+<text x="1605" y="255.118" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#191919" text-anchor="middle">93.4%</text>
+<rect x="1584" y="634" width="42" height="42" fill="#f2a600" rx="9"></rect>
+<text x="1605" y="661" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="middle">AY</text>
+<text x="1611" y="696" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#191919" text-anchor="end" transform="rotate(-55 1611 696)">aytgcalls</text>
+<line x1="44" x2="1636" y1="870" y2="870" stroke="#e0e0e0"></line>
+<text x="44" y="907" font-family="Inter, 'Adwaita Sans', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#666666" text-anchor="start">AMD Ryzen 7 7700X, Linux. NTgCalls 4.0, MadelineProto 8.26.0, aytgcalls 0.7.0, gotgcall cd38866.</text>
 </svg>
