@@ -7,6 +7,7 @@
 #include <vector>
 
 extern "C" {
+#include <libavutil/frame.h>
 #include <libswresample/swresample.h>
 }
 
@@ -14,6 +15,9 @@ namespace ntgcalls::media::codecs {
 
     class PcmResampler {
         SwrContext* context_ = nullptr;
+        AVChannelLayout input_layout_{};
+        AVSampleFormat input_format_;
+        int input_rate_;
         uint8_t channels_;
 
     public:
@@ -24,6 +28,8 @@ namespace ntgcalls::media::codecs {
         PcmResampler(const PcmResampler&) = delete;
 
         PcmResampler& operator=(const PcmResampler&) = delete;
+
+        [[nodiscard]] bool matches(const AVFrame* frame) const;
 
         void convert(const uint8_t* const* input, int samples, std::vector<int16_t>& output) const;
 

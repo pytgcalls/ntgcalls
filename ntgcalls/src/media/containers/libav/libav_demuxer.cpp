@@ -154,7 +154,6 @@ namespace ntgcalls::media::containers {
         if (const int error = avcodec_open2(decoder_, codec, nullptr); error < 0) {
             fail(error, "Unable to open the audio decoder");
         }
-        resampler_ = std::make_unique<codecs::PcmResampler>(decoder_->ch_layout, decoder_->sample_fmt, decoder_->sample_rate, channels_, wrtc::audio_factory::OpusPacket::kSampleRate);
         encoder_ = std::make_unique<codecs::OpusPacketEncoder>(channels_, bitrate_);
         RTC_LOG(LS_INFO) << "Decoding the " << avcodec_get_name(parameters->codec_id) << " audio and encoding it to Opus";
     }
@@ -237,15 +236,28 @@ namespace ntgcalls::media::containers {
 
     void LibAvDemuxer::receive_frames() {
         while (avcodec_receive_frame(decoder_, frame_) >= 0) {
+            prepare_resampler();
             resampler_->convert(frame_->extended_data, frame_->nb_samples, pcm_);
             av_frame_unref(frame_);
         }
     }
 
+    void LibAvDemuxer::prepare_resampler() {
+        if (resampler_) {
+            if (resampler_->matches(frame_)) {
+                return;
+            }
+            resampler_->flush(pcm_);
+        }
+        resampler_ = std::make_unique<codecs::PcmResampler>(frame_->ch_layout, static_cast<AVSampleFormat>(frame_->format), frame_->sample_rate, channels_, wrtc::audio_factory::OpusPacket::kSampleRate);
+    }
+
     void LibAvDemuxer::encode_pcm(const bool all) {
         const size_t block = static_cast<size_t>(codecs::OpusPacketEncoder::kFrameSamples) * channels_;
         if (all) {
-            resampler_->flush(pcm_);
+            if (resampler_) {
+                resampler_->flush(pcm_);
+            }
             if (const auto remainder = pcm_.size() % block; remainder != 0) {
                 pcm_.resize(pcm_.size() + block - remainder, 0);
             }

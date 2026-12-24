@@ -70,6 +70,8 @@ namespace ntgcalls::media::containers {
 
         void receive_frames();
 
+        void prepare_resampler();
+
         void encode_pcm(bool all);
 
         DemuxedFrame video_frame();

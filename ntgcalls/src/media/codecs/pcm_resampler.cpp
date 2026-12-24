@@ -7,7 +7,7 @@
 #include <ntgcalls/media/codecs/pcm_resampler.hpp>
 
 namespace ntgcalls::media::codecs {
-    PcmResampler::PcmResampler(const AVChannelLayout& input_layout, const AVSampleFormat input_format, const int input_rate, const uint8_t channels, const int output_rate): channels_(channels) {
+    PcmResampler::PcmResampler(const AVChannelLayout& input_layout, const AVSampleFormat input_format, const int input_rate, const uint8_t channels, const int output_rate): input_format_(input_format), input_rate_(input_rate), channels_(channels) {
         AVChannelLayout input;
         if (input_layout.order == AV_CHANNEL_ORDER_UNSPEC) {
             av_channel_layout_default(&input, input_layout.nb_channels);
@@ -23,10 +23,16 @@ namespace ntgcalls::media::codecs {
             swr_free(&context_);
             throw FFmpegError("Unable to configure the audio resampler");
         }
+        av_channel_layout_copy(&input_layout_, &input_layout);
     }
 
     PcmResampler::~PcmResampler() {
         swr_free(&context_);
+        av_channel_layout_uninit(&input_layout_);
+    }
+
+    bool PcmResampler::matches(const AVFrame* frame) const {
+        return frame->format == input_format_ && frame->sample_rate == input_rate_ && av_channel_layout_compare(&frame->ch_layout, &input_layout_) == 0;
     }
 
     void PcmResampler::convert(const uint8_t* const* input, const int samples, std::vector<int16_t>& output) const {
