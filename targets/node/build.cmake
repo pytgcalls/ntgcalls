@@ -34,6 +34,7 @@ target_link_libraries(${NTG_LIB_NAME} PRIVATE ${CMAKE_JS_LIB})
 target_compile_definitions(${NTG_LIB_NAME} PRIVATE
     NAPI_VERSION=8
     NAPI_CPP_EXCEPTIONS
+    NODE_ADDON_API_CPP_EXCEPTIONS_ALL
 )
 
 if (WINDOWS AND MSVC)
