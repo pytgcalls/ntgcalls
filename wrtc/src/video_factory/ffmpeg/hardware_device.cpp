@@ -49,7 +49,7 @@ namespace ffmpeg {
     }
 
     bool HardwareDevice::available(const AVHWDeviceType type) {
-        if (superseded(type)) {
+        if (priority(type) == kDevicePriority.size() || superseded(type)) {
             return false;
         }
         static std::mutex mutex;
