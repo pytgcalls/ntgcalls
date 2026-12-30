@@ -48,6 +48,23 @@ namespace wrtc::interfaces::media::channels {
         parameters.encodings.back().max_bitrate_bps = max_bitrate - lower_sum;
     }
 
+    bool OutgoingVideoChannel::sends_single_layer(const std::vector<webrtc::Codec>& codecs, const models::VideoEncoding& encoding) {
+        return encoding.passthrough && !codecs.empty() && absl::EqualsIgnoreCase(codecs.front().name, webrtc::kVp9CodecName);
+    }
+
+    std::vector<models::SsrcGroup> OutgoingVideoChannel::sent_groups(const models::MediaContent& media_content, const bool single_layer) {
+        if (!single_layer) {
+            return media_content.ssrc_groups;
+        }
+        std::vector<models::SsrcGroup> groups;
+        for (const auto& group : media_content.ssrc_groups) {
+            if (group.semantics != webrtc::kSimSsrcGroupSemantics && !group.ssrcs.empty() && group.ssrcs.front() == media_content.ssrc) {
+                groups.push_back(group);
+            }
+        }
+        return groups.empty() ? media_content.ssrc_groups : groups;
+    }
+
     std::vector<webrtc::RtpExtension> OutgoingVideoChannel::video_extensions(const std::vector<webrtc::RtpExtension>& extensions, const std::vector<webrtc::Codec>& codecs, const bool negotiated) {
         if (negotiated || codecs.empty() || !absl::EqualsIgnoreCase(codecs.front().name, webrtc::kAv1CodecName)) {
             return extensions;
@@ -129,6 +146,7 @@ namespace wrtc::interfaces::media::channels {
             }
         }
 
+        const bool single_layer = sends_single_layer(codecs, encoding);
         const auto rtp_extensions = video_extensions(media_content.rtp_extensions, codecs, negotiated);
         auto outgoing_video_description = std::make_unique<webrtc::VideoContentDescription>();
         for (const auto& rtp_extension : rtp_extensions) {
@@ -140,7 +158,7 @@ namespace wrtc::interfaces::media::channels {
         outgoing_video_description->set_codecs(codecs);
         outgoing_video_description->set_bandwidth(-1);
         webrtc::StreamParams video_send_stream_params;
-        for (const auto& [semantics, ssrcs] : media_content.ssrc_groups) {
+        for (const auto& [semantics, ssrcs] : sent_groups(media_content, single_layer)) {
             for (const auto ssrc : ssrcs) {
                 if (!video_send_stream_params.has_ssrc(ssrc)) {
                     video_send_stream_params.ssrcs.push_back(ssrc);
@@ -173,6 +191,8 @@ namespace wrtc::interfaces::media::channels {
             rtp_parameters.degradation_preference = webrtc::DegradationPreference::MAINTAIN_RESOLUTION;
             if (encoding.max_bitrate) {
                 cap_bitrate(rtp_parameters, static_cast<int>(*encoding.max_bitrate));
+            } else if (single_layer) {
+                cap_bitrate(rtp_parameters, kSingleLayerMaxBitrate);
             }
             channel_->video_media_send_channel()->SetRtpSendParameters(ssrc_, rtp_parameters);
 

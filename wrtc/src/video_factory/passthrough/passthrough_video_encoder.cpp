@@ -57,7 +57,7 @@ namespace wrtc::video_factory {
         return WEBRTC_VIDEO_CODEC_OK;
     }
 
-    int32_t PassthroughVideoEncoder::Release() {
+    void PassthroughVideoEncoder::release_fallback() {
         if (encoder_initialized_) {
             encoder_->Release();
             encoder_initialized_ = false;
@@ -67,6 +67,10 @@ namespace wrtc::video_factory {
         pipelined_ = true;
         decoded_ = std::nullopt;
         reset_output();
+    }
+
+    int32_t PassthroughVideoEncoder::Release() {
+        release_fallback();
         pending_.clear();
         mode_ = Mode::Forward;
         return WEBRTC_VIDEO_CODEC_OK;
@@ -102,6 +106,9 @@ namespace wrtc::video_factory {
             }
             if (keyframe) {
                 pending_.clear();
+            }
+            if (mode_ == Mode::Forward && keyframe && encoder_initialized_ && compatible(encoded)) {
+                release_fallback();
             }
             if (mode_ == Mode::Encode && keyframe && compatible(encoded)) {
                 mode_ = Mode::Forward;

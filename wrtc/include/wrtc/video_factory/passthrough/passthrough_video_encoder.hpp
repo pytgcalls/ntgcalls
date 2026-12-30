@@ -102,6 +102,8 @@ namespace wrtc::video_factory {
 
         void reset_output();
 
+        void release_fallback();
+
         static int layer_alignment(const webrtc::VideoCodec& codec);
 
         [[nodiscard]] bool adapts_resolution() const;

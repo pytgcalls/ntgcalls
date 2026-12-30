@@ -19,6 +19,7 @@ namespace wrtc::interfaces::media::channels {
         static constexpr int kDependencyDescriptorDefaultId = 11;
         static constexpr std::array kLowerLayerMaxBitrates = {1200000, 3400000};
         static constexpr uint32_t kStartBitrate = 1000000;
+        static constexpr int kSingleLayerMaxBitrate = 5000000;
 
         uint32_t ssrc_ = 0;
         std::unique_ptr<webrtc::BaseChannel> channel_;
@@ -30,6 +31,10 @@ namespace wrtc::interfaces::media::channels {
         std::optional<uint64_t> queue_id_;
 
         static void cap_bitrate(webrtc::RtpParameters& parameters, int max_bitrate);
+
+        static bool sends_single_layer(const std::vector<webrtc::Codec>& codecs, const models::VideoEncoding& encoding);
+
+        static std::vector<models::SsrcGroup> sent_groups(const models::MediaContent& media_content, bool single_layer);
 
         static std::vector<webrtc::RtpExtension> video_extensions(const std::vector<webrtc::RtpExtension>& extensions, const std::vector<webrtc::Codec>& codecs, bool negotiated);
 
