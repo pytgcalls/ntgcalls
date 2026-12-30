@@ -75,7 +75,6 @@ CPU used while streaming the same 48 kHz stereo audio into group calls, as a sha
 | 5 | Opus | **1.80%** | 2.48% (1.4×) | 8.47% (4.7×) | 93.4% (52×) | 5.07% (2.8×) |
 <!-- benchmark:end -->
 
-- **Precision:** the same test can change by 20% or more during the day. All the results were taken in one evening, except those of the official tgcalls and the aytgcalls result with 1 Opus call, which were taken earlier the same day: in the evening, aytgcalls did not connect with that source.
 - **Opus sources** (WebM, Ogg, most YouTube streams) are sent by NTgCalls without re-encoding, at their original bitrate: 148 kbps in this test, against the 32 kbps sent by the official engine. The official engine only accepts PCM, so its Opus rows are its PCM result plus the 0.7% of CPU per call that FFmpeg spends decoding each stream in real time.
 - **Memory** added by one call and by five calls with a PCM source: about 59 and 65 MiB with NTgCalls, 10 and 20 MiB with MadelineProto, 10 and 19 MiB with the official engine, 66 and 294 MiB with aytgcalls, 5 MiB in both cases with gotgcall. The FFmpeg processes started by MadelineProto and gotgcall are not included. Much of the memory used by NTgCalls is the GPU drivers, loaded once at the first call.
 - **Versions:** NTgCalls 4.0 with Py-TgCalls 4.0 on Python 3.15, MadelineProto 8.26.0, aytgcalls 0.7.0 and gotgcall at commit `cd38866`, on an AMD Ryzen 7 7700X with Linux. The scripts and the steps to repeat the test are in [benchmarks](benchmarks/README.md).
