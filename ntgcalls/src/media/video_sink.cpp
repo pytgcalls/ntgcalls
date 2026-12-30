@@ -86,4 +86,20 @@ namespace ntgcalls::media {
         }
         return source_color_space_;
     }
+
+    void VideoSink::set_source_codec(const std::optional<wrtc::models::Codec>& codec) {
+        const std::lock_guard lock(source_codec_mutex_);
+        source_codec_ = codec;
+    }
+
+    bool VideoSink::source_codec_changed() const {
+        const std::lock_guard lock(source_codec_mutex_);
+        return source_codec_ != applied_codec_;
+    }
+
+    std::optional<wrtc::models::Codec> VideoSink::apply_source_codec() {
+        const std::lock_guard lock(source_codec_mutex_);
+        applied_codec_ = source_codec_;
+        return applied_codec_;
+    }
 } // ntgcalls::media

@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <ntgcalls/exceptions.hpp>
+#include <ntgcalls/media/video_sink.hpp>
 #include <ntgcalls/media/containers/libav/libav_demuxer.hpp>
 #include <ntgcalls/media/containers/libav/libav_format.hpp>
 #include <ntgcalls/media/containers/libav/libav_probe.hpp>
@@ -47,17 +48,23 @@ namespace ntgcalls::media::containers {
         return info;
     }
 
-    std::optional<wrtc::models::Codec> LibAvProbe::video_codec(const std::string& path) {
+    std::optional<wrtc::models::Codec> LibAvProbe::video_codec(const VideoDescription& description) {
         try {
-            const auto info = input(path);
-            if (!info.video) {
-                return std::nullopt;
-            }
-            const auto* descriptor = avcodec_descriptor_get_by_name(info.video->codec.c_str());
-            return descriptor ? LibAvDemuxer::video_codec(descriptor->id) : std::nullopt;
+            const auto info = input(description.input);
+            return info.video ? forwarded_codec(*info.video, description) : std::nullopt;
         } catch (const std::exception&) {
             return std::nullopt;
         }
+    }
+
+    std::optional<wrtc::models::Codec> LibAvProbe::forwarded_codec(const VideoInfo& info, const VideoDescription& description) {
+        const bool fits = (description.width <= 0 || info.width <= description.width) && (description.height <= 0 || info.height <= description.height);
+        const bool within_rate = description.fps == 0 || info.frame_rate <= description.fps + VideoSink::kFrameRateTolerance;
+        if (!info.passthrough || !fits || !within_rate) {
+            return std::nullopt;
+        }
+        const auto* descriptor = avcodec_descriptor_get_by_name(info.codec.c_str());
+        return descriptor ? LibAvDemuxer::video_codec(descriptor->id) : std::nullopt;
     }
 
     MediaInfo LibAvProbe::output(const std::string& path) {
@@ -112,6 +119,8 @@ namespace ntgcalls::media::containers {
             return wrtc::video_factory::H264Profile::forwardable(parameters->profile & 0xFF, parameters->field_order == AV_FIELD_PROGRESSIVE || parameters->field_order == AV_FIELD_UNKNOWN);
         case AV_CODEC_ID_HEVC:
             return parameters->profile == AV_PROFILE_HEVC_MAIN || parameters->profile == AV_PROFILE_HEVC_MAIN_STILL_PICTURE;
+        case AV_CODEC_ID_VP9:
+            return parameters->profile == AV_PROFILE_VP9_0 || parameters->profile == AV_PROFILE_UNKNOWN;
         default:
             return true;
         }

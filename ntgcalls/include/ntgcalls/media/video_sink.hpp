@@ -19,6 +19,7 @@
 #include <api/video/color_space.h>
 #include <ntgcalls/media/base_sink.hpp>
 #include <ntgcalls/media/media_description.hpp>
+#include <wrtc/models/codec.hpp>
 
 namespace ntgcalls::media {
 
@@ -29,6 +30,9 @@ namespace ntgcalls::media {
         std::atomic<bool> source_reordered_ = false;
         std::optional<webrtc::ColorSpace> source_color_space_;
         mutable std::mutex source_color_space_mutex_;
+        std::optional<wrtc::models::Codec> source_codec_;
+        std::optional<wrtc::models::Codec> applied_codec_;
+        mutable std::mutex source_codec_mutex_;
 
     protected:
         std::shared_ptr<const VideoDescription> description() const;
@@ -40,6 +44,8 @@ namespace ntgcalls::media {
         [[nodiscard]] std::optional<webrtc::ColorSpace> source_color_space() const;
 
     public:
+        static constexpr double kFrameRateTolerance = 0.5;
+
         bool set_config(const std::optional<VideoDescription>& desc);
 
         std::optional<VideoDescription> get_config() const;
@@ -49,6 +55,12 @@ namespace ntgcalls::media {
         void set_source_reordered(bool reordered);
 
         void set_source_color_space(const webrtc::ColorSpace& color_space);
+
+        void set_source_codec(const std::optional<wrtc::models::Codec>& codec);
+
+        [[nodiscard]] bool source_codec_changed() const;
+
+        std::optional<wrtc::models::Codec> apply_source_codec();
 
         std::chrono::nanoseconds frame_time() override;
 

@@ -63,7 +63,7 @@ namespace ntgcalls::media {
     }
 
     bool VideoStreamer::exceeds_frame_rate(const uint8_t fps) const {
-        return fps > 0 && source_frame_rate() > fps + 0.5;
+        return fps > 0 && source_frame_rate() > fps + kFrameRateTolerance;
     }
 
     bool VideoStreamer::within_frame_rate(const uint8_t fps) {

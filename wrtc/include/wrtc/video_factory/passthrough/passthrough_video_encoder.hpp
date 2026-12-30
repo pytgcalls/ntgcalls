@@ -138,6 +138,8 @@ namespace wrtc::video_factory {
 
         static std::string h265_profile_issue(const bytes::binary& payload);
 
+        static std::string vp9_profile_issue(const bytes::binary& payload);
+
         static bool has_b_slices(const bytes::binary& payload);
 
         static bool h264_referenced(const bytes::binary& payload);

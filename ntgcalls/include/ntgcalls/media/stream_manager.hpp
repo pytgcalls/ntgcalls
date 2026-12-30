@@ -155,6 +155,8 @@ namespace ntgcalls::media {
 
         void update_encoding(const StreamId& id);
 
+        void apply_source_codec(const StreamId& id);
+
         bool has_external_writer(Device device);
 
         void send_to_writer(Device device, std::vector<wrtc::models::Frame> frames);

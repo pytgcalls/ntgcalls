@@ -15,6 +15,7 @@
 constexpr std::array kGroupPassthroughCodecs = {
     wrtc::models::Codec::VP8,
     wrtc::models::Codec::H264,
+    wrtc::models::Codec::VP9,
 };
 
 namespace wrtc::interfaces::media::channels {

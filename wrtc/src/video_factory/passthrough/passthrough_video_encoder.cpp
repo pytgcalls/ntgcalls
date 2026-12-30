@@ -18,6 +18,7 @@
 #include <modules/video_coding/include/video_error_codes.h>
 #include <modules/video_coding/svc/create_scalability_structure.h>
 #include <modules/video_coding/utility/simulcast_utility.h>
+#include <modules/video_coding/utility/vp9_uncompressed_header_parser.h>
 #include <rtc_base/bitstream_reader.h>
 #include <rtc_base/cpu_info.h>
 #include <rtc_base/logging.h>
@@ -556,6 +557,8 @@ namespace wrtc::video_factory {
             profile_issue_ = h264_profile_issue(frame.payload);
         } else if (frame.frame_data.codec == models::Codec::H265) {
             profile_issue_ = h265_profile_issue(frame.payload);
+        } else if (frame.frame_data.codec == models::Codec::VP9) {
+            profile_issue_ = vp9_profile_issue(frame.payload);
         }
     }
 
@@ -589,6 +592,11 @@ namespace wrtc::video_factory {
             return {};
         }
         return {};
+    }
+
+    std::string PassthroughVideoEncoder::vp9_profile_issue(const bytes::binary& payload) {
+        const auto header = webrtc::ParseUncompressedVp9Header(payload);
+        return header && header->profile != 0 ? "the source uses the VP9 profile " + std::to_string(header->profile) : "";
     }
 
     bool PassthroughVideoEncoder::mismatched(const utils::encoded::EncodedFrame& frame) const {

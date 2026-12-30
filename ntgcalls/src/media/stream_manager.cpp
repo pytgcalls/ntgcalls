@@ -223,10 +223,12 @@ namespace ntgcalls::media {
         std::shared_ptr<wrtc::utils::encoded::EncodedQueue> passthrough;
         std::optional<wrtc::models::Codec> codec;
         if (description.is_encoded()) {
-            passthrough = dynamic_cast<VideoStreamer*>(streams_[id].get())->encoded_queue();
+            const auto streamer = dynamic_cast<VideoStreamer*>(streams_[id].get());
+            passthrough = streamer->encoded_queue();
             if (description.media_source == BaseMediaDescription::MediaSource::File) {
-                codec = containers::LibAvProbe::video_codec(description.input);
+                streamer->set_source_codec(containers::LibAvProbe::video_codec(description));
             }
+            codec = streamer->apply_source_codec();
         }
         return {.passthrough = passthrough, .codec = codec, .acceleration = description.acceleration(), .max_bitrate = max_video_bitrate(description), .max_resolution = {.width = description.width, .height = description.height}};
     }
@@ -258,6 +260,17 @@ namespace ntgcalls::media {
                     video_track->set_encoding(video_encoding(id, *config));
                 }
             }
+        }
+    }
+
+    void StreamManager::apply_source_codec(const StreamId& id) {
+        const std::lock_guard lock(mutex_);
+        const auto stream = streams_.find(id);
+        if (closed_ || stream == streams_.end()) {
+            return;
+        }
+        if (const auto sink = dynamic_cast<VideoSink*>(stream->second.get()); sink && sink->source_codec_changed()) {
+            update_encoding(id);
         }
     }
 
@@ -657,6 +670,9 @@ namespace ntgcalls::media {
             const auto strong = weak.lock();
             if (!strong) {
                 return;
+            }
+            if (stream_type == Video) {
+                strong->apply_source_codec(id);
             }
             {
                 std::unique_lock lock(strong->sync_mutex_);
