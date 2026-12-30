@@ -82,6 +82,11 @@ fn main() {
         println!("cargo:rustc-cfg=glibc_resolv_compat");
     }
 
+    println!("cargo:rerun-if-env-changed=DOCS_RS");
+    if env::var_os("DOCS_RS").is_some() {
+        return;
+    }
+
     let dir = lib_dir();
     println!("cargo:rerun-if-env-changed=NTGCALLS_LIB_DIR");
     println!("cargo:rerun-if-env-changed=NTGCALLS_DYLIB");
