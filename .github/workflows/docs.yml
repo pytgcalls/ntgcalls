@@ -19,6 +19,7 @@ on:
       - 'cmake/codegen/**'
       - 'CMakeLists.txt'
       - '.github/workflows/docs.yml'
+      - '.github/scripts/docsdata-branch.sh'
 
 jobs:
   publish:
@@ -44,15 +45,7 @@ jobs:
           REQUESTED_BRANCH: ${{ inputs.branch }}
         run: |
           version="$(python setup.py --version)"
-          if [ -n "$REQUESTED_BRANCH" ]; then
-            branch="$REQUESTED_BRANCH"
-          elif [ "$GITHUB_REF_NAME" != "master" ]; then
-            branch=dev
-          elif [[ "$version" =~ (a|b|rc|\.dev)[0-9]+$ ]]; then
-            branch=dev
-          else
-            branch=master
-          fi
+          branch="${REQUESTED_BRANCH:-$(.github/scripts/docsdata-branch.sh "$version")}"
           echo "Publishing $version to docsdata/$branch"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
 

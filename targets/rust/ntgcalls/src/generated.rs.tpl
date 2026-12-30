@@ -22,9 +22,15 @@ use ntgcalls_sys as sys;
 
 @for e in enums
 @if e.emit
+@for d in e.doclines
+///@{d.text}
+@end
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum @{e.name} {
 @for mem in e.members
+@for d in mem.doclines
+    ///@{d.text}
+@end
     @{mem.disp|pascal},
 @end
 }
@@ -122,9 +128,15 @@ use crate::util::{self, Conv, FromC, ToC};
 use ntgcalls_sys as sys;
 
 @for s in structs
+@for d in s.doclines
+///@{d.text}
+@end
 #[derive(Debug, Clone)]
 pub struct @{s.name} {
 @for f in s.fields
+@for d in f.doclines
+    ///@{d.text}
+@end
 @if f.bytes
 @if f.optional
     pub @{f.name|snake|reserve}: Option<Vec<u8>>,
@@ -262,6 +274,9 @@ impl ToC for @{s.name} {
 
 @end
 @for u in unions
+@for d in u.doclines
+///@{d.text}
+@end
 #[derive(Debug, Clone)]
 pub enum @{u.name} {
 @for a in u.alts
@@ -331,6 +346,7 @@ pub type @{cb.name|pascal}Fn = dyn Fn(
 ) + Send + Sync;
 @end
 
+/// Client used to create and control the calls.
 pub struct NTgCalls {
     handle: *mut sys::ntg_instance,
 @for cb in callbacks
@@ -344,6 +360,7 @@ struct SendHandle(*mut sys::ntg_instance);
 unsafe impl Send for SendHandle {}
 
 impl NTgCalls {
+    /// Create a new instance, with no active calls.
     pub fn new() -> Self {
         Self {
             handle: unsafe { sys::ntg_instance_create() },
@@ -357,6 +374,19 @@ impl NTgCalls {
 @for m in c.methods
 @if m.iscb
 @else
+@for d in m.doclines
+    ///@{d.text}
+@end
+@ifany p in m.params : doc
+    ///
+    /// # Arguments
+    ///
+@for p in m.params
+@if p.doc
+    /// * `@{p.name|snake|reserve}` - @{p.doc}
+@end
+@end
+@end
 @if m.async
     pub async fn @{m.name|snake|reserve}(
 @else
@@ -648,6 +678,9 @@ impl NTgCalls {
 @end
 @end
 @for cb in callbacks
+@for d in cb.doclines
+    ///@{d.text}
+@end
     pub fn @{cb.method}(
         &mut self,
         callback: impl Fn(

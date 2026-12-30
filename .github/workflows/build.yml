@@ -289,6 +289,14 @@ jobs:
           version="$(sed -n 's/.*ntgcalls VERSION \([A-Za-z0-9.]*\).*/\1/p' CMakeLists.txt | head -1)"
           fancy_version="$(cmake -DPROJECT_VERSION="$version" -DGITHUB_TAGS=ON -P cmake/VersionUtil.cmake 2>&1)"
           echo "version=$fancy_version" >> "$GITHUB_OUTPUT"
+          echo "docsdata=$(.github/scripts/docsdata-branch.sh "$fancy_version")" >> "$GITHUB_OUTPUT"
+
+      - name: Check out docsdata
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pytgcalls/docsdata
+          ref: ${{ steps.version.outputs.docsdata }}
+          path: docsdata
 
       - name: Publish
         run: >

@@ -44,6 +44,11 @@ that example highlights. Parameters and struct fields use the field name, so
 that parameter. When a name means different things on different methods,
 `prose.cfg` overrides it per method under `[scoped]`.
 
+The Rust crates carry the same prose as doc comments: `GenerateBinding.cmake`
+takes `-DCONFIG_XML=<docsdata>/config.xml` and resolves the ids through
+`DocsProse.cmake`, shared with the page generator. Without it the binding is
+generated with no descriptions.
+
 ## Checking coverage
 
 ```
